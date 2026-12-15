@@ -4,11 +4,11 @@ Open `build/ChalkLens.app` on the Mac. **Preview** reads five pairs of sample ca
 
 ## Show percentages
 
-1. Open the native **Chalkboard** app and click **Show overlay** in Lens. With screen recording access, Lens finds the app automatically. On macOS 15.2 or newer, if Lens lacks that access, choose the Chalkboard window in the macOS picker. On earlier versions, allow Lens under **System Settings → Privacy & Security → Screen & System Audio Recording** and reopen it if prompted.
+1. Open the native **Chalkboard** app and click **Show overlay** in Lens. With screen recording access, Lens finds the app automatically. On macOS 15.2 or newer, if macOS denies automatic capture, click **Choose window** and select Chalkboard in the macOS picker. On earlier versions, allow Lens under **System Settings → Privacy & Security → Screen & System Audio Recording** and reopen it if prompted.
 2. Keep Chalkboard in front with the line, player name, years, pace, defense and minutes visible together. Pause after scrolling so Lens can read the new cards.
-3. Click **◼ Lens** in the menu bar to stop. In automatic mode **◼ Lens · Waiting** means Lens will reconnect when the window returns. If a picker session ends, click **Show overlay** again to reconnect.
+3. Reopen Lens to check its connection. **Hide controls** leaves the overlay running. Click **Stop overlay** or **◼ Lens** in the menu bar to stop. In automatic mode **◼ Lens · Waiting** means Lens will reconnect when the window returns. If a picker session ends, click **Show overlay** again to reconnect.
 
-Lens identifies the native app by its bundle ID `com.taild`. Automatic mode uses its largest visible main window. Picker mode uses only the window you share. Names in other window titles cannot trigger capture. The labels hide when another app comes to the front. The overlay lets clicks pass through and processes frames locally without saving images or capturing audio. If the line is missing or ambiguous, Lens clears the labels. A dash means it could not produce an estimate for that card.
+Lens identifies the native app by its bundle ID `com.taild`. Automatic mode uses its largest visible main window. Picker mode uses only the window you share. Names in other window titles cannot trigger capture. The labels hide when another app comes to the front. The overlay lets clicks pass through and processes frames locally without saving images or capturing audio. If the line is missing or ambiguous, Lens clears the percentages. **Waiting for line and cards** means the window is connected but the card details are incomplete. **No text detected** means Lens could not read any text in the frame. A dash means it could not produce an estimate for that card.
 
 ## Review a full board
 

@@ -35,14 +35,10 @@ enum ChalkboardWindow {
 
     enum AccessError: Error { case denied }
 
-    // Ask only in response to Show overlay or Scan window. The reconnect
-    // loop only checks existing authorization and can never prompt.
-    @MainActor static func requestAccess() -> Bool {
-        CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess()
-    }
-
-    @MainActor static func locate() async throws -> SCWindow? {
-        guard CGPreflightScreenCaptureAccess() else {throw AccessError.denied}
+    // Ask ScreenCaptureKit directly once on an explicit user action. The
+    // CoreGraphics preflight is only a gate for unattended reconnects.
+    @MainActor static func locate(userInitiated:Bool = false) async throws -> SCWindow? {
+        guard userInitiated || CGPreflightScreenCaptureAccess() else {throw AccessError.denied}
         let owners = NSRunningApplication.runningApplications(withBundleIdentifier:bundleID)
             .filter { !$0.isTerminated && !$0.isHidden }
         guard !owners.isEmpty else {return nil}
@@ -108,7 +104,6 @@ final class ChalkboardPicker: NSObject, SCContentSharingPickerObserver {
         let callback = complete
         pending = false
         complete = nil
-        if choice == nil { close() }
         callback?(choice,error)
     }
 
@@ -145,7 +140,7 @@ final class ChalkboardPicker: NSObject, SCContentSharingPickerObserver {
 
     nonisolated func contentSharingPicker(_ picker: SCContentSharingPicker, didUpdateWith filter: SCContentFilter, for stream: SCStream?) {
         Task { @MainActor in
-            guard self.pending, stream == nil else {return}
+            guard self.pending else {return}
             guard let choice = self.identify(filter) else {
                 self.finish(nil,"Select the main Chalkboard window. No other window can be used.")
                 return
@@ -154,7 +149,7 @@ final class ChalkboardPicker: NSObject, SCContentSharingPickerObserver {
         }
     }
     nonisolated func contentSharingPicker(_ picker: SCContentSharingPicker, didCancelFor stream: SCStream?) {
-        Task { @MainActor in self.finish(nil) }
+        Task { @MainActor in self.finish(nil,"The window picker closed before connecting.") }
     }
     nonisolated func contentSharingPickerStartDidFailWithError(_ error:Error) {
         Task { @MainActor in self.finish(nil,error.localizedDescription) }
