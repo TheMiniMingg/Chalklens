@@ -18,11 +18,28 @@ final class Recording: NSObject, ObservableObject, SCContentSharingPickerObserve
     private var output: SCRecordingOutput?
     private var file: URL?
     private var timer: Timer?
+    private var timeout: Task<Void,Never>?
+    #if RECORDER_CHECK
+    private let folder = Bundle.main.bundleURL.deletingLastPathComponent()
+        .appendingPathComponent("recorder-test", isDirectory:true)
+    func recordOwnWindow(_ target: SCWindow) async {
+        guard target.owningApplication?.processID == ProcessInfo.processInfo.processIdentifier else {return}
+        state = .choosing
+        await begin(SCContentFilter(desktopIndependentWindow:target))
+    }
+    #else
     private let folder = Bundle.main.bundleURL.deletingLastPathComponent()
         .deletingLastPathComponent().appendingPathComponent("recordings", isDirectory: true)
 
+    #endif
+
     func choose() {
         guard state == .ready else { return }
+        guard NSRunningApplication.runningApplications(withBundleIdentifier:ChalkboardWindow.bundleID)
+            .contains(where:{!$0.isTerminated && !$0.isHidden}) else {
+            message="Open Chalkboard and make its window visible first."
+            return
+        }
         state = .choosing
         message = "Waiting for you to share one window…"
         var config = SCContentSharingPickerConfiguration()
@@ -30,7 +47,7 @@ final class Recording: NSObject, ObservableObject, SCContentSharingPickerObserve
         // The system picker can redact the selected window's owner. Exclude
         // other apps up front, including the recorder itself.
         config.excludedBundleIDs = Array(Set(NSWorkspace.shared.runningApplications
-            .compactMap { $0.bundleIdentifier }.filter { $0 != "com.taild" }))
+            .compactMap { $0.bundleIdentifier }.filter { $0 != ChalkboardWindow.bundleID }))
         config.allowsChangingSelectedContent = false
         picker.defaultConfiguration = config
         picker.add(self)
@@ -38,7 +55,19 @@ final class Recording: NSObject, ObservableObject, SCContentSharingPickerObserve
         picker.present(using: .window)
     }
 
+    private func watch(_ session:SCStream, message:String) {
+        timeout?.cancel()
+        timeout=Task { [weak self] in
+            try? await Task.sleep(for:.seconds(15))
+            guard !Task.isCancelled, let self, self.stream === session else {return}
+            self.reset(message)
+            try? await session.stopCapture()
+        }
+    }
+
     private func reset(_ status: String) {
+        timeout?.cancel()
+        timeout=nil
         timer?.invalidate()
         timer = nil
         picker.remove(self)
@@ -52,9 +81,10 @@ final class Recording: NSObject, ObservableObject, SCContentSharingPickerObserve
 
     private func begin(_ filter: SCContentFilter) async {
         guard state == .choosing else { return }
-        let windows = filter.includedWindows
-        let owner = windows.first?.owningApplication?.bundleIdentifier ?? ""
-        guard filter.style == .window, windows.count <= 1, owner.isEmpty || owner == "com.taild" else {
+        // The picker may omit ownership. Require the same matching window
+        // ID or unambiguous visible Chalkboard geometry as Lens.
+        guard ChalkboardPicker.identify(filter) != nil,
+              filter.contentRect.width>0, filter.contentRect.height>0 else {
             reset("Select a single Chalkboard window. No recording was started.")
             return
         }
@@ -84,17 +114,25 @@ final class Recording: NSObject, ObservableObject, SCContentSharingPickerObserve
             file = url
             stream = session
             output = sink
+            watch(session,message:"Recording did not start. Check the window and try again.")
             try await session.startCapture()
+            if stream !== session {try? await session.stopCapture()}
         } catch {
+            guard state == .starting, stream == nil || stream === session else {return}
             reset("Could not start. " + error.localizedDescription)
         }
     }
 
     func stop() {
+        if state == .choosing {
+            reset("Cancelled. No video recorded.")
+            return
+        }
         guard let stream, state == .recording || state == .starting else { return }
         state = .finishing
         message = "Saving the recording…"
         timer?.invalidate()
+        watch(stream,message:"Saving timed out. Check recordings for a partial file.")
         Task {
             do { try await stream.stopCapture() }
             catch { if self.stream === stream { reset("Recording interrupted. Check recordings for a partial file.") } }
@@ -104,7 +142,7 @@ final class Recording: NSObject, ObservableObject, SCContentSharingPickerObserve
     nonisolated func contentSharingPicker(_ picker: SCContentSharingPicker, didUpdateWith filter: SCContentFilter, for stream: SCStream?) {
         Task { @MainActor in
             if self.state == .choosing { await self.begin(filter) }
-            else if stream != nil { self.stop() }
+            else if let stream, self.stream === stream { self.stop() }
         }
     }
     nonisolated func contentSharingPicker(_ picker: SCContentSharingPicker, didCancelFor stream: SCStream?) {
@@ -116,6 +154,7 @@ final class Recording: NSObject, ObservableObject, SCContentSharingPickerObserve
     nonisolated func recordingOutputDidStartRecording(_ sink: SCRecordingOutput) {
         Task { @MainActor [self] in
             guard self.output === sink, self.state == .starting else { return }
+            self.timeout?.cancel()
             self.state = .recording
             self.message = "Show all ten cards, your picks and the results. Pause briefly on each screen."
             self.elapsed = 0
@@ -138,10 +177,21 @@ final class Recording: NSObject, ObservableObject, SCContentSharingPickerObserve
                 guard (attributes[.size] as? NSNumber)?.intValue ?? 0 > 0 else {
                     self.reset("Empty recording. Try again."); return
                 }
+                let asset=AVURLAsset(url:url)
+                let duration=try await asset.load(.duration).seconds
+                let tracks=try await asset.loadTracks(withMediaType:.video)
+                let audio=try await asset.loadTracks(withMediaType:.audio)
+                guard self.output === sink else {return}
+                guard duration.isFinite,duration>0,!tracks.isEmpty,audio.isEmpty else {
+                    self.reset("Video could not be verified. Check recordings for the partial file.")
+                    return
+                }
                 try FileManager.default.moveItem(at: url, to: final)
                 self.last = final
                 self.reset("Saved in Chalkboard/recordings. Ready for review.")
-            } catch { self.reset("Could not finalize video. Check the recordings folder.") }
+            } catch {
+                if self.output === sink {self.reset("Could not finalize video. Check the recordings folder.")}
+            }
         }
     }
     nonisolated func recordingOutput(_ sink: SCRecordingOutput, didFailWithError error: Error) {
@@ -152,8 +202,8 @@ final class Recording: NSObject, ObservableObject, SCContentSharingPickerObserve
             guard self.stream === stream else { return }
             self.state = .finishing
             self.message = "Sharing ended. Checking the file…"
-            try? await Task.sleep(for: .seconds(5))
-            if self.stream === stream { self.reset("Interrupted. Check the recordings folder for a partial file.") }
+            self.timer?.invalidate()
+            self.watch(stream,message:"Interrupted. Check the recordings folder for a partial file.")
         }
     }
 }
@@ -162,6 +212,8 @@ struct RecorderView: View {
     @ObservedObject var session: Recording
     var body: some View {
         let live = session.state == .recording
+        let choosing = session.state == .choosing
+        let starting = session.state == .starting
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Image(systemName: live ? "record.circle.fill" : "rectangle.on.rectangle")
@@ -172,19 +224,20 @@ struct RecorderView: View {
             }
             Text(session.message).fixedSize(horizontal: false, vertical: true).frame(minHeight: 36, alignment: .top)
             HStack {
-                Button(live ? "Stop & save" : "Choose window") {
-                    if live { session.stop() } else { session.choose() }
+                Button(live ? "Stop & save" : choosing || starting ? "Cancel" : "Choose window") {
+                    if session.state == .ready { session.choose() } else { session.stop() }
                 }.buttonStyle(.borderedProminent).tint(live ? .red : .accentColor)
-                 .disabled(!live && session.state != .ready)
+                 .disabled(session.state == .finishing)
                 if let last = session.last {
                     Button("Show last video") { NSWorkspace.shared.activateFileViewerSelecting([last]) }
                 }
             }
-            Text("One window  ·  No audio  ·  Local MP4  ·  30 min limit").font(.caption).foregroundStyle(.secondary)
+            Text("Video only  ·  No round logging  ·  Stops at 30 min").font(.caption).foregroundStyle(.secondary)
         }.padding(18).frame(width: 350)
     }
 }
 
+#if !RECORDER_CHECK
 @main @MainActor
 final class Application: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let session = Recording()
@@ -217,3 +270,4 @@ final class Application: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 }
+#endif

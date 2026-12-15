@@ -1,5 +1,7 @@
 """Audit the December 15 Rewind capture. Run after python3 research.py."""
+import argparse
 import csv
+import io
 import random
 import sqlite3
 from collections import Counter, defaultdict
@@ -107,6 +109,9 @@ def check_defense(checkable):
 
 
 def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--check',action='store_true',help='Verify the saved rounds without rewriting the report.')
+    check=parser.parse_args().check
     db = sqlite3.connect((OUT / 'nba.sqlite').as_uri()+'?mode=ro', uri=True)
     assert db.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'
     assert not db.execute('PRAGMA foreign_key_check').fetchall()
@@ -140,7 +145,8 @@ def main():
         if all(r['points'] is not None for r in totals[k]):
             assert sum(r['points'] for r in totals[k]) == s['points_scored']
     fields = 'run_id round file points_to_beat players_in_reveal_order scores_shown cleared winners_listed cleared_pick_omitted run_status'.split()
-    with Path(str(BASE)+'_rounds.csv').open('w', encoding='utf-8', newline='') as f:
+    output=Path(str(BASE)+'_rounds.csv')
+    with io.StringIO(newline='') as f:
         w = csv.writer(f, lineterminator='\n')
         w.writerow(fields)
         for (run, n), group in rounds.items():
@@ -158,6 +164,7 @@ def main():
                         ' / '.join(str(r['points']) if r['points'] is not None else '?' for r in group),
                         int(won), len(panel) if panel else '', ' / '.join(hidden),
                         summaries[run]['status'] if run in summaries else 'in_progress_at_stop'])
+        report=f.getvalue()
     for n in range(1, 9):
         group = [g for (k,i),g in rounds.items() if i == n]
         clears = sum(all(r['points'] is not None and hit(r) for r in g) for g in group)
@@ -187,6 +194,11 @@ def main():
           *(sum(r['app_'+f]==r['log_'+f] for r in checkable) for f in ['minutes','pace']))
     check_defense(checkable)
     db.close()
+    if check:
+        if output.read_text(encoding='utf-8')!=report:
+            raise ValueError('Saved playtest rounds differ from the database')
+    else:
+        output.write_text(report,encoding='utf-8')
 
 
 if __name__ == '__main__':

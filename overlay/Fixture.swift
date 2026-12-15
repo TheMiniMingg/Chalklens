@@ -53,14 +53,15 @@ import AppKit
     private static func pages() throws {
         struct Card: Decodable {
             var name, pace, defense, minutes: String
-            var ppg: Double
+            var ppg: Double?
             var era: Int
         }
         struct Board: Decodable { var line:Double; var cards:[Card] }
         struct Samples: Decodable { var boards:[String:Board] }
         let root = URL(fileURLWithPath:"build")
         let source = try Data(contentsOf:root.appendingPathComponent("overlay-data.json"))
-        let board = try JSONDecoder().decode(Samples.self,from:source).boards["3"]!
+        guard let board = try JSONDecoder().decode(Samples.self,from:source).boards["3"],
+              board.cards.count == 10 else {throw CocoaError(.fileReadCorruptFile)}
         let dir = root.appendingPathComponent("test-pages")
         try FileManager.default.createDirectory(at:dir,withIntermediateDirectories:true)
         for page in 0..<5 {
@@ -68,17 +69,23 @@ import AppKit
             canvas.lockFocus()
             NSColor.black.setFill()
             NSRect(x:0,y:0,width:576,height:650).fill()
+            // Keep the exact sample strings and positions. Preview can draw
+            // these through the real parser and scorer without starting Vision.
+            var boxes=[[String:Any]]()
             func printAt(_ value:String, _ x:Int, _ y:Int, _ size:CGFloat=18) {
                 let attrs:[NSAttributedString.Key:Any] = [
                     .font:NSFont.systemFont(ofSize:size,weight:.medium),
                     .foregroundColor:NSColor.white]
+                let extent=(value as NSString).size(withAttributes:attrs)
+                boxes.append(["t":value, "x":CGFloat(x)/576, "y":(CGFloat(y)-extent.height)/650,
+                              "w":extent.width/576, "h":extent.height/650])
                 (value as NSString).draw(at:NSPoint(x:x,y:650-y),withAttributes:attrs)
             }
             printAt("Line to beat",228,115,21)
             printAt("\(board.line) pts",224,175,30)
             for column in 0..<2 {
                 let c=board.cards[page*2+column], x=35+column*274
-                printAt(String(format:"%.1f",c.ppg),x+160,288,30)
+                if let ppg=c.ppg {printAt(String(format:"%.1f",ppg),x+160,288,30)}
                 printAt("Avg. PPG",x+142,316)
                 printAt(c.name,x,381,22)
                 printAt("\(c.era) - \(c.era+5)",x,412,19)
@@ -91,6 +98,8 @@ import AppKit
             let image=canvas.cgImage(forProposedRect:nil,context:nil,hints:nil)!
             let png=NSBitmapImageRep(cgImage:image).representation(using:.png,properties:[:])!
             try png.write(to:dir.appendingPathComponent("page-\(page+1).png"))
+            try JSONSerialization.data(withJSONObject:boxes,options:.sortedKeys)
+                .write(to:dir.appendingPathComponent("page-\(page+1).json"))
         }
     }
 }

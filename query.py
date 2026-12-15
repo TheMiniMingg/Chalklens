@@ -20,6 +20,7 @@ def main():
     if a.sample=='six_minute' and a.phase!='RS': p.error('six_minute uses regular season only')
     if a.defense=='Med': a.defense='Avg'
     if a.phase=='both': a.phase=None
+    if not (OUT/'nba.sqlite').is_file(): p.error('Build the database first with python3 research.py')
     db=sqlite3.connect((OUT/'nba.sqlite').as_uri()+'?mode=ro',uri=True)
     split=['pace','defense','minutes'] if a.split=='hints' else ([a.split] if a.split else [])
     where=[]; vals=[]

@@ -1,28 +1,47 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source ./mac-bundle.sh
 python3 overlay/export.py
 app="build/ChalkLens.app"
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" build/modules
+mkdir -p build/modules
 swiftc -parse-as-library -module-cache-path build/modules -target "$(uname -m)-apple-macos14.0" \
     overlay/Reader.swift overlay/Fixture.swift -o build/fixture
 build/fixture --pages
-for i in 1 2 3 4 5; do
-    cp "build/test-pages/page-$i.png" "$app/Contents/Resources/Preview-$i.png"
-done
-cp overlay/Info.plist "$app/Contents/Info.plist"
-cp build/ChalkLens.html build/overlay-data.json overlay/model.cjs build/history-index.json overlay/history.py "$app/Contents/Resources/"
-swiftc -parse-as-library -module-cache-path build/modules -target "$(uname -m)-apple-macos14.0" \
-    overlay/Reader.swift overlay/ChalkboardWindow.swift overlay/Overlay.swift overlay/Scoring.swift overlay/Lens.swift -o "$app/Contents/MacOS/ChalkLens"
-codesign --force --sign - "$app"
-codesign --verify --strict "$app"
-echo "Built $app"
+# A local signature is specific to one build. Never replace a valid app
+# when only the self-test changed or the packaged inputs are identical.
+identity="${CHALK_LENS_SIGN_IDENTITY:--}"
+sources=(overlay/Reader.swift overlay/ChalkboardWindow.swift overlay/Overlay.swift overlay/Scoring.swift overlay/Lens.swift)
+resources=(build/ChalkLens.html build/overlay-data.json overlay/model.cjs build/history-index.json overlay/history.py)
+stamp=build/.chalklens-build
+binary="$app/Contents/MacOS/ChalkLens"
+fingerprint=$(
+    {
+        printf '%s\n' "$identity" "$(uname -m)"
+        swiftc --version
+        shasum -a 256 "${sources[@]}" "${resources[@]}" overlay/Info.plist overlay/build.sh mac-bundle.sh build/test-pages/page-{1..5}.{png,json}
+    } | shasum -a 256
+)
+if unchanged_bundle; then
+    echo "Unchanged $app (signature preserved)"
+else
+    stage_bundle
+    swiftc -parse-as-library -module-cache-path build/modules -target "$(uname -m)-apple-macos14.0" \
+        "${sources[@]}" -o "$next/Contents/MacOS/ChalkLens"
+    for i in 1 2 3 4 5; do
+        cp "build/test-pages/page-$i.png" "$next/Contents/Resources/Preview-$i.png"
+        cp "build/test-pages/page-$i.json" "$next/Contents/Resources/Preview-$i.json"
+    done
+    cp overlay/Info.plist "$next/Contents/Info.plist"
+    cp "${resources[@]}" "$next/Contents/Resources/"
+    install_bundle
+fi
 if [[ "${1:-}" == "--check" ]]; then
     check="build/ChalkLensSelfTest.app"
     mkdir -p "$check/Contents/MacOS" "$check/Contents/Resources"
     cp build/test-pages/page-*.png build/overlay-data.json overlay/model.cjs "$check/Contents/Resources/"
     sed -e 's/design.minime.chalklens/design.minime.chalklens.selftest/' -e 's/Chalk Lens/Chalk Lens Self Test/g' \
-        -e 's/<string>ChalkLens<\//<string>ChalkLensSelfTest<\//' overlay/Info.plist > "$check/Contents/Info.plist"
+        -e 's/14\.0/14.4/' -e 's/<string>ChalkLens<\//<string>ChalkLensSelfTest<\//' overlay/Info.plist > "$check/Contents/Info.plist"
     swiftc -D STREAM_CHECK -parse-as-library -module-cache-path build/modules -target "$(uname -m)-apple-macos14.4" \
         overlay/Reader.swift overlay/ChalkboardWindow.swift overlay/Overlay.swift overlay/Scoring.swift overlay/StreamCheck.swift -o "$check/Contents/MacOS/ChalkLensSelfTest"
     codesign --force --sign - "$check"

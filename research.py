@@ -1,5 +1,7 @@
 """Rebuild the local NBA research store using only the Python standard library."""
 import csv, gzip, json, sqlite3, statistics, unicodedata, itertools, base64
+from tempfile import TemporaryDirectory
+from contextlib import closing
 from collections import defaultdict, Counter
 from pathlib import Path
 from results import record, record_summaries, export_reviews
@@ -35,6 +37,15 @@ def summary(v):
             round(statistics.stdev(v),4) if len(v)>1 else None,
             round(statistics.pstdev(v),4),min(v),max(v),*line_stats(v)] if v else [0]+[None]*6+line_stats([])
 
+def review_index(rows):
+    reviews={}
+    for r in rows:
+        key=int(r['player_id']),r['date']
+        if key in reviews or not r['evidence'].strip() or r['status'] not in ('injury_exit','other_exit','confirmed_complete'):
+            raise ValueError(f'Invalid or duplicate exit review for {key}')
+        reviews[key]=r['status'],r['evidence']
+    return reviews
+
 def build(db):
     db.executescript("""
     CREATE TABLE games(game_id TEXT, date TEXT, season_end INTEGER, era INTEGER,
@@ -46,15 +57,20 @@ def build(db):
     CREATE VIEW finishers AS SELECT * FROM research WHERE status IN ('closing_lineup','confirmed_complete');
     CREATE VIEW six_minute AS SELECT * FROM games WHERE phase='RS' AND seconds>=360;
     """)
-    reviews={(int(r['player_id']),r['date']):(r['status'],r['evidence']) for r in read('reviews')}
+    reviews=review_index(read('reviews'))
     audit=[]
     names={}
     with gzip.open(ROOT/'history'/'roster.json.gz') as f:
         seasons=json.load(f)
     assert [d['year'] for d in seasons]==list(range(2001,2026))
-    expected={(r['player_id'],r['era']) for r in json.loads((ROOT/'inputs'/'roster.json').read_text())}
+    roster=json.loads((ROOT/'inputs'/'roster.json').read_text())
+    expected={(r['player_id'],r['era']):r['name'] for r in roster}
+    if len(expected)!=len(roster):
+        raise ValueError('Duplicate player-era in roster')
     actual={(int(k),(d['year']-1)//5*5) for d in seasons for k in d['names']}
-    assert actual==expected, 'Rebuild roster history with npm run refresh'
+    if actual!=expected.keys() or any(expected[int(k),(d['year']-1)//5*5]!=v
+            for d in seasons for k,v in d['names'].items()):
+        raise ValueError('Roster changed. Rebuild with python3 refresh_roster.py or npm run refresh')
     for d in seasons:
         assert all(x[1]=='unscored schedule row' for x in d['issues']),d['issues']
         names.update({int(k):v for k,v in d['names'].items()})
@@ -69,6 +85,8 @@ def build(db):
                     status='closing_lineup' if end else 'unverified'
                     if not secs: status='time_unknown'
                     status,source=reviews.pop((pid,date),(status,''))
+                    if not secs and status=='confirmed_complete':
+                        raise ValueError(f'Confirmed completion without playing time for {pid} on {date}')
                     assert status in ('closing_lineup','unverified','time_unknown','injury_exit','other_exit','confirmed_complete')
                     rows.append((gid,date,year,era,phase,pid,names[pid],team,opp,site,pts,secs,
                                  pace,defense,*bands(era,pace,defense,secs),status,source,end,length))
@@ -94,6 +112,10 @@ def validate_reveals(db):
             WHERE points != 2*fgm+three_pm+ftm OR abs(minutes_played-minutes_displayed)>1""").fetchone()
         if mismatch:
             raise ValueError(f'Check player box score {mismatch[0]}')
+        extra=db.execute('''SELECT run_id,round FROM review GROUP BY run_id,round
+            HAVING sum(picked)>CASE WHEN round=1 THEN 2 ELSE 1 END''').fetchone()
+        if extra:
+            raise ValueError(f'Too many selected players for {extra}')
     for path in sorted((ROOT/'inputs'/'sessions').glob('*-summary.csv')):
         record_summaries(db,read('sessions/'+path.stem))
     export_reviews(db, write)
@@ -156,12 +178,24 @@ def report(db):
     print('Scorer eras',len(payload),'Players',len(set(x[0] for x in payload)),'Rows',sum(len(x[-1]) for x in payload))
     print('Database',db.execute('SELECT count(*),count(distinct game_id),count(distinct player_id) FROM games').fetchone())
 
+def rebuild():
+    # Do not mix new CSVs with a previous database if any input fails validation.
+    global OUT
+    output=OUT
+    output.mkdir(exist_ok=True)
+    with TemporaryDirectory(dir=output) as tmp:
+        OUT=Path(tmp)
+        try:
+            database=OUT/'nba.sqlite'
+            with closing(sqlite3.connect(database)) as conn:
+                build(conn)
+                report(conn)
+            for path in OUT.iterdir():
+                if path!=database:
+                    path.replace(output/path.name)
+            database.replace(output/'nba.sqlite')
+        finally:
+            OUT=output
+
 if __name__=='__main__':
-    OUT.mkdir(exist_ok=True)
-    tmp=OUT/'new.sqlite'
-    if tmp.exists(): tmp.unlink()
-    conn=sqlite3.connect(tmp)
-    build(conn)
-    report(conn)
-    conn.close()
-    tmp.replace(OUT/'nba.sqlite')
+    rebuild()

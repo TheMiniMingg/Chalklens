@@ -59,6 +59,24 @@ final class BadgeView: NSView {
 private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate {
     let queue = DispatchQueue(label:"design.minime.chalklens.video",qos:.userInitiated)
     private var previous = [UInt8]()
+    private var previousSize = CGSize.zero
+
+    // Compare against the last frame submitted for OCR, not the frame just
+    // before this one. On this dark board, text and digits are bright. Ignore
+    // dark pulses and tiny surface noise but catch even a single changed digit.
+    private static func sameBoard(_ pixels:[UInt8], _ reference:[UInt8]) -> Bool {
+        guard pixels.count == reference.count else {return false}
+        if pixels == reference {return true}
+        var differences=0
+        for i in pixels.indices {
+            let a=pixels[i], b=reference[i]
+            if max(a,b)>=90 && abs(Int(a)-Int(b))>=16 {
+                differences+=1
+                if differences>=3 {return false}
+            }
+        }
+        return true
+    }
     private let deliver: (CGImage?) -> Void
     private let ended: (Error) -> Void
 
@@ -84,7 +102,7 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate {
         }
         // Ignore the countdown in the top-right corner. A card, line or scroll
         // change invalidates the old badges before starting another OCR pass.
-        let w=108,h=180
+        let w=216,h=360
         var thumb=[UInt8](repeating:0,count:w*h)
         thumb.withUnsafeMutableBytes { bytes in
             let ctx=CGContext(data:bytes.baseAddress,width:w,height:h,bitsPerComponent:8,bytesPerRow:w,
@@ -92,9 +110,10 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate {
             ctx?.interpolationQuality = .low
             ctx?.draw(image,in:CGRect(x:0,y:0,width:w,height:h))
             ctx?.setFillColor(gray:0,alpha:1)
-            ctx?.fill(CGRect(x:75,y:147,width:33,height:33))
+            ctx?.fill(CGRect(x:150,y:294,width:66,height:66))
         }
-        if thumb == previous { return }
+        let size=CGSize(width:image.width,height:image.height)
+        if size==previousSize && Self.sameBoard(thumb,previous) {return}
         // A captured CGImage may still reference a reusable stream surface.
         // Detach changed frames before passing them to the slower Vision queue.
         guard let context=CGContext(data:nil,width:image.width,height:image.height,
@@ -105,6 +124,7 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate {
         context.draw(image,in:CGRect(x:0,y:0,width:image.width,height:image.height))
         guard let copy=context.makeImage() else {previous=[];deliver(nil);return}
         previous=thumb
+        previousSize=size
         deliver(copy)
     }
 }
@@ -121,6 +141,7 @@ final class Overlay {
     private var watcher: Task<Void,Never>?
     private var activity: NSObjectProtocol?
     private var initialRead: Task<Void,Never>?
+    private var timeout: Task<Void,Never>?
     private var connection=UUID()
     private var revision=0
     private var worker: Task<Void,Never>?
@@ -139,7 +160,8 @@ final class Overlay {
     private var targetID:CGWindowID?
     private var owner:pid_t?
     private var demo: NSWindow?
-    private var pages=[NSImage]()
+    typealias PreviewPage = (image:NSImage, boxes:[[String:Any]])
+    private var pages=[PreviewPage]()
     private var page=0
     private let sample=NSImageView()
     private let pageLabel=NSTextField(labelWithString:"")
@@ -182,7 +204,9 @@ final class Overlay {
                 guard let self,!self.stopped else {return}
                 if self.stream == nil {
                     do {
+                        self.watch("Window search timed out. Try again or select a window manually.")
                         let window=try await locate()
+                        self.clearTimeout()
                         guard !self.stopped && !Task.isCancelled else {return}
                         if let window {try await self.start(window)}
                         failures=0
@@ -227,7 +251,24 @@ final class Overlay {
         activity=nil
     }
 
+    // An idle window only sends one frame. Time out a pending operation,
+    // never an already-read board that happens to be stationary.
+    private func watch(_ reason:String, seconds:Int=15) {
+        timeout?.cancel()
+        timeout=Task { [weak self] in
+            try? await Task.sleep(for:.seconds(seconds))
+            guard !Task.isCancelled, let self, !self.stopped else {return}
+            self.exit(reason)
+        }
+    }
+
+    private func clearTimeout() {
+        timeout?.cancel()
+        timeout=nil
+    }
+
     private func disconnect() {
+        clearTimeout()
         if isPickedWindow {
             exit("Chalkboard sharing ended. Show the overlay again to reconnect.")
             return
@@ -268,6 +309,7 @@ final class Overlay {
         connection=current
         targetID=id
         owner=pid
+        watch("Chalkboard sent no readable frames. Bring it to the front and reconnect.")
         report("Found Chalkboard. Waiting for the first frame…",false)
         item?.button?.title="◼ Lens · Connecting"
         item?.button?.toolTip="Click to stop the probability overlay"
@@ -319,10 +361,9 @@ final class Overlay {
         }
     }
 
-    // Reuse the live revision checks, Vision reader, scoring and badge drawing
-    // while paging through bundled cards without asking for screen sharing.
-    func preview(_ images:[NSImage]) {
-        guard let image=images.first else {return}
+    // The bundled samples have known labels. Live frames always use Vision.
+    func preview(_ images:[PreviewPage]) {
+        guard let image=images.first?.image else {return}
         pages=images
         let size=NSSize(width:380,height:380*image.size.height/image.size.width)
         let bounds=NSRect(x:0,y:0,width:size.width,height:size.height+44)
@@ -365,7 +406,7 @@ final class Overlay {
     private func showPage(_ index:Int) {
         guard !stopped, pages.indices.contains(index) else {return}
         page=index
-        let image=pages[index]
+        let image=pages[index].image
         demo?.title="Chalk Lens · Reading sample…"
         sample.image=image
         pageLabel.stringValue="Sample \(index+1) of \(pages.count)"
@@ -422,51 +463,92 @@ final class Overlay {
         #if STREAM_CHECK
         diagnostic="frame \(revision) · \(image?.width ?? 0) px"
         #endif
+        // Never leave percentages over a changed board. A non-numeric
+        // status can stay visible while the next frame is being processed.
         view.marks=[]
-        view.hint=nil
-        if panel.isVisible {panel.orderOut(nil)}
-        if demo == nil && targetID != nil {
-            item?.button?.title=image == nil ? "◼ Lens · Paused" : "◼ Lens · Reading"
-            report(image == nil ? "Waiting for a readable frame from Chalkboard." : "Receiving frames from Chalkboard…",false)
+        if image == nil || demo != nil {view.hint=nil}
+        if panel.isVisible && view.hint == nil {panel.orderOut(nil)}
+        if demo == nil && targetID != nil && view.hint == nil {
+            if image == nil {
+                item?.button?.title="◼ Lens · Paused"
+                report("Waiting for a readable frame from Chalkboard.",false)
+            } else {
+                item?.button?.title="◼ Lens · Reading"
+                report("Connected · Reading Chalkboard…",false)
+            }
+        }
+        if image == nil, targetID != nil, timeout == nil {
+            watch("Chalkboard stopped sending readable frames. Bring it to the front and reconnect.")
         }
         if worker != nil || image == nil {return}
         worker=Task { [weak self] in
             guard let self else {return}
             defer {self.worker=nil}
             while !self.stopped, self.latest != nil {
-                // Coalesce incoming scroll frames. At most one Vision request
-                // runs at a time. Results must still belong to the latest frame.
-                let key=self.revision
-                try? await Task.sleep(nanoseconds:135_000_000)
-                guard key==self.revision, let frame=self.latest else {continue}
+                // Sample the newest frame after the delay. Restarting a
+                // debounce on every update starved Vision on animated screens.
+                try? await Task.sleep(nanoseconds:75_000_000)
+                if self.demo == nil && Reader.preparing && !self.stopped {
+                    self.watch("Text recognition did not start. Use Open board for manual entry.",seconds:180)
+                    self.showHint("Starting text recognition…")
+                    self.position()
+                    let original=self.connection
+                    await Reader.waitForWarmup()
+                    guard !self.stopped else {return}
+                    guard self.connection==original else {continue}
+                    self.clearTimeout()
+                    if self.latest==nil {
+                        self.watch("No readable frame. Bring Chalkboard to the front and reconnect.")
+                    }
+                }
+                guard !self.stopped, let frame=self.latest else {continue}
+                let key=self.revision, link=self.connection
                 self.latest=nil
                 do {
                     #if STREAM_CHECK
                     self.diagnostic="reading frame \(key)"
                     #endif
-                    let boxes=try await Reader.read(frame)
+                    self.watch("Reading the cards timed out. Try again or open a screenshot in Open board.")
+                    let boxes:[[String:Any]]
+                    if self.demo != nil {
+                        boxes=self.pages[self.page].boxes
+                    } else {
+                        boxes=try await Reader.read(frame)
+                    }
                     #if STREAM_CHECK
                     self.diagnostic="read \(boxes.count) boxes on frame \(key)"
                     #endif
-                    guard key==self.revision && !self.stopped else {continue}
+                    guard !self.stopped,link==self.connection else {continue}
                     self.demo?.title="Chalk Lens · Calculating…"
                     let marks=try await self.analyze(boxes)
-                    guard key==self.revision && !self.stopped else {continue}
+                    guard !self.stopped,link==self.connection else {continue}
+                    self.clearTimeout()
+                    if self.latest == nil && key != self.revision && self.targetID != nil {
+                        self.watch("Chalkboard stopped sending readable frames. Bring it to the front and reconnect.")
+                    }
+                    // If another substantially different frame arrived during
+                    // recognition, only a status is safe. Never reuse scores.
+                    if key != self.revision {
+                        guard self.demo == nil, self.latest != nil else {continue}
+                        let hint=marks.isEmpty ? (boxes.isEmpty ? "No text detected" : "Waiting for line and cards")
+                                              : "Waiting for steady cards"
+                        self.showHint(hint)
+                        self.position()
+                        continue
+                    }
+                    self.view.hint=nil
                     self.view.marks=marks
                     if self.demo == nil {
                         let count=marks.compactMap { $0.rate }.count
-                        let state:String
                         if marks.isEmpty {
-                            let hint=boxes.isEmpty ? "No text detected" : "Waiting for line and cards"
-                            state="Connected · " + hint
-                            self.view.hint="Lens · " + hint
+                            self.showHint(Reader.hint(for:boxes))
                         } else {
-                            state=count==0 ? "Connected · Insufficient game history" :
+                            let state=count==0 ? "Connected · Insufficient game history" :
                                 "Connected · " + String(count) + (count==1 ? " estimate" : " estimates")
+                            self.report(state,count>0)
+                            self.item?.button?.title = count > 0 ? "◼ Lens · " + String(count) : "◼ Lens · Connected"
+                            self.panel.title = "Chalk Lens · " + state
                         }
-                        self.report(state,true)
-                        self.item?.button?.title = count > 0 ? "◼ Lens · " + String(count) : "◼ Lens · Connected"
-                        self.panel.title = "Chalk Lens · " + state
                     }
                     self.demo?.title=marks.isEmpty ? "Chalk Lens · No complete sample cards" : "Chalk Lens · Sample"
                     self.item?.button?.toolTip=marks.isEmpty ? "No complete cards and line visible. Click to stop." : "Click to stop the probability overlay"
@@ -479,9 +561,19 @@ final class Overlay {
             }
         }
     }
+    private func showHint(_ hint:String) {
+        let label="Lens · " + hint
+        if view.hint != label {view.hint=label}
+        let state="Connected · " + hint
+        report(state,false)
+        item?.button?.title="◼ Lens · Connected"
+        panel.title="Chalk Lens · " + state
+    }
+
     func stop() {
         guard !stopped else {return}
         stopped=true
+        clearTimeout()
         endActivity()
         initialRead?.cancel()
         initialRead=nil

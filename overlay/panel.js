@@ -447,9 +447,25 @@ window.addEventListener('drop',e=>{
 function openSettings(){bridge.postMessage({action:'settings'});}
 $('access').onclick=openSettings;
 const idleSummary=$('summary').textContent;
-let mode='idle';
+let mode='idle', canChoose=false;
+window.configureLens=(version,available)=>{
+  $('version').textContent='Lens '+version+' · OCR starting';
+  canChoose=available;
+  $('choose').hidden=!canChoose || mode!=='idle';
+};
+window.readerReady=ok=>{
+  $('version').textContent=$('version').textContent.replace('OCR starting',ok?'OCR ready':'OCR check failed');
+};
+window.waitingForReader=()=>{
+  message('Starting text recognition. Your image is queued.');
+  const cancel=$('dismiss');
+  cancel.textContent='Cancel';
+  cancel.setAttribute('aria-label','Cancel import');
+  cancel.onclick=()=>bridge.postMessage({action:'cancelRead'});
+};
 window.overlayEnded=(notice='',needsAccess=false,choose=false)=>{
   mode=choose?'choose':'idle';
+  $('choose').hidden=!canChoose || choose;
   $('summary').textContent=idleSummary;
   $('summary').classList.remove('active');
   $('attach').textContent=choose?'Choose window':'Show overlay';
@@ -461,6 +477,7 @@ window.overlayEnded=(notice='',needsAccess=false,choose=false)=>{
 };
 function sessionControls(text,choosing){
   mode=choosing?'picking':'live';
+  $('choose').hidden=true;
   $('summary').textContent=text;
   $('summary').classList.toggle('active',text.startsWith('Connected'));
   $('notice').textContent='';
@@ -474,7 +491,7 @@ function sessionControls(text,choosing){
 }
 window.choosingWindow=()=>sessionControls('Waiting for macOS to share the Chalkboard window…',true);
 window.overlayStatus=text=>sessionControls(text,false);
-for(const action of ['attach','preview'])$(action).onclick=()=>{
+for(const action of ['attach','preview','choose'])$(action).onclick=()=>{
   if(mode==='live' || mode==='picking'){
     bridge.postMessage({action:action==='attach'?'stopOverlay':'hideControls'});
     return;
@@ -482,7 +499,8 @@ for(const action of ['attach','preview'])$(action).onclick=()=>{
   const command=action==='attach' && mode==='choose'?'choose':action;
   $('access').hidden=true;
   $('autoHint').hidden=false;
-  $('notice').textContent=action==='attach'?'Finding Chalkboard…':'Reading a sample board…';
+  $('choose').hidden=true;
+  $('notice').textContent=action==='preview'?'Reading a sample board…':'Finding Chalkboard…';
   for(const id of ['attach','preview','dashboard'])$(id).disabled=true;
   bridge.postMessage({action:command,sample:$('sample').value});
 };

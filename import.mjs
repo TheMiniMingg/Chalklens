@@ -115,5 +115,16 @@ function subset(source){
   return {year,counts,issues,names,games}
 }
 const selected=[]
-for(let year=2001;year<=2025;year++)selected.push(subset(await season(year)))
-fs.writeFileSync('history/roster.json.gz',gzipSync(JSON.stringify(selected),{level:9}))
+const requested=new Set(active.map(p=>p.player_id+'/'+p.era))
+assert.equal(requested.size,active.length,'Duplicate player-era in roster')
+const found=new Set()
+for(let year=2001;year<=2025;year++){
+  const snapshot=subset(await season(year))
+  assert(snapshot.issues.every(issue=>issue[1]==='unscored schedule row'),year+' inconsistent final team scores')
+  for(const id of Object.keys(snapshot.names))found.add(id+'/'+(Math.floor((year-1)/5)*5))
+  selected.push(snapshot)
+}
+assert.deepEqual(found,requested,'Missing player-era in source data')
+const temp='history/.roster-'+process.pid+'.tmp'
+fs.writeFileSync(temp,gzipSync(JSON.stringify(selected),{level:9}),{flag:'wx'})
+fs.renameSync(temp,'history/roster.json.gz')
