@@ -1,0 +1,25 @@
+name: NBA research
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['*.py', 'inputs/**', '.github/workflows/research.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check historical source schemas
+        run: |
+          for year in 2001 2025; do
+            for kind in team player; do
+              name=${kind}_boxscores
+              curl -fsSL --retry 3 "https://github.com/sportsdataverse/sportsdataverse-data/releases/download/nba_stats_$name/${name}_$year.csv" -o "$name.csv"
+              head -n 3 "$name.csv"
+            done
+          done
