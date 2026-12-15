@@ -12,7 +12,7 @@
 <label style="flex:1.3">Find a player<input id=q type=search placeholder="Name or NBA ID"></label>
 <label style="flex:2;min-width:240px">Player and era<select id=pick></select></label>
 <label>Games<select id=phase><option value=2>Regular season</option><option value=4>Playoffs</option><option value="">Both</option></select></label>
-<label style="flex:1.6;min-width:190px">Sample<select id=sample><option value=base>Exclude known exits</option><option value=end>Final lineup or verified</option><option value=all selected>All appearances</option><option value=six>6+ minutes · test</option><option value=review>Unverified only</option></select></label></div>
+<label style="flex:1.6;min-width:190px">Sample<select id=sample><option value=base>Exclude known exits</option><option value=end>Final lineup or verified</option><option value=all selected>All appearances</option><option value=six>6+ minutes · RS</option><option value=review>Unverified only</option></select></label></div>
 <div class=row style="margin-top:12px;align-items:end">
 <label>Points line<input id=line type=number min="0" max="150" step="0.5" value="17.5"></label>
 <label>Opponent<select id=opp></select></label><label>Season ending<select id=year></select></label>
@@ -28,7 +28,7 @@
 <div class=row><b>Game log</b><span id=status></span></div>
 <section class=scroll style="padding:0"><table><thead><tr id=head></tr></thead><tbody id=rows></tbody></table></section>
 <details><summary>How to interpret the samples and hints</summary>
-<p>Each era covers five seasons by starting year. Regular-season averages include all appearances. The six-minute test applies only a time floor, including known injuries. The default includes all appearances. Exclude known exits removes documented exits and zero-clock records. Unverified games may include injuries. Closing lineups miss normal bench finishes and favor close games. The final-lineup sample cannot establish health.</p>
+<p>Each era covers five seasons by starting year. Regular-season averages include all appearances. The six-minute test uses regular-season appearances with at least six minutes, including known injuries. The default includes all appearances. Exclude known exits removes documented exits and zero-clock records. Unverified games may include injuries. Closing lineups miss normal bench finishes and favor close games. The final-lineup sample cannot establish health.</p>
 <p>Pace estimates possessions per 48 minutes from both box scores, adjusted for overtime. Defense uses the opponent’s regular-season points allowed per 100 possessions. The labels follow the <a href="https://helps.chalkboard.io/en/articles/18322281-rewind-reading-the-card">published era bands</a>. Individual assignments can differ. The distribution describes NBA history. Rewind’s drawing probabilities are unknown.</p>
 <p>This roster separates observed cards, reveals without pre-round cards, earlier research and requested examples. Other potential scorers have no game logs in this database. The log uses home/away designations from the schedule, including neutral sites. Many early box scores, particularly in 2003–05, provide only whole minutes.</p></details>
 </main><script>
@@ -55,6 +55,8 @@ function years(){
 }
 function draw(){
  const x=all[$('pick').value], s=$('sample').value
+ if(s==='six')$('phase').value='2'
+ $('phase').disabled=s==='six'
  $('title').textContent=x?x[1]+'  /  '+x[2]+'–'+(x[2]+5):'No matching player'
  $('subtitle').textContent=x?'NBA ID '+x[0]+'   ·   '+x[3]+' regular-season appearances   ·   '+fmt(x[4])+' era PPG   ·   '+x[5]:'Clear the player search to start over.'
  filtered=(x?.[6]||[]).filter(r=>{
@@ -67,10 +69,10 @@ function draw(){
  const p=filtered.map(r=>r[3]).sort((a,b)=>a-b),n=p.length,avg=p.reduce((a,b)=>a+b,0)/n
  const sd=n>1?Math.sqrt(p.reduce((a,b)=>a+(b-avg)**2,0)/(n-1)):NaN
  const med=(p[Math.floor(n/2)]+p[Math.floor((n-1)/2)])/2
- const line=$('line').valueAsNumber, valid=Number.isFinite(line)&&line>=0
+ const line=$('line').valueAsNumber, valid=validLine()
  const over=p.filter(v=>v>line).length,push=p.filter(v=>v===line).length
  const pct=(v,g)=>valid&&g?(100*v/g).toFixed(1)+'%':'—'
- $('detail').textContent=valid?over+' of '+n+' over '+line+' points  ·  '+(n-over-push)+' under  ·  '+push+' pushes  ·  '+filtered.filter(r=>r[10]==='injury_exit').length+' known injury exits included. Percentages use all filtered games.':'Enter a nonnegative points line.'
+ $('detail').textContent=valid?over+' of '+n+' over '+line+' points  ·  '+(n-over-push)+' under  ·  '+push+' pushes  ·  '+filtered.filter(r=>r[10]==='injury_exit').length+' known injury exits included. Percentages use all filtered games.':'Enter a whole or half point from 0 to 150.'
  const map=new Map(),split=+$('split').value
  for(const r of filtered){
   const k=split===13?2001+Number(r[11].slice(3,5)):split===14?r.slice(7,10).join(' / '):r[split]
@@ -88,7 +90,7 @@ function draw(){
  p.forEach(v=>bins[Math.floor(v/5)]++)
  $('bars').innerHTML=bins.map((b,i)=>'<div class=col>'+b+'<div class=bar style="height:'+b*76/Math.max(1,...bins)+'px"></div>'+5*i+'–'+(5*i+4)+'</div>').join('')
  $('status').textContent=n?filtered.filter(r=>r[10]==='unverified').length+' unverified finishes · Select a column to sort':'No games meet these filters'
- $('save').disabled=!n
+ $('save').disabled=!n||!valid
  table()
 }
 function table(){
@@ -98,7 +100,8 @@ function table(){
  $('rows').replaceChildren()
  filtered.forEach(r=>{const tr=$('rows').insertRow();r.concat(outcome(r[3])).forEach((v,i)=>tr.insertCell().textContent=i===4?Math.floor(v/60)+':'+String(v%60).padStart(2,'0'):i===5?v.toFixed(2):i===10?v.replaceAll('_',' '):v)})
 }
-function outcome(v){const L=$('line').valueAsNumber;return !Number.isFinite(L)||L<0?'—':v>L?'Over':v<L?'Under':'Push'}
+function validLine(){return Number.isFinite($('line').valueAsNumber)&&$('line').checkValidity()}
+function outcome(v){const L=$('line').valueAsNumber;return !validLine()?'—':v>L?'Over':v<L?'Under':'Push'}
 $('line').oninput=draw
 $('split').onchange=draw
 $('save').onclick=()=>{

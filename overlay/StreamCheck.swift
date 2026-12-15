@@ -225,16 +225,34 @@ import ScreenCaptureKit
             content.image=NSImage(contentsOf:Bundle.main.resourceURL!.appendingPathComponent("page-1.png"))
         }
         let ready=ChalkboardPicker.Selection(filter:filter,id:source.windowID,pid:ProcessInfo.processInfo.processIdentifier,bounds:window.frame)
+        // Even continuous background animation must leave a legible board
+        // visible. Move a decorative highlight while the real stream runs.
+        let pulse=NSView(frame:NSRect(x:0,y:8,width:48,height:12))
+        pulse.wantsLayer=true
+        content.addSubview(pulse)
+        let animation=Task { @MainActor in
+            var n=0
+            while !Task.isCancelled {
+                n=(n+1)%21
+                pulse.layer?.backgroundColor=NSColor(white:CGFloat(20+n*3)/255,alpha:1).cgColor
+                try? await Task.sleep(nanoseconds:40_000_000)
+            }
+        }
+        defer {animation.cancel();pulse.removeFromSuperview()}
         await selected.followSelected(ready)
         guard let view=selected.panel.contentView as? BadgeView else {return false}
+        var stable=0
         for _ in 0..<80 {
             try await Task.sleep(nanoseconds:100_000_000)
             let actual=view.marks.compactMap{$0.rate.map{Int(($0*1000).rounded())}}
             if actual==rates && status.hasPrefix("Connected") && selected.panel.isVisible
                 && selected.panel.frame.equalTo(window.frame) && selected.panel.ignoresMouseEvents {
-                Self.note("Selected window passed · " + (useReplay ? "replay" : "fixture") + " · " + status)
+                stable+=1
+                if stable < 8 {continue}
+                Self.note("Animated window passed · " + (useReplay ? "replay" : "fixture") + " · " + status)
                 return true
             }
+            stable=0
         }
         window.title="Selected window failed · " + status
         return false

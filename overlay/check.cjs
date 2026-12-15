@@ -220,3 +220,17 @@ test('request only verified names, IDs and eras absent from the embedded roster'
   const copied=C.readText('Line 17.5\n29.3, Avg. PPG, Shai Gilgeous-Alexander, 2020 - 2025, Pace, Med, Opp Def, Weak, Minutes, High',roster);
   assert.deepEqual(copied.cards,[{...sga,ppg:29.3}]);
 });
+
+test('two amounts immediately below one line label stay unresolved',()=>{
+  const box=(t,x,y,w)=>({t,x,y,w,h:.03});
+  const result=C.readImage([box('Line to beat',.35,.1,.3),box('17.5',.36,.15,.1),box('19.5',.51,.15,.1)],roster);
+  assert.equal(result.line,null);
+  assert.equal(result.conflict,true);
+});
+test('explicit fields survive reordering and contradictory hints are never scored',()=>{
+  const prefix='Line 17.5\nShai Gilgeous-Alexander 2020-25 ';
+  const [card]=C.readText(prefix+'Minutes High Pace Med Defense Weak',roster).cards;
+  assert.deepEqual(card,{...sga,ppg:null});
+  const [bad]=C.readText(prefix+'Pace Slow Pace Fast Defense Weak Minutes High',roster).cards;
+  assert.equal(C.analyze(roster,bad,17.5).error,'Check hints');
+});

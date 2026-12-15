@@ -109,9 +109,11 @@ const Chalk = (() => {
   }
   function hints(s) {
     const hits=s.match(/\b(slow|medium|med|fast|weak|elite|avg|average|low|high)\b/gi)||[];
-    if (hits.length===3) return Object.fromEntries(Object.keys(bands).map((k,i)=>[k,grade(hits[i],k)]));
-    const fields=[/\bpace\W+(\w+)/i,/(?:def(?:ense)?)\W+(\w+)/i,/(?:min(?:utes|s)?)\W+(\w+)/i];
-    return Object.fromEntries(Object.keys(bands).map((k,i)=>[k,grade(s.match(fields[i])?.[1],k)]));
+    const fields=[/\bpace\W+(\w+)/i,/\bdef(?:ense)?\W+(\w+)/i,/\bmin(?:utes|s)?\W+(\w+)/i];
+    const labeled=Object.fromEntries(Object.keys(bands).map((k,i)=>[k,grade(s.match(fields[i])?.[1],k)]));
+    if (hits.length>3) return {pace:null,defense:null,minutes:null};
+    if (hits.length<3 || Object.values(labeled).every(Boolean)) return labeled;
+    return Object.fromEntries(Object.keys(bands).map((k,i)=>[k,grade(hits[i],k)]));
   }
   function ppgValue(s) {
     const values=[...s.matchAll(/\b(\d{1,2}[.,]\d)\b/g)].map(m=>Number(m[1].replace(',','.'))).filter(n=>n>=0 && n<60);
@@ -154,8 +156,12 @@ const Chalk = (() => {
       if (/^(?:(?:line|points?|pts?)\s+to\s+beat|target(?: line)?|go over)[: ]*$/i.test(b.t) && !direct.length) {
         const value=items.filter(v=>/^\s*\d{1,2}(?:[.,]\d)?(?:\s*(?:pts?|points))?$/i.test(v.t)
           && v.cy>b.cy && v.cy-b.cy<5*b.h && Math.abs(v.cx-b.cx)<Math.max(b.w*.9,.05))
-          .sort((a,c)=>a.cy-c.cy)[0];
-        if (value) lines.add(Number(value.t.match(/\d+(?:[.,]\d)?/)[0].replace(',','.')));
+          .sort((a,c)=>a.cy-c.cy);
+        // Never silently choose the leftmost of two competing amounts.
+        for (const candidate of value) {
+          if (candidate.cy-value[0].cy>b.h) break;
+          lines.add(Number(candidate.t.match(/\d+(?:[.,]\d)?/)[0].replace(',','.')));
+        }
       }
     }
     const cards=[], anchors=[];

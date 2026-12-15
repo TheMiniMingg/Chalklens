@@ -62,7 +62,8 @@ SELECT c.run_id,c.round,r.line,r.board,c.slot,c.pick_order,
        c.app_defense,c.app_pace,c.app_minutes,c.points,
        CASE WHEN c.points > r.line THEN 'clear' WHEN c.points = r.line THEN 'push'
             WHEN c.points < r.line THEN 'miss'
-            WHEN t.listed=r.winner_count AND t.board_size=10 AND c.winner_slot IS NULL
+            WHEN r.line!=CAST(r.line AS INTEGER) AND t.listed=r.winner_count
+                 AND t.board_size=10 AND c.winner_slot IS NULL
                  THEN 'miss (by exclusion)' END AS outcome,
        c.game_date,c.game_id,g.phase,g.team,g.site,g.opponent,g.opponent_drtg,
        round(g.pace_est,3) AS pace_est,g.seconds,

@@ -1,6 +1,41 @@
 import Vision
+import ImageIO
 
 enum Reader {
+    static func hint(for boxes:[[String:Any]]) -> String {
+        let text=boxes.compactMap { $0["t"] as? String }.joined(separator:" ").lowercased()
+        if text.isEmpty {return "No text detected"}
+        if text.range(of:#"round\s*\d+\s*(cleared|winners)|current payout|players cleared|just missed"#,
+                      options:.regularExpression) != nil {
+            return "Results · waiting for next board"
+        }
+        if text.contains("line to beat") {return "Show names, years and all hints"}
+        return "Waiting for line and cards"
+    }
+
+    // A cold Vision initialization can take much longer than a normal read.
+    // Prime it once with a bundled sample, without capturing a window. Keep
+    // only the newest live frame while the user can still stop or use Preview.
+    @MainActor private static var warmup:Task<Bool,Never>?
+    @MainActor private(set) static var ready=false
+    @MainActor static func prepare() {
+        guard warmup == nil,
+              let url=Bundle.main.url(forResource:"Preview-1",withExtension:"png")
+        else {return}
+        warmup=Task.detached(priority:.userInitiated) {
+            guard let source=CGImageSourceCreateWithURL(url as CFURL,nil),
+                  let image=CGImageSourceCreateImageAtIndex(source,0,nil) else {return false}
+            return (try? recognize(image).isEmpty) == false
+        }
+    }
+
+    @MainActor static var preparing:Bool {warmup != nil}
+    @MainActor static func waitForWarmup() async {
+        guard let task=warmup else {return}
+        ready=await task.value
+        warmup=nil
+    }
+
     static func read(_ image: CGImage) async throws -> [[String:Any]] {
         try await withCheckedThrowingContinuation { continuation in
             DispatchQueue.global(qos:.userInitiated).async {

@@ -4,7 +4,11 @@ import ScreenCaptureKit
 // Use the native app's bundle identifier. Window names can change with the
 // screen being shown, and other apps may contain "Chalkboard" in a title.
 enum ChalkboardWindow {
+    #if RECORDER_CHECK
+    static let bundleID = "design.minime.chalkrecorder.selftest"
+    #else
     static let bundleID = "com.taild"
+    #endif
     static let accessMessage = "Allow Chalk Lens in Screen & System Audio Recording, then reopen Lens if macOS asks."
 
     struct Candidate {
@@ -107,7 +111,7 @@ final class ChalkboardPicker: NSObject, SCContentSharingPickerObserver {
         callback?(choice,error)
     }
 
-    private func identify(_ filter: SCContentFilter) -> Selection? {
+    static func identify(_ filter: SCContentFilter) -> Selection? {
         guard filter.style == .window, filter.includedWindows.count <= 1 else {return nil}
         let selected = filter.includedWindows.first
         if let owner = selected?.owningApplication?.bundleIdentifier, !owner.isEmpty,
@@ -141,7 +145,7 @@ final class ChalkboardPicker: NSObject, SCContentSharingPickerObserver {
     nonisolated func contentSharingPicker(_ picker: SCContentSharingPicker, didUpdateWith filter: SCContentFilter, for stream: SCStream?) {
         Task { @MainActor in
             guard self.pending else {return}
-            guard let choice = self.identify(filter) else {
+            guard let choice = Self.identify(filter) else {
                 self.finish(nil,"Select the main Chalkboard window. No other window can be used.")
                 return
             }

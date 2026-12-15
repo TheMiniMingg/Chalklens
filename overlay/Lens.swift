@@ -21,6 +21,7 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
     private var recognized: [[[String: Any]]] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        Reader.prepare()
         let menu = NSMenu()
         let app = menu.addItem(withTitle: "Chalk Lens", action: nil, keyEquivalent: "")
         let appMenu = NSMenu()
@@ -109,6 +110,19 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
         decisionHandler(action.request.url == page && action.targetFrame?.isMainFrame == true ? .allow : .cancel)
     }
 
+    func webView(_ view: WKWebView, didFinish navigation: WKNavigation!) {
+        let version=Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? ""
+        var available=false
+        if #available(macOS 15.2, *) { available=true }
+        view.callAsyncJavaScript("window.configureLens(version,available)",
+                                 arguments:["version":version,"available":available],
+                                 in:nil,in:.page,completionHandler:nil)
+        Task {
+            await Reader.waitForWarmup()
+            _ = try? await view.evaluateJavaScript(Reader.ready ? "window.readerReady(true)" : "window.readerReady(false)")
+        }
+    }
+
     // During preview the main window is hidden. Closing the sample must
     // return to the launcher, not terminate the application.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
@@ -138,11 +152,15 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
         case "preview":
             guard overlay == nil && pickerSession == nil else {return}
             sample = body["sample"] as? String ?? "research"
-            let pages=(1...5).compactMap { index -> NSImage? in
-                guard let url=Bundle.main.url(forResource:"Preview-\(index)",withExtension:"png") else {return nil}
-                return NSImage(contentsOf:url)
+            let pages=(1...5).compactMap { index -> Overlay.PreviewPage? in
+                guard let url=Bundle.main.url(forResource:"Preview-\(index)",withExtension:"png"),
+                      let image=NSImage(contentsOf:url),
+                      let data=try? Data(contentsOf:url.deletingPathExtension().appendingPathExtension("json")),
+                      let boxes=try? JSONSerialization.jsonObject(with:data) as? [[String:Any]]
+                else {return nil}
+                return (image,boxes)
             }
-            guard !pages.isEmpty else {finishOverlay("Preview unavailable.");return}
+            guard pages.count==5 else {finishOverlay("Preview unavailable.");return}
             beginOverlay().preview(pages)
         case "settings":
             if let url=URL(string:"x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
@@ -161,6 +179,11 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
             if action == "choose", #available(macOS 15.2, *) {
                 chooseWindow()
             } else {showLive()}
+        case "cancelRead":
+            if pending != nil {
+                pending=nil
+                deliver([:])
+            }
         case "open":
             let panel = NSOpenPanel()
             panel.allowedContentTypes = [.image]
@@ -266,6 +289,8 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
             web.callAsyncJavaScript("window.overlayStatus(statusText)",
                                     arguments:["statusText":message],in:nil,in:.page,completionHandler:nil)
         }
+        // An empty frame, a results screen or an OCR miss should leave the
+        // controls available. Only a usable board should dismiss them.
         if read && hideOnFirstRead {
             hideOnFirstRead=false
             window.orderOut(nil)
@@ -302,6 +327,11 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
 
     private func showLive() {
         guard overlay==nil && !showingDetails else {return}
+        guard NSRunningApplication.runningApplications(withBundleIdentifier:ChalkboardWindow.bundleID)
+                .contains(where:{!$0.isTerminated}) else {
+            finishOverlay("Open Chalkboard first, then click Show overlay.")
+            return
+        }
         let live=beginOverlay(liveMode:true)
         focusChalkboard()
         var first=true
@@ -391,6 +421,23 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
     }
 
     private func read(_ image: CGImage) {
+        if Reader.preparing {
+            let key=UUID()
+            pending=key
+            web.evaluateJavaScript("window.waitingForReader()")
+            DispatchQueue.main.asyncAfter(deadline:.now()+180) { [weak self] in
+                guard let self, self.pending==key else {return}
+                self.pending=nil
+                self.deliver(["error":"Text recognition did not start. Add the cards manually."])
+            }
+            Task {
+                await Reader.waitForWarmup()
+                guard pending==key else {return}
+                pending=nil
+                read(image)
+            }
+            return
+        }
         let token = UUID()
         pending = token
         let count = recognized.count + 1
@@ -400,21 +447,17 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
             self.pending = nil
             self.deliver(["error":"Recognition timed out. Try a crop or enter the card manually."])
         }
-        DispatchQueue.global(qos:.userInitiated).async {
+        Task {
             do {
-                let boxes = try Reader.recognize(image)
-                DispatchQueue.main.async {
-                    guard self.pending == token else {return}
-                    self.pending = nil
-                    self.recognized.append(boxes)
-                    self.readNextFile()
-                }
+                let boxes=try await Reader.read(image)
+                guard pending == token else {return}
+                pending=nil
+                recognized.append(boxes)
+                readNextFile()
             } catch {
-                DispatchQueue.main.async {
-                    guard self.pending == token else {return}
-                    self.pending = nil
-                    self.deliver(["error":"Text recognition failed. Try a clearer screenshot."])
-                }
+                guard pending == token else {return}
+                pending=nil
+                deliver(["error":"Text recognition failed. Try again or enter the card manually."])
             }
         }
     }
