@@ -1,0 +1,5 @@
+board,slot,pick_order,card_utc,result_utc,game_date,team,opponent,team_pts,opp_pts,minutes_displayed,fgm,fga,three_pm,three_pa,ftm,fta,points,player,result_source
+88,1,1,2026-12-15T08:54:40Z,2026-12-15T08:54:53Z,2004-04-09,ATL,CHI,116,101,41,9,16,2,6,3,3,23,Jason Terry,practice-2026-12-15T082732Z-DD965B.mp4#frame=9795
+88,2,2,2026-12-15T08:54:40Z,2026-12-15T08:55:03Z,2005-12-03,SAS,PHI,100,91,34,8,14,0,0,4,5,20,Tony Parker,practice-2026-12-15T082732Z-DD965B.mp4#frame=9855
+89,1,1,2026-12-15T08:55:15Z,2026-12-15T08:55:28Z,2016-03-16,BOS,OKC,109,130,29,11,19,3,4,4,5,29,Isaiah Thomas,practice-2026-12-15T082732Z-DD965B.mp4#frame=10005
+90,1,1,2026-12-15T08:55:38Z,2026-12-15T08:55:51Z,2007-12-09,NJN,WAS,89,104,43,4,12,0,2,1,1,9,Richard Jefferson,practice-2026-12-15T082732Z-DD965B.mp4#frame=10140

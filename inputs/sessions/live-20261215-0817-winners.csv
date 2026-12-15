@@ -1,0 +1,5 @@
+board,slot,winner_slot,game_date,points,dots,observed_utc,player,era_start,result_source
+46,2,4,2017-01-08,19,GGR,2026-12-15T08:18:56Z,Nikola Vučević,2015,practice-2026-12-15T075907Z-604032.mp4#frame=7095
+46,3,2,2016-01-18,28,RYG,2026-12-15T08:18:56Z,Chris Paul,2015,practice-2026-12-15T075907Z-604032.mp4#frame=7095
+46,8,1,2014-03-20,29,YGG,2026-12-15T08:18:56Z,Klay Thompson,2010,practice-2026-12-15T075907Z-604032.mp4#frame=7095
+46,9,3,2016-12-03,21,YRY,2026-12-15T08:18:56Z,Devin Booker,2015,practice-2026-12-15T075907Z-604032.mp4#frame=7095

@@ -1,0 +1,5 @@
+run_id,round,line,multiplier,slot,player_id,player,era_start,era_source,ppg,pace,defense,minutes,card_utc,picked,pick_order,replay_utc,result_utc,game_date,team,opponent,team_pts,opp_pts,minutes_displayed,fgm,fga,three_pm,three_pa,ftm,fta,points,outcome,game_id
+live-20261215-0646,3,22.5,3.25,1,200746,LaMarcus Aldridge,2010,card,22.3,Slow,Elite,High,2026-12-15T06:46:02Z,0,,,,,,,,,,,,,,,,,,
+live-20261215-0646,3,22.5,3.25,2,200768,Kyle Lowry,2015,card,18.6,Med,Elite,High,2026-12-15T06:46:02Z,0,,,,,,,,,,,,,,,,,,
+live-20261215-0646,3,22.5,3.25,3,1628369,Jayson Tatum,2020,game_date,27.4,,,,2026-12-15T06:46:02Z,1,1,2026-12-15T06:46:56Z,2026-12-15T06:47:29Z,2024-12-01,BOS,CLE,111,115,38,12,27,4,9,5,5,33,clear,0022400307
+live-20261215-0646,3,22.5,3.25,4,950,Stephon Marbury,,,21.6,,,,2026-12-15T06:46:02Z,0,,,,,,,,,,,,,,,,,,

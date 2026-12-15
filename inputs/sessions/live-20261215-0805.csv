@@ -1,0 +1,21 @@
+board,round,line,multiplier,observed_at,slot,player,era_start,ppg,pace,defense,minutes,pick_order,game_date,opponent,points,winner_slot,dots,result_source
+29,1,14.5,1.25,2026-12-15T08:05:42Z,1,Austin Reaves,2020,14.6,Med,Elite,High,2,2025-03-24,ORL,18,,,inputs/sessions/live-20261215-0805-results.csv#2026-12-15T08:06:15Z
+29,1,14.5,1.25,2026-12-15T08:05:42Z,2,Anthony Davis,2020,24.3,Fast,Elite,Med,1,2024-12-15,MEM,40,,,inputs/sessions/live-20261215-0805-results.csv#2026-12-15T08:06:02Z
+29,1,14.5,1.25,2026-12-15T08:05:42Z,3,Jason Richardson,2005,18.9,Med,Weak,Med,,,,,,,
+29,1,14.5,1.25,2026-12-15T08:05:42Z,4,Kyrie Irving,2015,23.9,Slow,Elite,Med,,,,,,,
+29,1,14.5,1.25,2026-12-15T08:05:42Z,5,Jerry Stackhouse,2000,21.8,Slow,Elite,High,,,,,,,
+29,1,14.5,1.25,2026-12-15T08:05:42Z,6,CJ McCollum,2015,21.7,Med,Med,High,,,,,,,
+29,1,14.5,1.25,2026-12-15T08:05:42Z,7,Deandre Ayton,2015,17.0,Fast,Weak,Med,,,,,,,
+29,1,14.5,1.25,2026-12-15T08:05:42Z,8,Giannis Antetokounmpo,2015,24.4,Slow,Med,High,,,,,,,
+29,1,14.5,1.25,2026-12-15T08:05:42Z,9,Andrea Bargnani,2005,13.7,Fast,Weak,Med,,,,,,,
+29,1,14.5,1.25,2026-12-15T08:05:42Z,10,Paolo Banchero,2020,22.4,Fast,Weak,Med,,,,,,,
+30,2,20.5,2,2026-12-15T08:06:28Z,1,Gerald Wallace,2005,17.7,Med,Weak,High,,,,,,,
+30,2,20.5,2,2026-12-15T08:06:28Z,2,Allen Iverson,2005,25.1,Slow,Med,High,1,2008-12-05,PHI,17,,,inputs/sessions/live-20261215-0805-results.csv#2026-12-15T08:06:45Z
+30,2,20.5,2,2026-12-15T08:06:28Z,3,Dennis Schröder,2020,13.7,Med,Weak,High,,2024-10-29,,28,1,YGG,inputs/sessions/live-20261215-0805-winners.csv#2026-12-15T08:06:52Z
+30,2,20.5,2,2026-12-15T08:06:28Z,4,Michael Redd,2000,18.0,Med,Weak,Med,,,,,,,
+30,2,20.5,2,2026-12-15T08:06:28Z,5,Jimmy Butler III,2020,20.9,Slow,Med,Med,,,,,,,
+30,2,20.5,2,2026-12-15T08:06:28Z,6,Ben Gordon,2005,18.5,Fast,Weak,Med,,,,,,,
+30,2,20.5,2,2026-12-15T08:06:28Z,7,Caris LeVert,2020,14.7,Slow,Elite,High,,,,,,,
+30,2,20.5,2,2026-12-15T08:06:28Z,8,Derrick Rose,2005,18.8,Med,Weak,High,,,,,,,
+30,2,20.5,2,2026-12-15T08:06:28Z,9,Chris Bosh,2005,22.9,Fast,Weak,Med,,2009-02-24,,26,2,GGY,inputs/sessions/live-20261215-0805-winners.csv#2026-12-15T08:06:52Z
+30,2,20.5,2,2026-12-15T08:06:28Z,10,Dejounte Murray,2020,19.9,Med,Med,High,,2023-12-20,,21,3,YYG,inputs/sessions/live-20261215-0805-winners.csv#2026-12-15T08:06:52Z

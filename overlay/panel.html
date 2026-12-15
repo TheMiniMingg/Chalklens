@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>Chalk Lens</title>
+<style>%%panel.css%%</style>
+</head>
+<body class="compact">
+<section id="launcher" class="native">
+  <div class="top">      <div class="brand"><svg viewBox="0 0 32 32" width="27" height="27" aria-hidden="true"><rect width="32" height="32" rx="9" fill="currentColor"/><path d="M15 7 5 16l10 9V7Zm11 0-10 9 10 9V7Z" fill="#13241a"/></svg>
+        <strong>Chalk Lens</strong></div>
+
+    <span class="flex"></span><button class="link" id="dashboard">Open board</button>
+  </div>
+  <p>Lens finds Chalkboard automatically and estimates each player’s chance of clearing the line.</p>
+  <div class="flexrow">
+    <button class="primary" id="attach">Show overlay</button>
+    <button class="secondary" id="preview">Preview</button>
+  </div>
+  <p class="caption" id="autoHint">Keep the line and cards visible. Click <b>■ Lens</b> in the menu bar to stop. Images stay on this Mac.</p>
+  <div role="status" id="notice"></div>
+  <button class="link" id="access" hidden>Open Screen Recording settings</button>
+</section>
+<main>
+  <header>
+    <div class="top">
+      <div class="brand"><svg viewBox="0 0 32 32" width="27" height="27" aria-hidden="true"><rect width="32" height="32" rx="9" fill="currentColor"/><path d="M15 7 5 16l10 9V7Zm11 0-10 9 10 9V7Z" fill="#13241a"/></svg>
+        <strong>Chalk Lens</strong></div>
+      <span class="sport">NBA</span>
+      <div class="flex"></div>
+      <button id="return" class="link native" title="Return to the overlay">Overlay</button>
+      <button id="view" class="view" title="Show game counts, card details and sample controls">Details</button>
+      <button id="open" class="icon native" aria-label="Open screenshots" title="Open screenshots (⌘O)"></button>
+      <button id="help" class="icon" aria-label="How it works" title="How it works"></button>
+      <button id="pin" class="icon native" aria-label="Always on top" title="Always on top" aria-pressed="true"></button>
+    </div>
+    <div class="toolbar">
+      <div class="linebox"><label for="line">LINE TO BEAT</label>
+        <div class="stepper"><button id="minus" aria-label="Lower line">−</button>
+          <input id="line" inputmode="decimal" placeholder="—" autocomplete="off" maxlength="5" aria-label="Points to beat">
+          <button id="plus" aria-label="Raise line">+</button></div>
+      </div>
+      <div class="actions">
+        <div class="flexrow">
+          <button class="primary native" id="scan" title="Read the Chalkboard app once (⌘R)">Scan window</button>
+          <button class="secondary" id="paste">Paste</button>
+          <button class="secondary" id="add">Add</button>
+        </div>
+        <div class="flexrow controls">
+          <select id="board" aria-label="Board"><option value="">My board</option></select>
+          <select id="sample" aria-label="Historical sample"></select>
+        </div>
+      </div>
+    </div>
+    <div id="message" role="status" hidden></div>
+  </header>
+  <section id="listHeader">
+    <div id="count"></div><span id="sampleNote"></span><div class="flex"></div>
+    <label for="sort">Sort</label>
+    <select id="sort" aria-label="Sort cards">
+      <option value="adjusted">Probability</option><option value="rate">Clear rate</option>
+      <option value="n">Games</option><option value="slot" selected>Board order</option>
+    </select>
+  </section>
+  <section id="scroller">
+    <div id="rows"></div>
+  </section>
+  <footer>
+    <button id="reset" class="link">New board</button>
+    <span class="flex"></span><span class="dot"></span> Under 10 matches
+    <button id="method" class="link">How it works</button>
+  </footer>
+</main>
+<dialog id="sheet" aria-labelledby="sheetTitle"></dialog>
+<div id="drop" hidden>Drop screenshots from one board</div>
+<script type="application/json" id="data">%%DATA%%</script>
+<script>%%model.cjs%%</script>
+<script>%%panel.js%%</script>
+</body>
+</html>

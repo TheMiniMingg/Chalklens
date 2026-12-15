@@ -1,0 +1,15 @@
+board,round,line,multiplier,observed_at,slot,player,era_start,ppg,pace,defense,minutes,pick_order,game_date,opponent,points,winner_slot,dots,result_source
+45,1,15.5,1.25,practice-2026-12-15T075907Z-604032.mp4#frame=6700,1,Deron Williams,2010,17.5,Slow,Med,High,1,2013-03-11,PHI,27,,,practice-2026-12-15T075907Z-604032.mp4#frame=6795
+45,1,15.5,1.25,practice-2026-12-15T075907Z-604032.mp4#frame=6700,2,Spencer Dinwiddie,2015,14.3,Fast,Weak,Med,2,2019-01-16,HOU,33,,,practice-2026-12-15T075907Z-604032.mp4#frame=6895
+45,1,15.5,1.25,practice-2026-12-15T075907Z-604032.mp4#frame=6700,3,Shai Gilgeous-Alexander,,29.3,,,,,,,,,,
+45,1,15.5,1.25,practice-2026-12-15T075907Z-604032.mp4#frame=6700,4,Harrison Barnes,,14.2,,,,,,,,,,
+46,2,17.5,2,2026-12-15T08:18:36Z,1,Andrew Bogut,2005,12.7,Slow,Weak,High,1,2008-01-29,NJN,11,,,practice-2026-12-15T075907Z-604032.mp4#frame=7045
+46,2,17.5,2,2026-12-15T08:18:36Z,2,Nikola Vučević,2015,18.0,Fast,Weak,Low,,2017-01-08,,19,4,GGR,practice-2026-12-15T075907Z-604032.mp4#frame=7095
+46,2,17.5,2,2026-12-15T08:18:36Z,3,Chris Paul,2015,18.0,Slow,Med,High,,2016-01-18,,28,2,RYG,practice-2026-12-15T075907Z-604032.mp4#frame=7095
+46,2,17.5,2,2026-12-15T08:18:36Z,4,Greg Monroe,2010,14.3,Med,Med,Med,,,,,,,
+46,2,17.5,2,2026-12-15T08:18:36Z,5,Nick Van Exel,2000,14.9,Med,Med,High,,,,,,,
+46,2,17.5,2,2026-12-15T08:18:36Z,6,Shawn Marion,2000,19.3,Med,Med,High,,,,,,,
+46,2,17.5,2,2026-12-15T08:18:36Z,7,Jason Terry,2005,17.0,Slow,Weak,High,,,,,,,
+46,2,17.5,2,2026-12-15T08:18:36Z,8,Klay Thompson,2010,17.4,Med,Weak,High,,2014-03-20,,29,1,YGG,practice-2026-12-15T075907Z-604032.mp4#frame=7095
+46,2,17.5,2,2026-12-15T08:18:36Z,9,Devin Booker,2015,22.8,Med,Elite,Med,,2016-12-03,,21,3,YRY,practice-2026-12-15T075907Z-604032.mp4#frame=7095
+46,2,17.5,2,2026-12-15T08:18:36Z,10,Nikola Jokić,2015,17.2,Slow,Elite,Med,,,,,,,

@@ -1,0 +1,5 @@
+board,slot,winner_slot,game_date,points,dots,observed_utc,player,era_start,result_source
+86,3,4,2005-03-14,23,RGG,2026-12-15T08:53:12Z,Richard Hamilton,2000,practice-2026-12-15T082732Z-DD965B.mp4#frame=9195
+86,4,3,2007-02-24,26,RYG,2026-12-15T08:53:12Z,Mo Williams,2005,practice-2026-12-15T082732Z-DD965B.mp4#frame=9195
+86,5,1,2024-10-26,37,RGY,2026-12-15T08:53:12Z,Norman Powell,2020,practice-2026-12-15T082732Z-DD965B.mp4#frame=9195
+86,8,2,2021-05-04,27,YRG,2026-12-15T08:53:12Z,Fred VanVleet,2020,practice-2026-12-15T082732Z-DD965B.mp4#frame=9195

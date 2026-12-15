@@ -1,0 +1,7 @@
+board,round,line,multiplier,observed_at,slot,player,era_start,ppg,pace,defense,minutes,pick_order,game_date,opponent,points,winner_slot,dots,result_source
+72,1,16.5,1.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=4520,1,Eddie Jones,2000,16.7,Med,Med,High,1,2001-01-30,HOU,14,,,practice-2026-12-15T082732Z-DD965B.mp4#frame=4620
+72,1,16.5,1.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=4520,2,Russell Westbrook,2015,26.1,Med,Weak,High,2,2018-02-22,,17,5,YGG,practice-2026-12-15T082732Z-DD965B.mp4#frame=4645
+72,1,16.5,1.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=4520,3,Kobe Bryant,2000,27.2,Fast,Elite,High,,2001-02-16,,25,3,GRG,practice-2026-12-15T082732Z-DD965B.mp4#frame=4645
+72,1,16.5,1.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=4520,4,Sam Cassell,2000,18.4,Med,Elite,Med,,2001-12-08,,28,2,YRY,practice-2026-12-15T082732Z-DD965B.mp4#frame=4645
+72,1,16.5,1.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=4520,,Donovan Mitchell,2015,,Fast,Weak,Med,,2019-01-21,,36,1,GGY,practice-2026-12-15T082732Z-DD965B.mp4#frame=4645
+72,1,16.5,1.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=4520,,Harrison Barnes,2020,,Fast,Elite,High,,2021-02-25,,22,4,GRG,practice-2026-12-15T082732Z-DD965B.mp4#frame=4645

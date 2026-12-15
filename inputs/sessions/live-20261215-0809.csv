@@ -1,0 +1,11 @@
+board,round,line,multiplier,observed_at,slot,player,era_start,ppg,pace,defense,minutes,pick_order,game_date,opponent,points,winner_slot,dots,result_source
+33,1,18.5,1.25,2026-12-15T08:09:20Z,1,Michael Redd,2005,23.4,Slow,Weak,High,1,2008-01-16,ATL,17,,,practice-2026-12-15T075907Z-604032.mp4#frame=3742
+33,1,18.5,1.25,2026-12-15T08:09:20Z,2,Kyrie Irving,2015,23.9,Med,Elite,High,2,2017-01-10,,20,7,YRG,practice-2026-12-15T075907Z-604032.mp4#frame=3770
+33,1,18.5,1.25,2026-12-15T08:09:20Z,3,Carmelo Anthony,2005,26.5,Fast,Elite,Med,,,,,,,
+33,1,18.5,1.25,2026-12-15T08:09:20Z,4,David Lee,2010,16.8,Slow,Med,High,,2012-03-28,,28,4,RYG,practice-2026-12-15T075907Z-604032.mp4#frame=3770
+33,1,18.5,1.25,2026-12-15T08:09:20Z,5,DeMar DeRozan,2015,23.4,Med,Weak,High,,2016-11-12,,33,3,YGG,practice-2026-12-15T075907Z-604032.mp4#frame=3770
+33,1,18.5,1.25,2026-12-15T08:09:20Z,6,Stephen Curry,2010,21.9,Fast,Med,High,,2011-03-29,,35,2,GYG,practice-2026-12-15T075907Z-604032.mp4#frame=3770
+33,1,18.5,1.25,2026-12-15T08:09:20Z,7,Gary Payton,2000,18.4,Med,Med,High,,2001-11-13,,27,5,YYG,practice-2026-12-15T075907Z-604032.mp4#frame=3770
+33,1,18.5,1.25,2026-12-15T08:09:20Z,8,Peja Stojakovic,2000,21.2,Fast,Weak,High,,2005-01-08,,37,1,GGG,practice-2026-12-15T075907Z-604032.mp4#frame=3770
+33,1,18.5,1.25,2026-12-15T08:09:20Z,9,Sam Cassell,2000,18.4,Slow,Elite,Med,,2003-01-25,,26,6,RRY,practice-2026-12-15T075907Z-604032.mp4#frame=3770
+33,1,18.5,1.25,2026-12-15T08:09:20Z,10,Paul Pierce,2000,24.4,Fast,Med,High,,,,,,,

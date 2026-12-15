@@ -1,0 +1,15 @@
+board,round,line,multiplier,observed_at,slot,player,era_start,ppg,pace,defense,minutes,pick_order,game_date,opponent,points,winner_slot,dots,result_source
+26,1,17.5,1.25,practice-2026-12-15T075907Z-604032.mp4#frame=1580,1,Dwyane Wade,2010,22.2,Slow,Med,Med,2,2014-03-01,ORL,24,,,inputs/sessions/live-20261215-0803-results.csv#2026-12-15T08:04:03Z
+26,1,17.5,1.25,practice-2026-12-15T075907Z-604032.mp4#frame=1580,2,Russell Westbrook,2015,26.1,Fast,Med,High,1,2018-04-01,NOP,26,,,practice-2026-12-15T075907Z-604032.mp4#frame=1660
+26,1,17.5,1.25,practice-2026-12-15T075907Z-604032.mp4#frame=1580,3,Brandon Jennings,,16.8,,,,,,,,,,
+26,1,17.5,1.25,practice-2026-12-15T075907Z-604032.mp4#frame=1580,4,James Harden,,21.2,,,,,,,,,,
+27,2,21.5,2,2026-12-15T08:04:15Z,1,Antawn Jamison,2005,20.6,Med,Elite,High,1,2005-12-26,LAL,15,,,inputs/sessions/live-20261215-0803-results.csv#2026-12-15T08:04:34Z
+27,2,21.5,2,2026-12-15T08:04:15Z,2,Richard Jefferson,2005,18.2,Slow,Weak,High,,2006-02-27,,22,6,RGG,inputs/sessions/live-20261215-0803-winners.csv#2026-12-15T08:04:40Z
+27,2,21.5,2,2026-12-15T08:04:15Z,3,Andre Iguodala,2005,17.2,Fast,Med,High,,,,,,,
+27,2,21.5,2,2026-12-15T08:04:15Z,4,Mikal Bridges,2020,17.2,Fast,Med,High,,2023-03-14,,34,1,GYG,inputs/sessions/live-20261215-0803-winners.csv#2026-12-15T08:04:40Z
+27,2,21.5,2,2026-12-15T08:04:15Z,5,Gilbert Arenas,2000,19.8,Med,Weak,High,,2005-03-13,,25,4,YGG,inputs/sessions/live-20261215-0803-winners.csv#2026-12-15T08:04:40Z
+27,2,21.5,2,2026-12-15T08:04:15Z,6,CJ McCollum,2015,21.7,Med,Weak,High,,2018-01-01,,32,2,YGG,inputs/sessions/live-20261215-0803-winners.csv#2026-12-15T08:04:40Z
+27,2,21.5,2,2026-12-15T08:04:15Z,7,Joe Johnson,2005,21.7,Med,Weak,High,,2008-11-09,,25,5,YGG,inputs/sessions/live-20261215-0803-winners.csv#2026-12-15T08:04:40Z
+27,2,21.5,2,2026-12-15T08:04:15Z,8,De'Aaron Fox,2015,16.3,Fast,Weak,High,,2020-01-07,,27,3,GGG,inputs/sessions/live-20261215-0803-winners.csv#2026-12-15T08:04:40Z
+27,2,21.5,2,2026-12-15T08:04:15Z,9,Goran Dragic,2015,16.6,Slow,Elite,High,,2016-03-25,,22,7,RRG,inputs/sessions/live-20261215-0803-winners.csv#2026-12-15T08:04:40Z
+27,2,21.5,2,2026-12-15T08:04:15Z,10,Darius Garland,2020,20.1,Med,Med,High,,,,,,,

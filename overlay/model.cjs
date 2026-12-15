@@ -1,0 +1,258 @@
+// Model and input parsing have no access to the UI, network, or clipboard.
+const Chalk = (() => {
+  const bands = {pace:['Slow','Med','Fast'], defense:['Elite','Avg','Weak'], minutes:['Low','Med','High']};
+  const samples = {research:'RS · no known exits', rs:'All regular season', six:'6+ minutes · RS',
+                   finishers:'Finishers · RS', both:'Regular + playoffs', po:'Playoffs'};
+  const norm = s => String(s || '').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+  const eraLabel = start => start ? start+'–'+(start+5) : 'Check years';
+  const validLine = line => Number.isFinite(line) && line >= 0 && line <= 100 && Number.isInteger(line*2);
+  const mean = rows => rows.length ? rows.reduce((s,g)=>s+g.points,0)/rows.length : null;
+
+  function prepare(data) {
+    const roster=data.roster.map(entry=>{
+      const games = entry.games.map(([date,team,opp,site,points,secs,paceValue,drtg,pace,defense,minutes,phase,end,research,finishers,six])=>{
+        if (end <= entry.era || end > entry.era+5) throw Error('Unexpected season');
+        return {date,team,opp,site,points,secs,paceValue,drtg,pace,defense,minutes,phase,end,research,finishers,six};
+      });
+      return {...entry,games,ppg:mean(games.filter(g=>g.phase==='RS')),sixPPG:mean(games.filter(g=>g.six))};
+    });
+    return {...data,roster};
+  }
+  function inSample(g, sample) {
+    if (sample==='both') return true;
+    if (sample==='po') return g.phase==='PO';
+    return g.phase==='RS' && (sample==='rs' || (['six','finishers','research'].includes(sample) && !!g[sample]));
+  }
+  function findPlayer(roster,name,era) {
+    const exact = roster.filter(p=>p.era===era && norm(p.name)===norm(name));
+    return exact.length===1 ? exact[0] : null;
+  }
+  function missingHistory(roster,directory,cards) {
+    const pending=new Map();
+    for (const c of cards) {
+      if (!c.pid || findPlayer(roster,c.name,c.era)) continue;
+      const match=findPlayer(directory,c.name,c.era);
+      if (match?.id===c.pid) pending.set([c.pid,c.era].join('/'),[c.pid,c.era]);
+    }
+    return [...pending.values()];
+  }
+  function summary(games,line) {
+    const n=games.length, over=games.filter(g=>g.points>line).length;
+    const push=games.filter(g=>g.points===line).length;
+    return {n, over, push, under:n-over-push, rate:n ? over/n : null, mean:mean(games)};
+  }
+  // Only the selected player's same-era, same-minutes games enter this kernel.
+  // Outcomes and the line never influence similarity or candidate membership.
+  function estimate(sameMin, card, line) {
+    let mass=0, hits=0, matches=0;
+    for (const game of sameMin) {
+      const distance = Math.abs(bands.pace.indexOf(game.pace)-bands.pace.indexOf(card.pace))
+                     + Math.abs(bands.defense.indexOf(game.defense)-bands.defense.indexOf(card.defense));
+      const weight=(2/3)**distance;
+      if (!distance) matches++;
+      mass+=weight;
+      if (game.points>line) hits+=weight;
+    }
+    return matches && matches<sameMin.length ? hits/mass : null;
+  }
+  function analyze(roster, card, line, sample='research') {
+    const player=findPlayer(roster,card.name,card.era);
+    if (!card.era) return {error:'Check era'};
+    if (!player || card.pid!==player.id) return {error:'Untracked'};
+    if (Object.keys(bands).some(k=>!bands[k].includes(card[k]))) return {error:'Check hints',player};
+    if (!validLine(line)) return {error:'Set line',player};
+    const all=player.games.filter(g=>inSample(g,sample));
+    const sameMin=all.filter(g=>g.minutes===card.minutes);
+    const samePace=sameMin.filter(g=>g.pace===card.pace);
+    const games=samePace.filter(g=>g.defense===card.defense);
+    const exact=summary(games,line);
+    return {player,games,exact,base:summary(all,line),minutes:summary(sameMin,line),withPace:samePace.length,
+            adjusted:estimate(sameMin,card,line), error:exact.n ? null : 'No matches'};
+  }
+  function opponents(games) {
+    const counts=new Map();
+    for (const g of games) counts.set(g.opp,(counts.get(g.opp)||0)+1);
+    return Array.from(counts,([opp,n])=>({opp,n})).sort((a,b)=>b.n-a.n||a.opp.localeCompare(b.opp));
+  }
+  function spread(games) {
+    if(games.length<2) return null;
+    const avg=mean(games);
+    return Math.sqrt(games.reduce((s,g)=>s+(g.points-avg)**2,0)/(games.length-1));
+  }
+  function ranges(card,cut) {
+    const range=(key,a,b)=>{
+      const index=bands[key].indexOf(card[key]);
+      return index===0 ? '< '+a : index===1 ? a+' to < '+b : '≥ '+b;
+    };
+    return {minutes:range('minutes',cut.min_med,cut.min_high),pace:range('pace',cut.pace_med,cut.pace_fast),
+            defense:range('defense',cut.def_avg,cut.def_weak)};
+  }
+
+  const eraPattern=/\b(20[0-9][05])\s*[-–—−~\/]\s*((?:20)?[0-9]{2})\b/;
+  function readEra(s) {
+    const m=s.match(eraPattern);
+    return m && +m[1]+5===(m[2].length===2 ? 2000 : 0)+Number(m[2]) ? Number(m[1]) : null;
+  }
+  const lineLabel=/\b(?:go\s+over|over|(?:points?|pts?|line)(?:\s+to\s+beat)|line|target(?:\s+line)?)\b/i;
+  function lineValues(s) {
+    const pattern=new RegExp(lineLabel.source+String.raw`\s*[:=–]?\s*(\d{1,3}(?:[.,]\d+)?)(?![\d.]|\s*[-–—/]\s*\d)`, 'gi');
+    return [...s.matchAll(pattern)].map(m=>Number(m[1].replace(',','.'))).filter(validLine);
+  }
+  function resolveLines(values) {
+    const lines=new Set(values);
+    return {line:lines.size===1 ? [...lines][0] : null,conflict:lines.size>1};
+  }
+  function grade(s,key) {
+    const word=norm(s);
+    if (['medium','med','avg','average'].includes(word)) return bands[key][1];
+    return bands[key].find(v=>norm(v)===word) || null;
+  }
+  function hints(s) {
+    const hits=s.match(/\b(slow|medium|med|fast|weak|elite|avg|average|low|high)\b/gi)||[];
+    if (hits.length===3) return Object.fromEntries(Object.keys(bands).map((k,i)=>[k,grade(hits[i],k)]));
+    const fields=[/\bpace\W+(\w+)/i,/(?:def(?:ense)?)\W+(\w+)/i,/(?:min(?:utes|s)?)\W+(\w+)/i];
+    return Object.fromEntries(Object.keys(bands).map((k,i)=>[k,grade(s.match(fields[i])?.[1],k)]));
+  }
+  function ppgValue(s) {
+    const values=[...s.matchAll(/\b(\d{1,2}[.,]\d)\b/g)].map(m=>Number(m[1].replace(',','.'))).filter(n=>n>=0 && n<60);
+    return values.length===1 ? values[0] : null;
+  }
+  function makeCard(roster,name,era,ppg,labels) {
+    const p=findPlayer(roster,name,era);
+    return {name:p?.name || name.trim().slice(0,60) || 'Unknown player',pid:p?.id ?? null,era,ppg,...labels};
+  }
+  function readText(text,roster) {
+    const cards=[];
+    for (const row of text.split(/\r?\n/)) {
+      const m=row.match(eraPattern);
+      if (!m) continue;
+      const prefix=row.slice(0,m.index);
+      const name=prefix.replace(/^\s*\d{1,2}[.,]\d[, ]+avg\.?\s*ppg[, ]+/i,'').replace(/^\s*\d+[.)]?\s+/,'').replace(/[,|\s]+$/,'');
+      const rest=row.slice(m.index+m[0].length);
+      cards.push(makeCard(roster,name,readEra(row),ppgValue(rest)??(/ppg/i.test(prefix)?ppgValue(prefix):null),hints(rest.replace(/avg\.?\s*ppg/gi,''))));
+    }
+    return {cards,...resolveLines(lineValues(text))};
+  }
+
+  // Vision boxes use top-left coordinates normalized to image size. Anchor on each
+  // printed era, split rows into columns, then parse only inside that card's bounds.
+  function readImage(boxes,roster) {
+    const items=boxes.map(b=>({...b,t:b.t.trim(),cx:b.x+b.w/2,cy:b.y+b.h/2})).filter(b=>b.t);
+    const eras=items.filter(b=>eraPattern.test(b.t));
+    const groups=[];
+    for (const b of eras.sort((a,b)=>a.cy-b.cy)) {
+      let row=groups.at(-1);
+      if (!row || Math.abs(row[0].cy-b.cy)>Math.max(b.h,row[0].h)*1.6) {
+        row=[]; groups.push(row);
+      }
+      row.push(b);
+    }
+    const lines=new Set();
+    for (const b of items) {
+      const direct=lineValues(b.t);
+      for (const n of direct) lines.add(n);
+      if (/^(?:(?:line|points?|pts?)\s+to\s+beat|target(?: line)?|go over)[: ]*$/i.test(b.t) && !direct.length) {
+        const value=items.filter(v=>/^\s*\d{1,2}(?:[.,]\d)?(?:\s*(?:pts?|points))?$/i.test(v.t)
+          && v.cy>b.cy && v.cy-b.cy<5*b.h && Math.abs(v.cx-b.cx)<Math.max(b.w*.9,.05))
+          .sort((a,c)=>a.cy-c.cy)[0];
+        if (value) lines.add(Number(value.t.match(/\d+(?:[.,]\d)?/)[0].replace(',','.')));
+      }
+    }
+    const cards=[], anchors=[];
+    for (const [rowIndex,row] of groups.entries()) {
+      row.sort((a,b)=>a.cx-b.cx);
+      for (const [i,b] of row.entries()) {
+        // Phone cards have left-aligned years, but right-aligned grades.
+        // Estimate the gutter from the separation of the two year labels.
+        const pair=row.length===2 && row[0].cx<.4 && row[1].cx>.55 &&
+                   Math.abs(row[1].cx-row[0].cx-.5)<.1;
+        // If only one year label survives recognition, the other column's
+        // player name and grades must never be used to complete that card.
+        const column=b.cx<.5 ? 0 : 1;
+        const phone=pair || (row.length===1 && b.w<.28 && Math.abs(b.x-.065-.475*column)<.065);
+        const left=phone ? column/2 : i ? (row[i-1].cx+b.cx)/2 : Math.max(0, b.cx-Math.max(.22,b.w*1.55));
+        const right=phone ? (column+1)/2 : i+1<row.length ? (row[i+1].cx+b.cx)/2 : Math.min(1,b.cx+Math.max(.22,b.w*1.55));
+        const bottom=Math.min(b.cy+12*b.h,(groups[rowIndex+1]?.[0].cy ?? 2)-3*b.h);
+        const region=items.filter(x=>x!==b && x.cx>=left && x.cx<right);
+        const above=region.filter(x=>x.cy<b.cy-.45*b.h && x.cy>b.cy-4.5*b.h
+          && /\p{L}/u.test(x.t) && !/ppg|over|picks?|line|pts|avg|minutes|pace|defense/i.test(x.t))
+          .sort((a,c)=>c.cy-a.cy);
+        let name=b.t.split(eraPattern)[0].trim() || above[0]?.t || '';
+        if (above.length>=2 && !roster.some(p=>norm(p.name)===norm(name))) {
+          const combo=[above[0],above[1]].sort((a,c)=>Math.abs(a.cy-c.cy)<b.h*.6 ? a.cx-c.cx : a.cy-c.cy)
+            .map(x=>x.t).join(' ');
+          if (roster.some(p=>norm(p.name)===norm(combo))) name=combo;
+        }
+        const nextPPG=region.filter(x=>x.cy>b.cy && /ppg/i.test(x.t)).map(x=>x.cy);
+        const limit=Math.min(bottom,...nextPPG);
+        const below=region.filter(x=>x.cy>b.cy+.45*b.h && x.cy<limit);
+        const text=below.sort((a,c)=>Math.abs(a.cy-c.cy)<b.h*.65 ? a.cx-c.cx : a.cy-c.cy)
+                        .map(x=>x.t).join(' ');
+        const ppg=region.filter(x=>x.cy<b.cy-1.5*b.h && x.cy>b.cy-10*b.h
+                       && !/over|line|payout|picks?|pts/i.test(x.t) && ppgValue(x.t)!=null
+                       && region.some(label=>/ppg/i.test(label.t) && Math.abs(label.cy-x.cy)<4*b.h))
+                       .sort((a,c)=>c.cy-a.cy)[0];
+        // Use screen coordinates only to place a label in the gap by the printed era.
+        // Keep them separate from saved/imported cards and ignore cropped rows.
+        const edge=phone ? (column===0 ? .455 : .93) : Math.min(right-.015,b.cx+.31);
+        anchors.push({left:b.x+b.w+.012,right:edge,y:b.cy,height:b.h});
+        cards.push(makeCard(roster,name,readEra(b.t),ppg ? ppgValue(ppg.t) : null,hints(text)));
+      }
+    }
+    return {cards,anchors,...resolveLines(lines)};
+  }
+  function overlayFrame(boxes,directory,roster,sample='research') {
+    const {cards,anchors,line,conflict}=readImage(boxes,directory);
+    // A frame stands alone. Never combine a previous line, player or hint with it.
+    const empty={marks:[],missing:[]};
+    if(conflict || !validLine(line) || !cards.length || cards.length>10) return empty;
+    const marks=[], complete=[];
+    for(const [i,c] of cards.entries()) {
+      if(!c.era || c.name==='Unknown player' || Object.keys(bands).some(k=>!bands[k].includes(c[k])))continue;
+      const a=anchors[i];
+      if(a.left>=a.right || a.y<=0 || a.y>=1)continue;
+      complete.push(c);
+      const r=analyze(roster,c,line,sample);
+      marks.push({...a,rate:r.adjusted??null});
+    }
+    return {marks,missing:missingHistory(roster,directory,complete)};
+  }
+
+  // Each image has its own coordinate system. Merge only after parsing.
+  function readBatch(pages,roster) {
+    const inputs=pages.map(boxes=>readImage(boxes,roster));
+    const lines=resolveLines(inputs.map(p=>p.line).filter(validLine));
+    if (pages.length>1 && (lines.conflict || inputs.some(p=>p.conflict))) {
+      return {error:'Different lines detected. Open screenshots from just one round.'};
+    }
+    const cards=inputs.flatMap(p=>p.cards);
+    if (merge([],cards).overflow) return {error:'More than 10 cards detected. Check the screenshots and try again.'};
+    return {cards,line:lines.line,conflict:inputs.some(p=>p.conflict),
+            unreadable:inputs.filter(p=>!p.cards.length).length};
+  }
+
+  function merge(existing, incoming) {
+    const cards=existing.slice();
+    let duplicates=0, overflow=0, conflicts=0;
+    for (const c of incoming) {
+      const idx=cards.findIndex(old=>norm(old.name)===norm(c.name) && old.era===c.era && c.name!=='Unknown player');
+      if (idx<0) {
+        if (cards.length<10) cards.push(c); else overflow++;
+        continue;
+      }
+      const prev=cards[idx];
+      if (['ppg',...Object.keys(bands)].some(k=>prev[k]!=null && c[k]!=null && prev[k]!==c[k])) {
+        conflicts++;
+        continue;
+      }
+      duplicates++;
+      const updated={...prev};
+      for (const key of ['ppg',...Object.keys(bands)]) updated[key] ??= c[key];
+      cards[idx]=updated;
+    }
+    return {cards,duplicates,overflow,conflicts};
+  }
+  return {prepare,analyze,merge,readImage,overlayFrame,readBatch,readText,readEra,findPlayer,missingHistory,validLine,summary,estimate,
+          bands,samples,eraLabel,norm,opponents,spread,ranges};
+})();
+if (typeof module!=='undefined') module.exports=Chalk;

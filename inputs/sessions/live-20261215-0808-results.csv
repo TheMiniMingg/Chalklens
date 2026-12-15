@@ -1,0 +1,2 @@
+board,slot,pick_order,card_utc,result_utc,game_date,team,opponent,team_pts,opp_pts,minutes_displayed,fgm,fga,three_pm,three_pa,ftm,fta,points,player,result_source
+32,1,1,2026-12-15T08:08:29Z,2026-12-15T08:08:55Z,2010-01-22,BOS,POR,98,95,43,3,14,1,5,2,4,9,Ray Allen,inputs/sessions/live-20261215-0808-results.csv#2026-12-15T08:08:55Z

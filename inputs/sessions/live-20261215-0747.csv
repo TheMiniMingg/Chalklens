@@ -1,0 +1,25 @@
+board,round,line,multiplier,card_utc,slot,player,era_start,ppg,pace,defense,minutes
+15,1,16.5,1.25,2026-12-15T07:47:30Z,1,Blake Griffin,2010,21.5,Med,Elite,High
+15,1,16.5,1.25,2026-12-15T07:47:30Z,2,David West,2005,19.2,Slow,Weak,High
+15,1,16.5,1.25,2026-12-15T07:47:30Z,3,Caron Butler,2005,18.7,Fast,Med,High
+15,1,16.5,1.25,2026-12-15T07:47:30Z,4,Paul Millsap,2015,15.1,Med,Elite,High
+15,1,16.5,1.25,2026-12-15T07:47:30Z,5,Kobe Bryant,2000,27.2,Fast,Elite,High
+15,1,16.5,1.25,2026-12-15T07:47:30Z,6,Gary Trent Jr.,2020,15.1,Med,Weak,High
+15,1,16.5,1.25,2026-12-15T07:47:30Z,7,Gary Payton,2000,18.4,Fast,Weak,High
+15,1,16.5,1.25,2026-12-15T07:47:30Z,8,Jaren Jackson Jr.,2020,19.7,Fast,Med,Med
+15,1,16.5,1.25,2026-12-15T07:47:30Z,9,Bradley Beal,2015,23.9,Slow,Elite,High
+15,1,16.5,1.25,2026-12-15T07:47:30Z,10,Russell Westbrook,2010,23.7,Fast,Med,Med
+16,2,21.5,2,2026-12-15T07:48:29Z,,Kyrie Irving,2015,,,,
+17,3,22.5,3.25,2026-12-15T07:48:56Z,,Brandon Ingram,2015,,,,
+18,4,24.5,5.5,2026-12-15T07:49:16Z,1,James Harden,2015,31.7,Slow,Weak,Med
+18,4,24.5,5.5,2026-12-15T07:49:16Z,2,Julius Randle,2020,22.3,Med,Weak,High
+18,4,24.5,5.5,2026-12-15T07:49:16Z,3,Dennis Schröder,2015,16.4,Fast,Elite,Med
+18,4,24.5,5.5,2026-12-15T07:49:16Z,4,Tyler Herro,2020,20.4,Med,Elite,High
+18,4,24.5,5.5,2026-12-15T07:49:16Z,5,Kevin Durant,2015,26.5,Fast,Med,Med
+18,4,24.5,5.5,2026-12-15T07:49:16Z,6,Michael Finley,2000,19.3,Fast,Med,High
+18,4,24.5,5.5,2026-12-15T07:49:16Z,7,Ja Morant,2020,24.0,Fast,Weak,Med
+18,4,24.5,5.5,2026-12-15T07:49:16Z,8,Khris Middleton,2020,17.2,Fast,Elite,High
+18,4,24.5,5.5,2026-12-15T07:49:16Z,9,Joel Embiid,2015,24.0,Med,Weak,Med
+18,4,24.5,5.5,2026-12-15T07:49:16Z,10,Michael Redd,2005,19.3,Slow,Med,High
+19,5,20.5,10,2026-12-15T07:50:25Z,,Chris Paul,2010,,,,
+20,6,26.5,20,2026-12-15T07:50:48Z,,Kevin Love,2010,,,,

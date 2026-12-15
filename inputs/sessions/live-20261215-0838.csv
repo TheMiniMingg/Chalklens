@@ -1,0 +1,17 @@
+board,round,line,multiplier,observed_at,slot,player,era_start,ppg,pace,defense,minutes,pick_order,game_date,opponent,points,winner_slot,dots,result_source
+69,1,14.5,1.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=3920,1,Michael Finley,2000,19.3,Fast,Med,High,1,2002-04-16,UTA,35,,,practice-2026-12-15T082732Z-DD965B.mp4#frame=3995
+69,1,14.5,1.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=3920,2,Kemba Walker,2015,22.6,Slow,Elite,High,2,2019-04-05,TOR,29,,,practice-2026-12-15T082732Z-DD965B.mp4#frame=4050
+69,1,14.5,1.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=3920,3,Rudy Gay,,19.6,,,,,,,,,,
+69,1,14.5,1.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=3920,4,Andrea Bargnani,,17.1,,,,,,,,,,
+70,2,18.5,2,practice-2026-12-15T082732Z-DD965B.mp4#frame=4145,1,Russell Westbrook,2010,23.7,Med,Med,Med,1,2013-02-12,UTA,22,,,practice-2026-12-15T082732Z-DD965B.mp4#frame=4210
+70,2,18.5,2,practice-2026-12-15T082732Z-DD965B.mp4#frame=4145,2,Donovan Mitchell,2015,22.7,Med,Med,High,,,,,,,
+70,2,18.5,2,practice-2026-12-15T082732Z-DD965B.mp4#frame=4145,3,Mikal Bridges,,17.2,,,,,,,,,,
+70,2,18.5,2,practice-2026-12-15T082732Z-DD965B.mp4#frame=4145,4,Al Jefferson,,17.1,,,,,,,,,,
+71,3,19.5,3.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=4295,1,Danny Granger,2005,17.8,Fast,Med,Med,1,2006-01-05,GSW,13,,,practice-2026-12-15T082732Z-DD965B.mp4#frame=4375
+71,3,19.5,3.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=4295,2,Chris Paul,2015,18.0,Med,Med,Med,,2017-03-03,,21,6,YYY,practice-2026-12-15T082732Z-DD965B.mp4#frame=4395
+71,3,19.5,3.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=4295,3,Jeff Teague,2010,13.5,Med,Weak,Med,,2011-12-30,,22,5,YGY,practice-2026-12-15T082732Z-DD965B.mp4#frame=4395
+71,3,19.5,3.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=4295,4,Malcolm Brogdon,,17.1,,,,,,,,,,
+71,3,19.5,3.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=4295,,Domantas Sabonis,2020,,Med,Elite,High,,2022-01-08,,42,1,YRG,practice-2026-12-15T082732Z-DD965B.mp4#frame=4395
+71,3,19.5,3.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=4295,,Tracy McGrady,2005,,Fast,Med,Med,,2006-01-03,,38,2,GYY,practice-2026-12-15T082732Z-DD965B.mp4#frame=4395
+71,3,19.5,3.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=4295,,Paul Pierce,2005,,Med,Elite,Med,,2006-04-12,,30,3,YRY,practice-2026-12-15T082732Z-DD965B.mp4#frame=4395
+71,3,19.5,3.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=4295,,Jrue Holiday,2020,,Med,Elite,High,,2022-04-07,,29,4,YRG,practice-2026-12-15T082732Z-DD965B.mp4#frame=4395

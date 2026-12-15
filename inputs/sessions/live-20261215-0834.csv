@@ -1,0 +1,10 @@
+board,round,line,multiplier,observed_at,slot,player,era_start,ppg,pace,defense,minutes,pick_order,game_date,opponent,points,winner_slot,dots,result_source
+63,1,16.5,1.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=2645,1,Anthony Davis,2015,26.7,Fast,Med,High,1,2016-11-14,BOS,25,,,practice-2026-12-15T082732Z-DD965B.mp4#frame=2715
+63,1,16.5,1.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=2645,2,Russell Westbrook,2015,26.1,Fast,Med,High,2,2018-01-30,WAS,13,,,practice-2026-12-15T082732Z-DD965B.mp4#frame=2775
+63,1,16.5,1.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=2645,3,Reggie Jackson,2015,15.6,Med,Weak,Med,,2018-04-01,,29,2,YGY,practice-2026-12-15T082732Z-DD965B.mp4#frame=2810
+63,1,16.5,1.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=2645,4,Kemba Walker,2015,22.6,Slow,Med,Med,,2018-01-29,,23,4,RYY,practice-2026-12-15T082732Z-DD965B.mp4#frame=2810
+63,1,16.5,1.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=2645,,Stephen Curry,2010,,Fast,Med,High,,2010-12-05,,39,1,GYG,practice-2026-12-15T082732Z-DD965B.mp4#frame=2810
+63,1,16.5,1.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=2645,,LeBron James,2020,,Fast,Weak,Med,,2023-01-06,,25,3,GGY,practice-2026-12-15T082732Z-DD965B.mp4#frame=2810
+63,1,16.5,1.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=2645,,Vince Carter,2000,,Med,Med,High,,2004-02-17,,21,5,YYG,practice-2026-12-15T082732Z-DD965B.mp4#frame=2810
+63,1,16.5,1.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=2645,,Anthony Edwards,2020,,Med,Elite,High,,2021-12-03,,19,6,YRG,practice-2026-12-15T082732Z-DD965B.mp4#frame=2810
+63,1,16.5,1.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=2645,,Julius Randle,2015,,Fast,Weak,Med,,2016-12-11,,17,7,GGY,practice-2026-12-15T082732Z-DD965B.mp4#frame=2810

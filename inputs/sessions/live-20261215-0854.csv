@@ -1,0 +1,16 @@
+board,round,line,multiplier,observed_at,slot,player,era_start,ppg,pace,defense,minutes,pick_order,game_date,opponent,points,winner_slot,dots,result_source
+88,1,14.5,1.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=9720,1,Jason Terry,2000,17.1,Fast,Med,High,1,2004-04-09,CHI,23,,,practice-2026-12-15T082732Z-DD965B.mp4#frame=9795
+88,1,14.5,1.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=9720,2,Tony Parker,2005,19.0,Med,Med,Med,2,2005-12-03,PHI,20,,,practice-2026-12-15T082732Z-DD965B.mp4#frame=9855
+88,1,14.5,1.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=9720,3,Monta Ellis,,20.4,,,,,,,,,,
+88,1,14.5,1.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=9720,4,Sam Cassell,,18.4,,,,,,,,,,
+89,2,21.5,2,practice-2026-12-15T082732Z-DD965B.mp4#frame=9930,1,Isaiah Thomas,2015,21.2,Fast,Elite,Med,1,2016-03-16,OKC,29,,,practice-2026-12-15T082732Z-DD965B.mp4#frame=10005
+89,2,21.5,2,practice-2026-12-15T082732Z-DD965B.mp4#frame=9930,2,Carlos Boozer,2005,19.6,Med,Elite,High,,,,,,,
+89,2,21.5,2,practice-2026-12-15T082732Z-DD965B.mp4#frame=9930,3,Carmelo Anthony,,18.9,,,,,,,,,,
+89,2,21.5,2,practice-2026-12-15T082732Z-DD965B.mp4#frame=9930,4,Ricky Davis,,14.4,,,,,,,,,,
+90,3,22.5,3.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=10065,1,Richard Jefferson,2005,18.2,Slow,Weak,High,1,2007-12-09,WAS,9,,,practice-2026-12-15T082732Z-DD965B.mp4#frame=10140
+90,3,22.5,3.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=10065,2,Mikal Bridges,2020,17.2,Fast,Med,High,,2022-11-22,,25,3,GYG,practice-2026-12-15T082732Z-DD965B.mp4#frame=10170
+90,3,22.5,3.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=10065,3,Stephen Curry,,21.9,,,,,,,,,,
+90,3,22.5,3.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=10065,4,Bradley Beal,2020,23.0,Slow,Elite,High,,2021-11-03,,25,4,RRG,practice-2026-12-15T082732Z-DD965B.mp4#frame=10170
+90,3,22.5,3.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=10065,,Kevin Love,2010,,Med,Elite,High,,2012-02-17,,33,1,YRG,practice-2026-12-15T082732Z-DD965B.mp4#frame=10170
+90,3,22.5,3.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=10065,,Jordan Poole,2020,,Fast,Weak,Med,,2023-12-15,,30,2,GGY,practice-2026-12-15T082732Z-DD965B.mp4#frame=10170
+90,3,22.5,3.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=10065,,Karl-Anthony Towns,2015,,Slow,Weak,High,,2017-12-20,,25,5,RGG,practice-2026-12-15T082732Z-DD965B.mp4#frame=10170

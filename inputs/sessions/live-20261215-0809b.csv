@@ -1,0 +1,15 @@
+board,round,line,multiplier,observed_at,slot,player,era_start,ppg,pace,defense,minutes,pick_order,game_date,opponent,points,winner_slot,dots,result_source
+34,1,18.5,1.25,practice-2026-12-15T075907Z-604032.mp4#frame=3882,1,Jalen Green,2020,20.1,Med,Elite,High,1,2025-01-13,MEM,42,,,practice-2026-12-15T075907Z-604032.mp4#frame=3950
+34,1,18.5,1.25,practice-2026-12-15T075907Z-604032.mp4#frame=3882,2,Peja Stojakovic,2000,21.2,Fast,Weak,High,2,2001-04-16,VAN,31,,,practice-2026-12-15T075907Z-604032.mp4#frame=4050
+34,1,18.5,1.25,practice-2026-12-15T075907Z-604032.mp4#frame=3882,3,DeMar DeRozan,,24.1,,,,,,,,,,
+34,1,18.5,1.25,practice-2026-12-15T075907Z-604032.mp4#frame=3882,4,Stephen Curry,,21.9,,,,,,,,,,
+35,2,20.5,2,2026-12-15T08:11:16Z,1,Stephen Jackson,2005,18.6,Med,Elite,High,1,2006-03-17,SAC,15,,,practice-2026-12-15T075907Z-604032.mp4#frame=4450
+35,2,20.5,2,2026-12-15T08:11:16Z,2,LeBron James,2015,26.3,Slow,Elite,Med,,2016-01-02,,29,2,RRY,practice-2026-12-15T075907Z-604032.mp4#frame=4475
+35,2,20.5,2,2026-12-15T08:11:16Z,3,Latrell Sprewell,2000,16.7,Slow,Elite,High,,,,,,,
+35,2,20.5,2,2026-12-15T08:11:16Z,4,Yao Ming,2005,21.9,Slow,Weak,Med,,,,,,,
+35,2,20.5,2,2026-12-15T08:11:16Z,5,Monta Ellis,2010,20.4,Med,Med,High,,2013-11-08,,23,3,YYG,practice-2026-12-15T075907Z-604032.mp4#frame=4475
+35,2,20.5,2,2026-12-15T08:11:16Z,6,Dirk Nowitzki,2010,20.3,Slow,Elite,Med,,2013-03-28,,21,4,RRY,practice-2026-12-15T075907Z-604032.mp4#frame=4475
+35,2,20.5,2,2026-12-15T08:11:16Z,7,Jason Terry,2000,17.1,Fast,Med,High,,,,,,,
+35,2,20.5,2,2026-12-15T08:11:16Z,8,Chris Paul,2010,18.1,Fast,Weak,High,,,,,,,
+35,2,20.5,2,2026-12-15T08:11:16Z,9,Kelly Oubre Jr.,2020,16.0,Slow,Weak,High,,,,,,,
+35,2,20.5,2,2026-12-15T08:11:16Z,10,Cuttino Mobley,2000,18.3,Fast,Weak,High,,2002-03-08,,31,1,GGG,practice-2026-12-15T075907Z-604032.mp4#frame=4475

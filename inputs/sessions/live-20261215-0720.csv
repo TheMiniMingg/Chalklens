@@ -1,0 +1,32 @@
+board,round,line,multiplier,card_utc,slot,player,era_start,ppg,pace,defense,minutes
+6,1,16.5,1.25,2026-12-15T07:20:22Z,1,Paul George,2015,23.8,Slow,Med,High
+6,1,16.5,1.25,2026-12-15T07:20:22Z,2,David West,2005,19.2,Slow,Weak,High
+6,1,16.5,1.25,2026-12-15T07:20:22Z,3,Norman Powell,2020,17.8,Med,Med,High
+6,1,16.5,1.25,2026-12-15T07:20:22Z,4,Zach Randolph,2010,16.7,Slow,Weak,High
+6,1,16.5,1.25,2026-12-15T07:20:22Z,5,Jalen Williams,2020,18.1,Fast,Med,Med
+6,1,16.5,1.25,2026-12-15T07:20:22Z,6,Kevin Durant,2005,25.3,Fast,Weak,Med
+6,1,16.5,1.25,2026-12-15T07:20:22Z,7,Baron Davis,2005,18.1,Fast,Weak,High
+6,1,16.5,1.25,2026-12-15T07:20:22Z,8,Amar'e Stoudemire,2005,22.5,Fast,Weak,Med
+6,1,16.5,1.25,2026-12-15T07:20:22Z,9,Khris Middleton,2015,18.9,Slow,Weak,High
+6,1,16.5,1.25,2026-12-15T07:20:22Z,10,D'Angelo Russell,2015,17.5,Fast,Weak,Med
+7,2,22.5,2,2026-12-15T07:21:52Z,,Gary Payton,2000,,,,
+8,3,23.5,3.25,2026-12-15T07:23:28Z,1,Jamal Crawford,2005,18.1,Slow,Weak,High
+8,3,23.5,3.25,2026-12-15T07:23:28Z,2,RJ Barrett,2020,19.7,Slow,Med,High
+8,3,23.5,3.25,2026-12-15T07:23:28Z,3,Kyle Kuzma,2020,17.7,Fast,Weak,High
+8,3,23.5,3.25,2026-12-15T07:23:28Z,4,Jaren Jackson Jr.,2020,19.7,Fast,Elite,Med
+8,3,23.5,3.25,2026-12-15T07:23:28Z,5,Latrell Sprewell,2000,16.7,Med,Med,High
+8,3,23.5,3.25,2026-12-15T07:23:28Z,6,Devin Booker,2015,22.8,Med,Weak,Med
+8,3,23.5,3.25,2026-12-15T07:23:28Z,7,Carmelo Anthony,2010,26.0,Slow,Weak,High
+8,3,23.5,3.25,2026-12-15T07:23:28Z,8,Buddy Hield,2015,16.0,Fast,Weak,High
+8,3,23.5,3.25,2026-12-15T07:23:28Z,9,Stephen Curry,2020,27.4,Med,Med,High
+8,3,23.5,3.25,2026-12-15T07:23:28Z,10,DeMar DeRozan,2020,24.1,Slow,Med,High
+9,4,19.5,5.5,2026-12-15T07:26:05Z,1,Jimmy Butler III,2015,21.2,Med,Elite,High
+9,4,19.5,5.5,2026-12-15T07:26:05Z,2,Tim Duncan,2005,19.0,Slow,Weak,Med
+9,4,19.5,5.5,2026-12-15T07:26:05Z,3,Lauri Markkanen,2020,19.5,Slow,Elite,High
+9,4,19.5,5.5,2026-12-15T07:26:05Z,4,Al Jefferson,2010,18.8,Med,Elite,Med
+9,4,19.5,5.5,2026-12-15T07:26:05Z,5,Anthony Edwards,2020,23.9,Slow,Med,Med
+9,4,19.5,5.5,2026-12-15T07:26:05Z,6,Darius Garland,2020,20.1,Slow,Med,High
+9,4,19.5,5.5,2026-12-15T07:26:05Z,7,Bojan Bogdanovic,2020,17.9,Med,Elite,Med
+9,4,19.5,5.5,2026-12-15T07:26:05Z,8,Domantas Sabonis,2020,19.4,Fast,Elite,Med
+9,4,19.5,5.5,2026-12-15T07:26:05Z,9,Cade Cunningham,2020,22.1,Med,Med,Med
+9,4,19.5,5.5,2026-12-15T07:26:05Z,10,Metta World Peace,2000,15.0,Slow,Med,High

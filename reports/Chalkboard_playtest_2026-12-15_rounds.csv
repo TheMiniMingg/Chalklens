@@ -1,0 +1,68 @@
+run_id,round,file,points_to_beat,players_in_reveal_order,scores_shown,cleared,winners_listed,cleared_pick_omitted,run_status
+live-20261215-0755,1,1,17.5,Vince Carter / Monta Ellis,48 / 12,0,8,Vince Carter,missed
+live-20261215-0803,1,1,17.5,Russell Westbrook / Dwyane Wade,26 / 24,1,,,missed
+live-20261215-0803,2,1,21.5,Antawn Jamison,15,0,7,,missed
+live-20261215-0804,1,1,14.5,Khris Middleton / Jamal Murray,11 / ?,0,6,,missed
+live-20261215-0805,1,1,14.5,Anthony Davis / Austin Reaves,40 / 18,1,,,missed
+live-20261215-0805,2,1,20.5,Allen Iverson,17,0,3,,missed
+live-20261215-0807,1,1,16.5,Kobe Bryant / Anthony Edwards,27 / 15,0,8,Kobe Bryant,missed
+live-20261215-0808,1,1,15.5,Ray Allen / Jerry Stackhouse,9 / 18,0,9,,missed
+live-20261215-0809,1,1,18.5,Michael Redd / Kyrie Irving,17 / 20,0,7,,missed
+live-20261215-0809b,1,1,18.5,Jalen Green / Peja Stojakovic,42 / 31,1,,,missed
+live-20261215-0809b,2,1,20.5,Stephen Jackson,15,0,4,,missed
+live-20261215-0811,1,1,14.5,Khris Middleton / Dirk Nowitzki,21 / 19,1,,,missed
+live-20261215-0811,2,1,18.5,Brandon Ingram,27,1,,,missed
+live-20261215-0811,3,1,20.5,Hassan Whiteside,19,0,6,,missed
+live-20261215-0813,1,1,17.5,Shawn Marion / Kevin Garnett,24 / 24,1,,,missed
+live-20261215-0813,2,1,19.5,Anthony Edwards,41,1,,,missed
+live-20261215-0813,3,1,20.5,Andre Iguodala,23,1,,,missed
+live-20261215-0813,4,1,23.5,Jalen Green,25,1,,,missed
+live-20261215-0813,5,1,21.5,Tim Duncan,26,1,,,missed
+live-20261215-0813,6,1,24.5,Karl Malone,19,0,4,,missed
+live-20261215-0817,1,1,15.5,Deron Williams / Spencer Dinwiddie,27 / 33,1,,,missed
+live-20261215-0817,2,1,17.5,Andrew Bogut,11,0,4,,missed
+live-20261215-0819,1,1,13.5,Jamal Crawford / Nikola Jokić,21 / 9,0,5,Jamal Crawford,missed
+live-20261215-0820,1,1,18.5,Kevin Garnett / Brandon Ingram,18 / 25,0,7,,missed
+live-20261215-0821,1,1,15.5,Blake Griffin / Desmond Mason,30 / 17,1,,,missed
+live-20261215-0821,2,1,19.5,Nikola Vučević,27,1,,,missed
+live-20261215-0821,3,1,22.5,Tyrese Maxey,24,1,,,missed
+live-20261215-0821,4,1,20.5,Pascal Siakam,15,0,6,,missed
+live-20261215-0823,1,1,14.5,Pau Gasol / Chris Bosh,16 / 23,1,,,missed
+live-20261215-0823,2,1,20.5,CJ McCollum,25,1,,,missed
+live-20261215-0823,3,1,22.5,Julius Randle,28,1,,,missed
+live-20261215-0823,4,1,19.5,Paul George,34,1,,,missed
+live-20261215-0823,5,2,24.5,Kevin Garnett,28,1,,,missed
+live-20261215-0823,6,2,26.5,Klay Thompson,14,0,3,,missed
+live-20261215-0831,1,2,13.5,Joe Johnson / Monta Ellis,25 / 11,0,6,Joe Johnson,missed
+live-20261215-0832,1,2,15.5,Rudy Gay / T.J. Warren,26 / 19,1,,,missed
+live-20261215-0832,2,2,22.5,Kyrie Irving,35,1,,,missed
+live-20261215-0832,3,2,21.5,Zach LaVine,12,0,5,,missed
+live-20261215-0834,1,2,16.5,Anthony Davis / Russell Westbrook,25 / 13,0,7,Anthony Davis,missed
+live-20261215-0835,1,2,18.5,John Wall / Anthony Edwards,19 / 49,1,,,missed
+live-20261215-0835,2,2,22.5,Kevin Love,27,1,,,missed
+live-20261215-0835,3,2,19.5,Ben Gordon,21,1,,,missed
+live-20261215-0835,4,2,24.5,Bradley Beal,16,0,6,,missed
+live-20261215-0837,1,2,14.5,Blake Griffin / Rashard Lewis,15 / 13,0,7,Blake Griffin,missed
+live-20261215-0838,1,2,14.5,Michael Finley / Kemba Walker,35 / 29,1,,,missed
+live-20261215-0838,2,2,18.5,Russell Westbrook,22,1,,,missed
+live-20261215-0838,3,2,19.5,Danny Granger,13,0,6,,missed
+live-20261215-0840,1,2,16.5,Eddie Jones / Russell Westbrook,14 / 17,0,5,,missed
+live-20261215-0844,1,2,17.5,Jaren Jackson Jr. / Norman Powell,18 / 25,1,,,missed
+live-20261215-0844,2,2,21.5,Jalen Brunson,19,0,7,,missed
+live-20261215-0845,1,2,17.5,Zach LaVine / Spencer Dinwiddie,15 / 39,0,8,,missed
+live-20261215-0846,1,2,14.5,Tobias Harris / Jordan Poole,20 / 27,1,,,missed
+live-20261215-0846,2,2,18.5,Ricky Davis,21,1,,,missed
+live-20261215-0846,3,2,20.5,Goran Dragic,14,0,5,,missed
+live-20261215-0848,1,2,17.5,Russell Westbrook / David Lee,30 / 28,1,,,missed
+live-20261215-0848,2,2,21.5,Antawn Jamison,24,1,,,missed
+live-20261215-0848,3,2,23.5,Josh Smith,33,1,,,missed
+live-20261215-0848,4,2,19.5,Josh Howard,24,1,,,missed
+live-20261215-0848,5,2,20.5,Rudy Gay,27,1,,,missed
+live-20261215-0848,6,2,26.5,Kristaps Porziņģis,31,1,,,missed
+live-20261215-0848,7,2,24.5,Jalen Williams,27,1,,,missed
+live-20261215-0848,8,2,22.5,Paul Pierce,17,0,4,,missed
+live-20261215-0853,1,2,17.5,Stephen Curry / Kevin Garnett,11 / ?,0,7,,missed
+live-20261215-0854,1,2,14.5,Jason Terry / Tony Parker,23 / 20,1,,,missed
+live-20261215-0854,2,2,21.5,Isaiah Thomas,29,1,,,missed
+live-20261215-0854,3,2,22.5,Richard Jefferson,9,0,5,,missed
+live-20261215-0856,1,2,18.5,John Wall / Vince Carter,28 / 23,1,,,in_progress_at_stop

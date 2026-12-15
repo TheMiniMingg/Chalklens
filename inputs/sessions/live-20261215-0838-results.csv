@@ -1,0 +1,5 @@
+board,slot,pick_order,card_utc,result_utc,game_date,team,opponent,team_pts,opp_pts,minutes_displayed,fgm,fga,three_pm,three_pa,ftm,fta,points,player,result_source
+69,1,1,2026-12-15T08:38:28Z,2026-12-15T08:38:40Z,2002-04-16,DAL,UTA,91,81,40,13,23,3,4,6,7,35,Michael Finley,practice-2026-12-15T082732Z-DD965B.mp4#frame=3995
+69,2,2,2026-12-15T08:38:28Z,2026-12-15T08:38:50Z,2019-04-05,CHA,TOR,113,111,36,11,18,4,8,3,3,29,Kemba Walker,practice-2026-12-15T082732Z-DD965B.mp4#frame=4050
+70,1,1,2026-12-15T08:39:05Z,2026-12-15T08:39:16Z,2013-02-12,OKC,UTA,94,109,32,8,14,2,3,4,8,22,Russell Westbrook,practice-2026-12-15T082732Z-DD965B.mp4#frame=4210
+71,1,1,2026-12-15T08:39:31Z,2026-12-15T08:39:44Z,2006-01-05,IND,GSW,99,89,34,4,8,1,1,4,4,13,Danny Granger,practice-2026-12-15T082732Z-DD965B.mp4#frame=4375

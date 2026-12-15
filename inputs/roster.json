@@ -1,15 +1,69 @@
 [
   {
+    "player_id": 56,
+    "name": "Gary Payton",
+    "era": 2000,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 84,
+    "name": "Latrell Sprewell",
+    "era": 2000,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 89,
+    "name": "Nick Van Exel",
+    "era": 2000,
+    "source": "Recorded card"
+  },
+  {
     "player_id": 208,
     "name": "Sam Cassell",
     "era": 2000,
     "source": "Observed card"
   },
   {
+    "player_id": 224,
+    "name": "Eddie Jones",
+    "era": 2000,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 252,
+    "name": "Karl Malone",
+    "era": 2000,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 299,
+    "name": "Glenn Robinson",
+    "era": 2000,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 406,
+    "name": "Shaquille O'Neal",
+    "era": 2000,
+    "source": "Revealed game"
+  },
+  {
+    "player_id": 467,
+    "name": "Jason Kidd",
+    "era": 2000,
+    "source": "Recorded card"
+  },
+  {
     "player_id": 708,
     "name": "Kevin Garnett",
     "era": 2000,
-    "source": "Earlier research"
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 711,
+    "name": "Jerry Stackhouse",
+    "era": 2000,
+    "source": "Recorded card"
   },
   {
     "player_id": 714,
@@ -18,16 +72,46 @@
     "source": "Observed card"
   },
   {
+    "player_id": 893,
+    "name": "Michael Jordan",
+    "era": 2000,
+    "source": "Revealed game"
+  },
+  {
+    "player_id": 949,
+    "name": "Shareef Abdur-Rahim",
+    "era": 2000,
+    "source": "Revealed game"
+  },
+  {
+    "player_id": 950,
+    "name": "Stephon Marbury",
+    "era": 2000,
+    "source": "Revealed game"
+  },
+  {
     "player_id": 951,
     "name": "Ray Allen",
     "era": 2000,
     "source": "Observed card"
   },
   {
+    "player_id": 952,
+    "name": "Antoine Walker",
+    "era": 2000,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 959,
+    "name": "Steve Nash",
+    "era": 2000,
+    "source": "Revealed game"
+  },
+  {
     "player_id": 977,
     "name": "Kobe Bryant",
     "era": 2000,
-    "source": "Requested example"
+    "source": "Recorded card"
   },
   {
     "player_id": 978,
@@ -36,15 +120,339 @@
     "source": "Observed card"
   },
   {
+    "player_id": 979,
+    "name": "Jermaine O'Neal",
+    "era": 2000,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1495,
+    "name": "Tim Duncan",
+    "era": 2000,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1501,
+    "name": "Tim Thomas",
+    "era": 2000,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1712,
+    "name": "Antawn Jamison",
+    "era": 2000,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1713,
+    "name": "Vince Carter",
+    "era": 2000,
+    "source": "Revealed game"
+  },
+  {
     "player_id": 1718,
     "name": "Paul Pierce",
     "era": 2000,
     "source": "Observed card"
   },
   {
+    "player_id": 1749,
+    "name": "Cuttino Mobley",
+    "era": 2000,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1883,
+    "name": "Steve Francis",
+    "era": 2000,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1887,
+    "name": "Wally Szczerbiak",
+    "era": 2000,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1888,
+    "name": "Richard Hamilton",
+    "era": 2000,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1889,
+    "name": "Andre Miller",
+    "era": 2000,
+    "source": "Revealed game"
+  },
+  {
+    "player_id": 1890,
+    "name": "Shawn Marion",
+    "era": 2000,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1891,
+    "name": "Jason Terry",
+    "era": 2000,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1897,
+    "name": "Metta World Peace",
+    "era": 2000,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 2030,
+    "name": "Kenyon Martin",
+    "era": 2000,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 2046,
+    "name": "Desmond Mason",
+    "era": 2000,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 2072,
+    "name": "Michael Redd",
+    "era": 2000,
+    "source": "Recorded card"
+  },
+  {
     "player_id": 2202,
     "name": "Jason Richardson",
     "era": 2000,
+    "source": "Observed card"
+  },
+  {
+    "player_id": 2240,
+    "name": "Gilbert Arenas",
+    "era": 2000,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 2406,
+    "name": "Caron Butler",
+    "era": 2000,
+    "source": "Revealed game"
+  },
+  {
+    "player_id": 185,
+    "name": "Chris Webber",
+    "era": 2005,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 708,
+    "name": "Kevin Garnett",
+    "era": 2005,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 947,
+    "name": "Allen Iverson",
+    "era": 2005,
+    "source": "Observed card"
+  },
+  {
+    "player_id": 951,
+    "name": "Ray Allen",
+    "era": 2005,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 977,
+    "name": "Kobe Bryant",
+    "era": 2005,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 978,
+    "name": "Peja Stojakovic",
+    "era": 2005,
+    "source": "Revealed game"
+  },
+  {
+    "player_id": 1495,
+    "name": "Tim Duncan",
+    "era": 2005,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1497,
+    "name": "Chauncey Billups",
+    "era": 2005,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1503,
+    "name": "Tracy McGrady",
+    "era": 2005,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1536,
+    "name": "Stephen Jackson",
+    "era": 2005,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1710,
+    "name": "Mike Bibby",
+    "era": 2005,
+    "source": "Observed card"
+  },
+  {
+    "player_id": 1712,
+    "name": "Antawn Jamison",
+    "era": 2005,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1713,
+    "name": "Vince Carter",
+    "era": 2005,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1718,
+    "name": "Paul Pierce",
+    "era": 2005,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1729,
+    "name": "Ricky Davis",
+    "era": 2005,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1733,
+    "name": "Al Harrington",
+    "era": 2005,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1740,
+    "name": "Rashard Lewis",
+    "era": 2005,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1884,
+    "name": "Baron Davis",
+    "era": 2005,
+    "source": "Observed card"
+  },
+  {
+    "player_id": 1888,
+    "name": "Richard Hamilton",
+    "era": 2005,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1889,
+    "name": "Andre Miller",
+    "era": 2005,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1891,
+    "name": "Jason Terry",
+    "era": 2005,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 2037,
+    "name": "Jamal Crawford",
+    "era": 2005,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 2072,
+    "name": "Michael Redd",
+    "era": 2005,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 2200,
+    "name": "Pau Gasol",
+    "era": 2005,
+    "source": "Revealed game"
+  },
+  {
+    "player_id": 2202,
+    "name": "Jason Richardson",
+    "era": 2005,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 2207,
+    "name": "Joe Johnson",
+    "era": 2005,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 2210,
+    "name": "Richard Jefferson",
+    "era": 2005,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 2216,
+    "name": "Zach Randolph",
+    "era": 2005,
+    "source": "Revealed game"
+  },
+  {
+    "player_id": 2222,
+    "name": "Gerald Wallace",
+    "era": 2005,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 2225,
+    "name": "Tony Parker",
+    "era": 2005,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 2397,
+    "name": "Yao Ming",
+    "era": 2005,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 2405,
+    "name": "Amar'e Stoudemire",
+    "era": 2005,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 2406,
+    "name": "Caron Butler",
+    "era": 2005,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 2430,
+    "name": "Carlos Boozer",
+    "era": 2005,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 2546,
+    "name": "Carmelo Anthony",
+    "era": 2005,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 2547,
+    "name": "Chris Bosh",
+    "era": 2005,
     "source": "Observed card"
   },
   {
@@ -54,10 +462,58 @@
     "source": "Observed card"
   },
   {
+    "player_id": 2572,
+    "name": "Josh Howard",
+    "era": 2005,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 2590,
+    "name": "Mo Williams",
+    "era": 2005,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 2730,
+    "name": "Dwight Howard",
+    "era": 2005,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 2732,
+    "name": "Ben Gordon",
+    "era": 2005,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 2736,
+    "name": "Luol Deng",
+    "era": 2005,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 2738,
+    "name": "Andre Iguodala",
+    "era": 2005,
+    "source": "Recorded card"
+  },
+  {
     "player_id": 2755,
     "name": "Kevin Martin",
     "era": 2005,
     "source": "Observed card"
+  },
+  {
+    "player_id": 101106,
+    "name": "Andrew Bogut",
+    "era": 2005,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 101108,
+    "name": "Chris Paul",
+    "era": 2005,
+    "source": "Recorded card"
   },
   {
     "player_id": 101114,
@@ -66,16 +522,268 @@
     "source": "Observed card"
   },
   {
+    "player_id": 101122,
+    "name": "Danny Granger",
+    "era": 2005,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 101135,
+    "name": "David Lee",
+    "era": 2005,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 200745,
+    "name": "Andrea Bargnani",
+    "era": 2005,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 200750,
+    "name": "Brandon Roy",
+    "era": 2005,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 201142,
+    "name": "Kevin Durant",
+    "era": 2005,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 201565,
+    "name": "Derrick Rose",
+    "era": 2005,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 977,
+    "name": "Kobe Bryant",
+    "era": 2010,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1717,
+    "name": "Dirk Nowitzki",
+    "era": 2010,
+    "source": "Recorded card"
+  },
+  {
     "player_id": 2037,
     "name": "Jamal Crawford",
     "era": 2010,
     "source": "Observed card"
   },
   {
+    "player_id": 2200,
+    "name": "Pau Gasol",
+    "era": 2010,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 2216,
+    "name": "Zach Randolph",
+    "era": 2010,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 2430,
+    "name": "Carlos Boozer",
+    "era": 2010,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 2544,
+    "name": "LeBron James",
+    "era": 2010,
+    "source": "Revealed game"
+  },
+  {
+    "player_id": 2546,
+    "name": "Carmelo Anthony",
+    "era": 2010,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 2548,
+    "name": "Dwyane Wade",
+    "era": 2010,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 2744,
+    "name": "Al Jefferson",
+    "era": 2010,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 2746,
+    "name": "Josh Smith",
+    "era": 2010,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 2747,
+    "name": "JR Smith",
+    "era": 2010,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 2755,
+    "name": "Kevin Martin",
+    "era": 2010,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 101108,
+    "name": "Chris Paul",
+    "era": 2010,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 101114,
+    "name": "Deron Williams",
+    "era": 2010,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 101135,
+    "name": "David Lee",
+    "era": 2010,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 101145,
+    "name": "Monta Ellis",
+    "era": 2010,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 200745,
+    "name": "Andrea Bargnani",
+    "era": 2010,
+    "source": "Revealed game"
+  },
+  {
+    "player_id": 200746,
+    "name": "LaMarcus Aldridge",
+    "era": 2010,
+    "source": "Observed card"
+  },
+  {
+    "player_id": 200752,
+    "name": "Rudy Gay",
+    "era": 2010,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 200794,
+    "name": "Paul Millsap",
+    "era": 2010,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 201563,
+    "name": "Michael Beasley",
+    "era": 2010,
+    "source": "Revealed game"
+  },
+  {
+    "player_id": 201565,
+    "name": "Derrick Rose",
+    "era": 2010,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 201566,
+    "name": "Russell Westbrook",
+    "era": 2010,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 201567,
+    "name": "Kevin Love",
+    "era": 2010,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 201572,
+    "name": "Brook Lopez",
+    "era": 2010,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 201933,
+    "name": "Blake Griffin",
+    "era": 2010,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 201935,
+    "name": "James Harden",
+    "era": 2010,
+    "source": "Revealed game"
+  },
+  {
+    "player_id": 201936,
+    "name": "Tyreke Evans",
+    "era": 2010,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 201939,
+    "name": "Stephen Curry",
+    "era": 2010,
+    "source": "Recorded card"
+  },
+  {
     "player_id": 201943,
     "name": "Brandon Jennings",
     "era": 2010,
-    "source": "Earlier research"
+    "source": "Observed card"
+  },
+  {
+    "player_id": 201945,
+    "name": "Gerald Henderson",
+    "era": 2010,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 201951,
+    "name": "Ty Lawson",
+    "era": 2010,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 201952,
+    "name": "Jeff Teague",
+    "era": 2010,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 202083,
+    "name": "Wesley Matthews",
+    "era": 2010,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 202322,
+    "name": "John Wall",
+    "era": 2010,
+    "source": "Revealed game"
+  },
+  {
+    "player_id": 202326,
+    "name": "DeMarcus Cousins",
+    "era": 2010,
+    "source": "Observed card"
+  },
+  {
+    "player_id": 202328,
+    "name": "Greg Monroe",
+    "era": 2010,
+    "source": "Recorded card"
   },
   {
     "player_id": 202681,
@@ -84,10 +792,220 @@
     "source": "Observed card"
   },
   {
+    "player_id": 202691,
+    "name": "Klay Thompson",
+    "era": 2010,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 203076,
+    "name": "Anthony Davis",
+    "era": 2010,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 203081,
+    "name": "Damian Lillard",
+    "era": 2010,
+    "source": "Revealed game"
+  },
+  {
+    "player_id": 2544,
+    "name": "LeBron James",
+    "era": 2015,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 101108,
+    "name": "Chris Paul",
+    "era": 2015,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 200755,
+    "name": "JJ Redick",
+    "era": 2015,
+    "source": "Revealed game"
+  },
+  {
+    "player_id": 200768,
+    "name": "Kyle Lowry",
+    "era": 2015,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 200794,
+    "name": "Paul Millsap",
+    "era": 2015,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 201142,
+    "name": "Kevin Durant",
+    "era": 2015,
+    "source": "Recorded card"
+  },
+  {
     "player_id": 201566,
     "name": "Russell Westbrook",
     "era": 2015,
     "source": "Observed card"
+  },
+  {
+    "player_id": 201572,
+    "name": "Brook Lopez",
+    "era": 2015,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 201609,
+    "name": "Goran Dragic",
+    "era": 2015,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 201933,
+    "name": "Blake Griffin",
+    "era": 2015,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 201935,
+    "name": "James Harden",
+    "era": 2015,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 201939,
+    "name": "Stephen Curry",
+    "era": 2015,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 201942,
+    "name": "DeMar DeRozan",
+    "era": 2015,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 201950,
+    "name": "Jrue Holiday",
+    "era": 2015,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 202322,
+    "name": "John Wall",
+    "era": 2015,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 202331,
+    "name": "Paul George",
+    "era": 2015,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 202355,
+    "name": "Hassan Whiteside",
+    "era": 2015,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 202681,
+    "name": "Kyrie Irving",
+    "era": 2015,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 202689,
+    "name": "Kemba Walker",
+    "era": 2015,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 202691,
+    "name": "Klay Thompson",
+    "era": 2015,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 202695,
+    "name": "Kawhi Leonard",
+    "era": 2015,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 202696,
+    "name": "Nikola Vučević",
+    "era": 2015,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 202699,
+    "name": "Tobias Harris",
+    "era": 2015,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 202704,
+    "name": "Reggie Jackson",
+    "era": 2015,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 202710,
+    "name": "Jimmy Butler III",
+    "era": 2015,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 202738,
+    "name": "Isaiah Thomas",
+    "era": 2015,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 203076,
+    "name": "Anthony Davis",
+    "era": 2015,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 203078,
+    "name": "Bradley Beal",
+    "era": 2015,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 203081,
+    "name": "Damian Lillard",
+    "era": 2015,
+    "source": "Revealed game"
+  },
+  {
+    "player_id": 203095,
+    "name": "Evan Fournier",
+    "era": 2015,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 203114,
+    "name": "Khris Middleton",
+    "era": 2015,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 203468,
+    "name": "CJ McCollum",
+    "era": 2015,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 203471,
+    "name": "Dennis Schröder",
+    "era": 2015,
+    "source": "Recorded card"
   },
   {
     "player_id": 203484,
@@ -96,16 +1014,136 @@
     "source": "Observed card"
   },
   {
+    "player_id": 203506,
+    "name": "Victor Oladipo",
+    "era": 2015,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 203507,
+    "name": "Giannis Antetokounmpo",
+    "era": 2015,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 203897,
+    "name": "Zach LaVine",
+    "era": 2015,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 203915,
+    "name": "Spencer Dinwiddie",
+    "era": 2015,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 203933,
+    "name": "T.J. Warren",
+    "era": 2015,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 203944,
+    "name": "Julius Randle",
+    "era": 2015,
+    "source": "Revealed game"
+  },
+  {
+    "player_id": 203952,
+    "name": "Andrew Wiggins",
+    "era": 2015,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 203954,
+    "name": "Joel Embiid",
+    "era": 2015,
+    "source": "Observed card"
+  },
+  {
+    "player_id": 203999,
+    "name": "Nikola Jokić",
+    "era": 2015,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 204001,
+    "name": "Kristaps Porziņģis",
+    "era": 2015,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1626149,
+    "name": "Montrezl Harrell",
+    "era": 2015,
+    "source": "Recorded card"
+  },
+  {
     "player_id": 1626156,
     "name": "D'Angelo Russell",
     "era": 2015,
-    "source": "Earlier research"
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1626157,
+    "name": "Karl-Anthony Towns",
+    "era": 2015,
+    "source": "Revealed game"
+  },
+  {
+    "player_id": 1626164,
+    "name": "Devin Booker",
+    "era": 2015,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1627741,
+    "name": "Buddy Hield",
+    "era": 2015,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1627742,
+    "name": "Brandon Ingram",
+    "era": 2015,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1627750,
+    "name": "Jamal Murray",
+    "era": 2015,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1628368,
+    "name": "De'Aaron Fox",
+    "era": 2015,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1628378,
+    "name": "Donovan Mitchell",
+    "era": 2015,
+    "source": "Recorded card"
   },
   {
     "player_id": 1628983,
     "name": "Shai Gilgeous-Alexander",
     "era": 2015,
     "source": "Requested example"
+  },
+  {
+    "player_id": 1629012,
+    "name": "Collin Sexton",
+    "era": 2015,
+    "source": "Revealed game"
+  },
+  {
+    "player_id": 1629028,
+    "name": "Deandre Ayton",
+    "era": 2015,
+    "source": "Recorded card"
   },
   {
     "player_id": 2544,
@@ -114,10 +1152,34 @@
     "source": "Earlier research"
   },
   {
+    "player_id": 201939,
+    "name": "Stephen Curry",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 201942,
+    "name": "DeMar DeRozan",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 201950,
+    "name": "Jrue Holiday",
+    "era": 2020,
+    "source": "Revealed game"
+  },
+  {
     "player_id": 202330,
     "name": "Gordon Hayward",
     "era": 2020,
     "source": "Observed card"
+  },
+  {
+    "player_id": 202331,
+    "name": "Paul George",
+    "era": 2020,
+    "source": "Recorded card"
   },
   {
     "player_id": 202685,
@@ -126,10 +1188,82 @@
     "source": "Observed card"
   },
   {
+    "player_id": 202696,
+    "name": "Nikola Vučević",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 202699,
+    "name": "Tobias Harris",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 202710,
+    "name": "Jimmy Butler III",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 202711,
+    "name": "Bojan Bogdanović",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 203076,
+    "name": "Anthony Davis",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 203078,
+    "name": "Bradley Beal",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
     "player_id": 203081,
     "name": "Damian Lillard",
     "era": 2020,
     "source": "Earlier research"
+  },
+  {
+    "player_id": 203084,
+    "name": "Harrison Barnes",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 203114,
+    "name": "Khris Middleton",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 203468,
+    "name": "CJ McCollum",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 203471,
+    "name": "Dennis Schröder",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 203897,
+    "name": "Zach LaVine",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 203903,
+    "name": "Jordan Clarkson",
+    "era": 2020,
+    "source": "Revealed game"
   },
   {
     "player_id": 203924,
@@ -138,10 +1272,148 @@
     "source": "Observed card"
   },
   {
+    "player_id": 203944,
+    "name": "Julius Randle",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 203999,
+    "name": "Nikola Jokić",
+    "era": 2020,
+    "source": "Revealed game"
+  },
+  {
+    "player_id": 204001,
+    "name": "Kristaps Porziņģis",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1626156,
+    "name": "D'Angelo Russell",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1626162,
+    "name": "Kelly Oubre Jr.",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1626179,
+    "name": "Terry Rozier",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1626181,
+    "name": "Norman Powell",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1627734,
+    "name": "Domantas Sabonis",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1627742,
+    "name": "Brandon Ingram",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1627747,
+    "name": "Caris LeVert",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1627749,
+    "name": "Dejounte Murray",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1627750,
+    "name": "Jamal Murray",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1627759,
+    "name": "Jaylen Brown",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1627763,
+    "name": "Malcolm Brogdon",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1627783,
+    "name": "Pascal Siakam",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1627832,
+    "name": "Fred VanVleet",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1628369,
+    "name": "Jayson Tatum",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1628374,
+    "name": "Lauri Markkanen",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1628378,
+    "name": "Donovan Mitchell",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1628384,
+    "name": "OG Anunoby",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1628389,
+    "name": "Bam Adebayo",
+    "era": 2020,
+    "source": "Revealed game"
+  },
+  {
     "player_id": 1628398,
     "name": "Kyle Kuzma",
     "era": 2020,
     "source": "Observed card"
+  },
+  {
+    "player_id": 1628401,
+    "name": "Derrick White",
+    "era": 2020,
+    "source": "Observed card"
+  },
+  {
+    "player_id": 1628969,
+    "name": "Mikal Bridges",
+    "era": 2020,
+    "source": "Recorded card"
   },
   {
     "player_id": 1628970,
@@ -150,15 +1422,141 @@
     "source": "Observed card"
   },
   {
+    "player_id": 1628973,
+    "name": "Jalen Brunson",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
     "player_id": 1628983,
     "name": "Shai Gilgeous-Alexander",
     "era": 2020,
     "source": "Requested example"
   },
   {
+    "player_id": 1628991,
+    "name": "Jaren Jackson Jr.",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1629014,
+    "name": "Anfernee Simons",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1629018,
+    "name": "Gary Trent Jr.",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1629028,
+    "name": "Deandre Ayton",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1629029,
+    "name": "Luka Dončić",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1629628,
+    "name": "RJ Barrett",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
     "player_id": 1629630,
     "name": "Ja Morant",
     "era": 2020,
     "source": "Observed card"
+  },
+  {
+    "player_id": 1629636,
+    "name": "Darius Garland",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1629639,
+    "name": "Tyler Herro",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1629645,
+    "name": "Kevin Porter Jr.",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1629673,
+    "name": "Jordan Poole",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1630162,
+    "name": "Anthony Edwards",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1630178,
+    "name": "Tyrese Maxey",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1630217,
+    "name": "Desmond Bane",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1630224,
+    "name": "Jalen Green",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1630559,
+    "name": "Austin Reaves",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1630560,
+    "name": "Cam Thomas",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1630578,
+    "name": "Alperen Sengun",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1630595,
+    "name": "Cade Cunningham",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1631094,
+    "name": "Paolo Banchero",
+    "era": 2020,
+    "source": "Recorded card"
+  },
+  {
+    "player_id": 1631114,
+    "name": "Jalen Williams",
+    "era": 2020,
+    "source": "Recorded card"
   }
 ]

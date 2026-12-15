@@ -1,0 +1,8 @@
+board,slot,winner_slot,game_date,points,dots,observed_utc,player,era_start,result_source
+27,2,6,2006-02-27,22,RGG,2026-12-15T08:04:40Z,Richard Jefferson,2005,inputs/sessions/live-20261215-0803-winners.csv#2026-12-15T08:04:40Z
+27,4,1,2023-03-14,34,GYG,2026-12-15T08:04:40Z,Mikal Bridges,2020,inputs/sessions/live-20261215-0803-winners.csv#2026-12-15T08:04:40Z
+27,5,4,2005-03-13,25,YGG,2026-12-15T08:04:40Z,Gilbert Arenas,2000,inputs/sessions/live-20261215-0803-winners.csv#2026-12-15T08:04:40Z
+27,6,2,2018-01-01,32,YGG,2026-12-15T08:04:40Z,CJ McCollum,2015,inputs/sessions/live-20261215-0803-winners.csv#2026-12-15T08:04:40Z
+27,7,5,2008-11-09,25,YGG,2026-12-15T08:04:40Z,Joe Johnson,2005,inputs/sessions/live-20261215-0803-winners.csv#2026-12-15T08:04:40Z
+27,8,3,2020-01-07,27,GGG,2026-12-15T08:04:40Z,De'Aaron Fox,2015,inputs/sessions/live-20261215-0803-winners.csv#2026-12-15T08:04:40Z
+27,9,7,2016-03-25,22,RRG,2026-12-15T08:04:40Z,Goran Dragic,2015,inputs/sessions/live-20261215-0803-winners.csv#2026-12-15T08:04:40Z
