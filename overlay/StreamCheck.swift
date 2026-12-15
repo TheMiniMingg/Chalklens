@@ -172,17 +172,66 @@ import ScreenCaptureKit
         try await Task.sleep(nanoseconds:500_000_000)
         guard live.panel.isVisible else {window.title="Failed to restore";return}
         content.image=nil
-        for _ in 0..<20 {
+        var cleared=false
+        for _ in 0..<40 {
             try await Task.sleep(nanoseconds:100_000_000)
-            if !live.panel.isVisible && badges.marks.isEmpty {
-                live.stop()
-                let before=attempts
-                try await Task.sleep(nanoseconds:1_250_000_000)
-                window.title=before==attempts ? "Passed · 10 rates, scan, reconnect, stop" : "Reconnected after stop"
-                return
+            if live.panel.isVisible, badges.marks.isEmpty, badges.hint == "Lens · No text detected" {
+                cleared=true
+                break
             }
         }
-        window.title="Badges still visible on blank page"
+        guard cleared else {window.title="Missing no-text status or stale badges";return}
+        live.stop()
+        let before=attempts
+        try await Task.sleep(nanoseconds:1_250_000_000)
+        guard before==attempts,!live.panel.isVisible else {window.title="Reconnected after stop";return}
+        Self.note("Reconnect, focus, blank window and stop passed")
+        if #available(macOS 15.2, *) {
+            guard try await checkSelection(scorer:scorer,source:source) else {return}
+        }
+        window.title="Passed · 10 rates, scan, reconnect, stop"
+    }
+
+    // Use a filter for our own window to test the selected-window path
+    // without opening the OS picker or capturing another application's UI.
+    @available(macOS 15.2, *)
+    private func checkSelection(scorer:Scoring,source:SCWindow) async throws -> Bool {
+        let filter=SCContentFilter(desktopIndependentWindow:source)
+        var status=""
+        let selected=Overlay(isForeground:{ $0 == ProcessInfo.processInfo.processIdentifier },
+            status:{ message,read in if read {status=message} },
+            analyze:{boxes in try scorer.score(boxes:boxes,extra:[],sample:"research").marks},
+            exit:{reason in status=reason ?? "Stopped"})
+        overlay=selected
+        defer {selected.stop()}
+        let folder=Bundle.main.bundleURL.deletingLastPathComponent()
+        let fixture=folder.appendingPathComponent("lens-replay-test.png")
+        let useReplay=FileManager.default.fileExists(atPath:fixture.path)
+        var rates=expected[0]
+        if useReplay {
+            let json=fixture.deletingPathExtension().appendingPathExtension("json")
+            rates=try JSONDecoder().decode([Int].self,from:Data(contentsOf:json))
+            content.image=NSImage(contentsOf:fixture)
+            guard let image=content.image,!rates.isEmpty else {window.title="Invalid replay test";return false}
+            window.setContentSize(NSSize(width:source.frame.width,
+                height:source.frame.width * image.size.height / image.size.width))
+        } else {
+            content.image=NSImage(contentsOf:Bundle.main.resourceURL!.appendingPathComponent("page-1.png"))
+        }
+        let ready=ChalkboardPicker.Selection(filter:filter,id:source.windowID,pid:ProcessInfo.processInfo.processIdentifier,bounds:window.frame)
+        await selected.followSelected(ready)
+        guard let view=selected.panel.contentView as? BadgeView else {return false}
+        for _ in 0..<80 {
+            try await Task.sleep(nanoseconds:100_000_000)
+            let actual=view.marks.compactMap{$0.rate.map{Int(($0*1000).rounded())}}
+            if actual==rates && status.hasPrefix("Connected") && selected.panel.isVisible
+                && selected.panel.frame.equalTo(window.frame) && selected.panel.ignoresMouseEvents {
+                Self.note("Selected window passed · " + (useReplay ? "replay" : "fixture") + " · " + status)
+                return true
+            }
+        }
+        window.title="Selected window failed · " + status
+        return false
     }
 }
 

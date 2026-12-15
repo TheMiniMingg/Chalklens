@@ -9,7 +9,7 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
     private var window: NSWindow!
     private var web: WKWebView!
     private var scanning = false
-    private var accessWait: Task<Void,Never>?
+    private var liveStatus: String?
     private var overlay: Overlay?
     private var pickerSession: AnyObject?
     private var scorer: Scoring?
@@ -87,7 +87,6 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
     }
 
     private func setDetails(_ visible:Bool) {
-        if visible {cancelAccessWait()}
         showingDetails=visible
         let screen=(window.screen ?? NSScreen.main!).visibleFrame
         let size=visible ? NSSize(width:356,height:min(558,screen.height-56)) : NSSize(width:358,height:240)
@@ -99,7 +98,7 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
     }
 
     @objc private func openScreenshots() {
-        guard overlay == nil && !scanning else {return}
+        guard overlay == nil && pickerSession == nil && !scanning else {return}
         if !showingDetails {web.evaluateJavaScript("details(true)")}
         web.evaluateJavaScript("request('open')")
     }
@@ -137,7 +136,7 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
         case "details":
             setDetails(body["value"] as? Bool == true)
         case "preview":
-            cancelAccessWait()
+            guard overlay == nil && pickerSession == nil else {return}
             sample = body["sample"] as? String ?? "research"
             let pages=(1...5).compactMap { index -> NSImage? in
                 guard let url=Bundle.main.url(forResource:"Preview-\(index)",withExtension:"png") else {return nil}
@@ -149,23 +148,19 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
             if let url=URL(string:"x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
                 NSWorkspace.shared.open(url)
             }
-        case "cancelAccess":
-            cancelAccessWait()
-            web.evaluateJavaScript("window.overlayEnded()")
-        case "scan","attach":
-            guard overlay==nil && !scanning && accessWait==nil else {return}
-            let live = action == "attach"
-            if live {sample=body["sample"] as? String ?? "research"}
-            if live, #available(macOS 15.2, *), !CGPreflightScreenCaptureAccess() {
+        case "stopOverlay":
+            if liveStatus != nil || pickerSession != nil {finishOverlay()}
+        case "hideControls":
+            guard liveStatus != nil else {return}
+            window.orderOut(nil)
+            focusChalkboard()
+        case "scan","attach","choose":
+            guard overlay == nil && pickerSession == nil && !scanning else {return}
+            if action == "scan" {scanBoard();return}
+            sample=body["sample"] as? String ?? "research"
+            if action == "choose", #available(macOS 15.2, *) {
                 chooseWindow()
-                return
-            }
-            guard ChalkboardWindow.requestAccess() else {
-                if live {waitForAccess()}
-                else {deliver(["error":ChalkboardWindow.accessMessage,"screenAccess":true])}
-                return
-            }
-            if live {showLive()} else {scanBoard()}
+            } else {showLive()}
         case "open":
             let panel = NSOpenPanel()
             panel.allowedContentTypes = [.image]
@@ -253,51 +248,49 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
         return result.marks
     }
 
-    private func cancelAccessWait() {
-        accessWait?.cancel()
-        accessWait=nil
+    private func focusChalkboard() {
+        guard let app=NSRunningApplication.runningApplications(withBundleIdentifier:ChalkboardWindow.bundleID)
+            .first(where:{!$0.isTerminated}) else {return}
+        app.unhide()
+        if NSApp.isActive {NSApp.yieldActivation(to:app)}
+        app.activate(options:[])
     }
 
-    // macOS can return from the request before the user has finished in
-    // Settings. Continue that same request without asking for a window.
-    private func waitForAccess() {
-        web.evaluateJavaScript("window.waitForAccess()")
-        accessWait=Task { [weak self] in
-            while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds:1_000_000_000)
-                guard !Task.isCancelled,let self else {return}
-                if CGPreflightScreenCaptureAccess() {
-                    self.accessWait=nil
-                    self.showLive()
-                    return
-                }
-            }
+    // Show live controls until a frame actually arrives. Reopening the
+    // app should let the user inspect the session without stopping it.
+    private var hideOnFirstRead=false
+    private func updateLive(_ message:String, read:Bool) {
+        guard overlay != nil else {return}
+        if message != liveStatus {
+            liveStatus=message
+            web.callAsyncJavaScript("window.overlayStatus(statusText)",
+                                    arguments:["statusText":message],in:nil,in:.page,completionHandler:nil)
+        }
+        if read && hideOnFirstRead {
+            hideOnFirstRead=false
+            window.orderOut(nil)
         }
     }
 
     @available(macOS 15.2, *)
     private func chooseWindow() {
         guard pickerSession == nil else {return}
-        guard let app=NSRunningApplication.runningApplications(withBundleIdentifier:ChalkboardWindow.bundleID)
-                .first(where:{!$0.isTerminated}) else {
+        guard NSRunningApplication.runningApplications(withBundleIdentifier:ChalkboardWindow.bundleID)
+                .contains(where:{!$0.isTerminated}) else {
             finishOverlay("Open Chalkboard first, then click Show overlay.")
             return
         }
         let picker=ChalkboardPicker()
         pickerSession=picker
-        web.evaluateJavaScript("document.getElementById('notice').textContent='Choose Chalkboard in the macOS picker.'")
-        // Keep a visible launcher until the system returns a window.
-        // Ordering out the last window while the picker opens can end the app.
+        web.evaluateJavaScript("window.choosingWindow()")
+        // Keep the launcher alive and let macOS manage focus during selection.
         window.level = .normal
-        app.unhide()
-        NSApp.yieldActivation(to:app)
-        app.activate(options:[])
         picker.present { [weak self, weak picker] choice, error in
             guard let self, let picker, self.pickerSession === picker else {return}
             self.window.level = .floating
             guard let choice else {self.finishOverlay(error);return}
-            app.activate(options:[])
-            let live=self.beginOverlay()
+            let live=self.beginOverlay(liveMode:true)
+            self.focusChalkboard()
             Task {await live.followSelected(choice)}
         }
     }
@@ -309,20 +302,23 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
 
     private func showLive() {
         guard overlay==nil && !showingDetails else {return}
-        // Only return focus on initial launch. A later reconnect should
-        // never interrupt work in a different app.
-        if NSApp.isActive,let app=NSRunningApplication.runningApplications(
-            withBundleIdentifier:ChalkboardWindow.bundleID).first {
-            NSApp.yieldActivation(to:app)
-            app.activate(options:[])
+        let live=beginOverlay(liveMode:true)
+        focusChalkboard()
+        var first=true
+        live.follow {
+            let userInitiated=first
+            first=false
+            return try await ChalkboardWindow.locate(userInitiated:userInitiated)
         }
-        beginOverlay().follow {try await ChalkboardWindow.locate()}
     }
 
-    private func beginOverlay() -> Overlay {
+    private func beginOverlay(liveMode:Bool=false) -> Overlay {
         session=UUID()
         let key=session
-        let live=Overlay(analyze:{ [weak self] boxes in
+        let live=Overlay(status:{ [weak self] message, read in
+            guard liveMode, let self, self.session == key else {return}
+            self.updateLive(message,read:read)
+        },analyze:{ [weak self] boxes in
             guard let self,self.session==key else {return []}
             return try await self.probabilities(boxes)
         },exit:{ [weak self] reason in
@@ -330,7 +326,11 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
             self.finishOverlay(reason)
         })
         overlay=live
-        window.orderOut(nil)
+        if liveMode {
+            hideOnFirstRead=true
+            window.level = .normal
+            updateLive("Connecting to Chalkboard…",read:false)
+        } else { window.orderOut(nil) }
         return live
     }
 
@@ -340,19 +340,30 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
         overlay=nil
         closePicker()
         scorer=nil
-        web.callAsyncJavaScript("window.overlayEnded(notice,needsAccess)",
-                                arguments:["notice":reason ?? "","needsAccess":reason == ChalkboardWindow.accessMessage],
+        hideOnFirstRead=false
+        liveStatus=nil
+        window.level = .floating
+        var choose=false
+        let denied=reason == ChalkboardWindow.accessMessage
+        if #available(macOS 15.2, *) {choose=denied}
+        let message=choose ? "macOS denied automatic capture. Choose just the Chalkboard window." : (reason ?? "")
+        web.callAsyncJavaScript("window.overlayEnded(notice,needsAccess,choose)",
+                                arguments:["notice":message,"needsAccess":denied && !choose,"choose":choose],
                                 in:nil,in:.page,completionHandler:nil)
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps:true)
     }
 
     func applicationShouldHandleReopen(_ sender:NSApplication,hasVisibleWindows flag:Bool) -> Bool {
-        if overlay != nil {finishOverlay();return false}
+        if liveStatus != nil || pickerSession != nil {
+            hideOnFirstRead=false
+            window.makeKeyAndOrderFront(nil)
+            return false
+        }
+        if let overlay {overlay.bringPreviewForward();return false}
         return true
     }
     func applicationWillTerminate(_ notification:Notification) {
-        cancelAccessWait()
         overlay?.stop()
         closePicker()
     }
@@ -413,7 +424,7 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
         Task {
             defer {scanning=false}
             do {
-                guard let target=try await ChalkboardWindow.locate() else {
+                guard let target=try await ChalkboardWindow.locate(userInitiated:true) else {
                     deliver(["error":"Open the Chalkboard app and keep its window visible, then scan again."])
                     return
                 }

@@ -297,6 +297,8 @@ th{color:var(--dim);font-weight:500}
 #launcher .flexrow{gap:9px}
 #launcher p{margin:12px 0}
 #launcher .flexrow button{height:36px;font-size:13px}
+#summary{min-height:38px}
+#summary.active{color:var(--accent)}
 #attach{flex:1}
 #preview{min-width:92px}
 #launcher .caption{font-size:11.5px;line-height:1.45;margin-bottom:6px}

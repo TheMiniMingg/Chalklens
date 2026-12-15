@@ -11,8 +11,21 @@ struct Mark: Decodable {
 final class BadgeView: NSView {
     override var isFlipped: Bool { true }
     var marks: [Mark] = [] { didSet { needsDisplay = true } }
+    var hint:String? { didSet {needsDisplay=true} }
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
+        if let hint, marks.isEmpty {
+            let style:[NSAttributedString.Key:Any]=[
+                .foregroundColor:NSColor(srgbRed:0.75,green:1,blue:0.57,alpha:1),
+                .font:NSFont.systemFont(ofSize:11,weight:.medium)]
+            let size=(hint as NSString).size(withAttributes:style)
+            let rect=NSRect(x:(bounds.width-size.width-18)/2,y:4,width:size.width+18,height:21).integral
+            if bounds.contains(rect) {
+                NSColor(srgbRed:0.057,green:0.106,blue:0.088,alpha:0.96).setFill()
+                NSBezierPath(roundedRect:rect,xRadius:10,yRadius:10).fill()
+                (hint as NSString).draw(at:NSPoint(x:rect.minX+9,y:rect.midY-size.height/2),withAttributes:style)
+            }
+        }
         for mark in marks {
             let color = mark.rate == nil ? NSColor.lightGray : NSColor(srgbRed: 0.75, green: 1, blue: 0.57, alpha: 1)
             let text = mark.rate.map { String(format: "%.1f%%", 100 * $0) } ?? "—"
@@ -118,6 +131,7 @@ final class Overlay {
         didSet {Check.note(diagnostic)}
     }
     #endif
+    private let report: (String,Bool) -> Void
     private let analyze: Read
     private let isForeground: (pid_t) -> Bool
     private let exit: (String?) -> Void
@@ -133,7 +147,9 @@ final class Overlay {
     private var item: NSStatusItem?
 
     init(isForeground:@escaping (pid_t) -> Bool = { NSWorkspace.shared.frontmostApplication?.processIdentifier == $0 },
+         status:@escaping (String,Bool) -> Void = {_,_ in},
          analyze:@escaping Read, exit:@escaping (String?) -> Void) {
+        self.report=status
         self.isForeground=isForeground
         self.analyze=analyze
         self.exit=exit
@@ -187,6 +203,7 @@ final class Overlay {
     }
 
     private func waiting() {
+        report("Waiting for a visible Chalkboard window.",false)
         item?.button?.title="◼ Lens · Waiting"
         item?.button?.toolTip="Open Chalkboard to connect. Click to stop waiting."
     }
@@ -251,7 +268,8 @@ final class Overlay {
         connection=current
         targetID=id
         owner=pid
-        item?.button?.title="◼ Lens"
+        report("Found Chalkboard. Waiting for the first frame…",false)
+        item?.button?.title="◼ Lens · Connecting"
         item?.button?.toolTip="Click to stop the probability overlay"
         let cfg=SCStreamConfiguration()
         let scale=min(3,max(2,CGFloat(filter.pointPixelScale)))
@@ -340,6 +358,8 @@ final class Overlay {
         showPage(0)
     }
 
+    func bringPreviewForward() {demo?.makeKeyAndOrderFront(nil)}
+
     @objc private func turnPage(_ button:NSButton) {showPage(page+button.tag)}
 
     private func showPage(_ index:Int) {
@@ -390,7 +410,7 @@ final class Overlay {
             }
             frame=NSRect(x:r.minX,y:top-r.maxY,width:r.width,height:r.height)
         }
-        guard !view.marks.isEmpty else {if panel.isVisible {panel.orderOut(nil)};return}
+        guard !view.marks.isEmpty || view.hint != nil else {if panel.isVisible {panel.orderOut(nil)};return}
         if frame != panel.frame {panel.setFrame(frame,display:true)}
         if !panel.isVisible {panel.orderFrontRegardless()}
     }
@@ -403,7 +423,12 @@ final class Overlay {
         diagnostic="frame \(revision) · \(image?.width ?? 0) px"
         #endif
         view.marks=[]
-        panel.orderOut(nil)
+        view.hint=nil
+        if panel.isVisible {panel.orderOut(nil)}
+        if demo == nil && targetID != nil {
+            item?.button?.title=image == nil ? "◼ Lens · Paused" : "◼ Lens · Reading"
+            report(image == nil ? "Waiting for a readable frame from Chalkboard." : "Receiving frames from Chalkboard…",false)
+        }
         if worker != nil || image == nil {return}
         worker=Task { [weak self] in
             guard let self else {return}
@@ -430,15 +455,25 @@ final class Overlay {
                     self.view.marks=marks
                     if self.demo == nil {
                         let count=marks.compactMap { $0.rate }.count
-                        self.item?.button?.title = count > 0 ? "◼ Lens · " + String(count) : "◼ Lens · Ready"
-                        self.panel.title = "Chalk Lens · " + String(count) + " estimates"
+                        let state:String
+                        if marks.isEmpty {
+                            let hint=boxes.isEmpty ? "No text detected" : "Waiting for line and cards"
+                            state="Connected · " + hint
+                            self.view.hint="Lens · " + hint
+                        } else {
+                            state=count==0 ? "Connected · Insufficient game history" :
+                                "Connected · " + String(count) + (count==1 ? " estimate" : " estimates")
+                        }
+                        self.report(state,true)
+                        self.item?.button?.title = count > 0 ? "◼ Lens · " + String(count) : "◼ Lens · Connected"
+                        self.panel.title = "Chalk Lens · " + state
                     }
                     self.demo?.title=marks.isEmpty ? "Chalk Lens · No complete sample cards" : "Chalk Lens · Sample"
                     self.item?.button?.toolTip=marks.isEmpty ? "No complete cards and line visible. Click to stop." : "Click to stop the probability overlay"
                     self.position()
                 } catch {
                     if key==self.revision && !self.stopped {
-                        self.exit("Could not read the window. Try the overlay again.")
+                        self.exit("Could not read the image. " + error.localizedDescription)
                     }
                 }
             }
@@ -456,6 +491,7 @@ final class Overlay {
         revision+=1
         latest=nil
         view.marks=[]
+        view.hint=nil
         timer?.invalidate()
         worker?.cancel()
         if let stream {Task {try? await stream.stopCapture()}}

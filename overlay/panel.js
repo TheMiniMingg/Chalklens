@@ -446,30 +446,45 @@ window.addEventListener('drop',e=>{
 });
 function openSettings(){bridge.postMessage({action:'settings'});}
 $('access').onclick=openSettings;
-let waitingForAccess=false;
-window.overlayEnded=(notice='',needsAccess=false)=>{
-  waitingForAccess=false;
-  $('attach').textContent='Show overlay';
+const idleSummary=$('summary').textContent;
+let mode='idle';
+window.overlayEnded=(notice='',needsAccess=false,choose=false)=>{
+  mode=choose?'choose':'idle';
+  $('summary').textContent=idleSummary;
+  $('summary').classList.remove('active');
+  $('attach').textContent=choose?'Choose window':'Show overlay';
+  $('preview').textContent='Preview';
   $('notice').textContent=notice || ($('sample').value==='research'?'':'Sample · '+C.samples[$('sample').value]);
   $('access').hidden=!needsAccess;
-  $('autoHint').hidden=needsAccess;
+  $('autoHint').hidden=needsAccess || !!notice;
   for(const id of ['attach','preview','dashboard'])$(id).disabled=false;
 };
-window.waitForAccess=()=>{
-  window.overlayEnded('Allow screen recording for Chalk Lens. The overlay will start as soon as access is available.',true);
-  waitingForAccess=true;
-  $('attach').textContent='Cancel';
-};
+function sessionControls(text,choosing){
+  mode=choosing?'picking':'live';
+  $('summary').textContent=text;
+  $('summary').classList.toggle('active',text.startsWith('Connected'));
+  $('notice').textContent='';
+  $('access').hidden=true;
+  $('autoHint').hidden=false;
+  $('attach').disabled=false;
+  $('attach').textContent=choosing?'Cancel':'Stop overlay';
+  $('preview').textContent=choosing?'Preview':'Hide controls';
+  $('preview').disabled=choosing;
+  $('dashboard').disabled=true;
+}
+window.choosingWindow=()=>sessionControls('Waiting for macOS to share the Chalkboard window…',true);
+window.overlayStatus=text=>sessionControls(text,false);
 for(const action of ['attach','preview'])$(action).onclick=()=>{
-  if(action==='attach' && waitingForAccess){
-    bridge.postMessage({action:'cancelAccess'});
+  if(mode==='live' || mode==='picking'){
+    bridge.postMessage({action:action==='attach'?'stopOverlay':'hideControls'});
     return;
   }
+  const command=action==='attach' && mode==='choose'?'choose':action;
   $('access').hidden=true;
   $('autoHint').hidden=false;
   $('notice').textContent=action==='attach'?'Finding Chalkboard…':'Reading a sample board…';
   for(const id of ['attach','preview','dashboard'])$(id).disabled=true;
-  bridge.postMessage({action,sample:$('sample').value});
+  bridge.postMessage({action:command,sample:$('sample').value});
 };
 function details(open){
   document.body.classList.toggle('launching',!open);
