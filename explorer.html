@@ -1,0 +1,119 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1">
+<title>Chalkboard · NBA game library</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#f5f5f0;color:#172f2c;font:15px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}main{width:min(1220px,94%);margin:30px auto}header,.row{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap}header{background:#103b35;padding:18px max(3%,(100% - 1220px)/2);color:#ecffef}b{font-size:19px;letter-spacing:-.5px}small,label,th{font-size:12px;font-weight:600}header small{color:#c1e5d8;letter-spacing:1.3px}h1{margin:12px 0 4px;font-size:clamp(25px,4vw,44px);letter-spacing:-1.6px;line-height:1.2}p{margin:5px 0 16px;color:#506764}section,.box{background:white;border:1px solid #d9e1dd;border-radius:12px;padding:18px;margin:14px 0}label{display:flex;flex-direction:column;gap:5px;flex:1;min-width:115px}select,input,button{font:inherit;font-size:14px;color:inherit;border:1px solid #c2d0cd;padding:10px;border-radius:7px;background:#fff;max-width:100%}button{cursor:pointer;font-weight:600}button:hover{background:#e7f5ec}#save{background:#125248;color:#fff}.metrics{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}.metrics div{padding:14px 16px;background:#e0ece6;border-radius:10px}.metrics div:first-child{background:#125248;color:white}.metrics strong{display:block;font-size:26px}.bars{height:115px;display:flex;gap:5px;margin:15px 0 0;align-items:end}.col{flex:1;text-align:center;font-size:11px}.bar{margin:3px auto;background:#1a786a;border-radius:4px 4px 0 0}.col:hover .bar{background:#d48537}.scroll{overflow:auto;max-height:515px}table{width:100%;text-align:left;font-size:13px;white-space:nowrap;border-collapse:collapse}td,th{border-bottom:1px solid #e6ede8;padding:9px}th{background:#e4eee8;position:sticky;top:0;cursor:pointer}tr:hover{background:#f0f8f3}summary{cursor:pointer;font-weight:650}details{margin:16px 0}details p{margin:12px 0}#status{font-size:13px;color:#45605a}#chart{overflow:auto}#chart>div{min-width:520px}a{color:#136659}#controls{align-items:end}@media(max-width:700px){main{margin:16px auto}.metrics{grid-template-columns:repeat(2,1fr)}.metrics div{padding:10px}.row{gap:8px}section{padding:12px}header{gap:5px}#pick{width:100%}}
+</style>
+<header><b>Chalkboard &nbsp; / &nbsp; NBA</b><small>HISTORICAL RESEARCH &nbsp; 2000–2025</small></header>
+<main>
+<div class=row><h1 id=title>Opening game history…</h1><button id=save disabled>Export filtered CSV</button></div>
+<p id=subtitle>Open this file in a current browser. All data stays on this device.</p>
+<section><div class=row id=controls>
+<label style="flex:1.3">Find a player<input id=q type=search placeholder="Name or NBA ID"></label>
+<label style="flex:2;min-width:240px">Player and era<select id=pick></select></label>
+<label>Games<select id=phase><option value=2>Regular season</option><option value=4>Playoffs</option><option value="">Both</option></select></label>
+<label style="flex:1.6;min-width:190px">Sample<select id=sample><option value=base>Exclude known exits</option><option value=end>Final lineup or verified</option><option value=all selected>All appearances</option><option value=six>6+ minutes · test</option><option value=review>Unverified only</option></select></label></div>
+<div class=row style="margin-top:12px;align-items:end">
+<label>Points line<input id=line type=number min="0" max="150" step="0.5" value="17.5"></label>
+<label>Opponent<select id=opp></select></label><label>Season ending<select id=year></select></label>
+<label>Pace<select id=pace><option value="">All</option><option>Slow</option><option>Med</option><option>Fast</option></select></label>
+<label>Opponent defense<select id=def><option value="">All</option><option>Elite</option><option value=Avg>Avg / Med</option><option>Weak</option></select></label>
+<label>Minutes<select id=mins><option value="">All</option><option>Low</option><option>Med</option><option>High</option></select></label>
+<button id=reset>Clear filters</button></div></section>
+<div id=metrics class=metrics></div>
+<p id=detail></p>
+<section><div class=row><b>Scoring by grade</b><select aria-label="Split games by" id=split><option value=9>Minutes</option><option value=7>Pace</option><option value=8>Opponent defense</option><option value=2>Opponent</option><option value=13>Season ending</option><option value=14>All three hints</option></select></div>
+<div class=scroll><table><thead><tr><th>Group</th><th>Games</th><th>PPG</th><th>Over</th><th>Under</th><th>Push</th><th>Over %</th></tr></thead><tbody id=groups></tbody></table></div></section>
+<section id=chart><b>Points per game</b> &nbsp; <small>Game counts by scoring range</small><div class=bars id=bars></div></section>
+<div class=row><b>Game log</b><span id=status></span></div>
+<section class=scroll style="padding:0"><table><thead><tr id=head></tr></thead><tbody id=rows></tbody></table></section>
+<details><summary>How to interpret the samples and hints</summary>
+<p>Each era covers five seasons by starting year. Regular-season averages include all appearances. The six-minute test applies only a time floor, including known injuries. The default includes all appearances. Exclude known exits removes documented exits and zero-clock records. Unverified games may include injuries. Closing lineups miss normal bench finishes and favor close games. The final-lineup sample cannot establish health.</p>
+<p>Pace estimates possessions per 48 minutes from both box scores, adjusted for overtime. Defense uses the opponent’s regular-season points allowed per 100 possessions. The labels follow the <a href="https://helps.chalkboard.io/en/articles/18322281-rewind-reading-the-card">published era bands</a>. Individual assignments can differ. The distribution describes NBA history. Rewind’s drawing probabilities are unknown.</p>
+<p>This explorer contains scorer eras averaging 12.5–37.5 PPG in the raw or six-minute regular-season sample, plus observed cards. The SQLite database covers all players. The log uses home/away designations from the schedule, including neutral sites. Many early box scores, particularly in 2003–05, provide only whole minutes.</p></details>
+</main><script>
+const $=id=>document.getElementById(id), fmt=x=>Number.isFinite(x)?x.toFixed(2):'—'
+const norm=x=>x.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+const fields=['Date','Team','Opp','PTS','Time','Est. pace','Opp DRtg','Pace','Defense','Minutes','Finish','Game ID','Site']
+let all=[],filtered=[],order=0,direction=-1
+function options(){
+ const before=$('pick').value
+ $('pick').replaceChildren()
+ all.forEach(([id,n,e,g,avg],i)=>{
+ if(norm(n+' '+id+' '+e).includes(norm($('q').value.trim())))$('pick').add(new Option(n+'  ·  '+e+'–'+(e+5),i))
+ })
+ if([...$('pick').options].some(o=>o.value===before))$('pick').value=before
+ years()
+}
+function years(){
+ const e=all[$('pick').value]?.[2]
+ $('opp').replaceChildren(new Option('All',''))
+ for(const t of [...new Set((all[$('pick').value]?.[6]||[]).map(r=>r[2]))].sort())$('opp').add(new Option(t,t))
+ $('year').replaceChildren(new Option('All',''))
+ if(e)for(let i=1;i<=5;i++)$('year').add(new Option(e+i,e+i))
+ draw()
+}
+function draw(){
+ const x=all[$('pick').value], s=$('sample').value
+ $('title').textContent=x?x[1]+'  /  '+x[2]+'–'+(x[2]+5):'No matching player'
+ $('subtitle').textContent=x?'NBA ID '+x[0]+'   ·   '+x[3]+' regular-season appearances   ·   '+fmt(x[4])+' era PPG   ·   '+x[5]:'Clear the player search to start over.'
+ filtered=(x?.[6]||[]).filter(r=>{
+ const status=r[10], season=2001+Number(r[11].slice(3,5))
+ return (!$('opp').value||r[2]===$('opp').value)&&(!$('phase').value||r[11][2]===$('phase').value)&&(!$('year').value||season===+$('year').value)&&
+ ['pace','def','mins'].every((k,i)=>!$(k).value||$(k).value===r[7+i])&&
+ (s==='all'||(s==='six'&&r[4]>=360)||(s==='review'&&status==='unverified')||
+ (s==='base'&&status==='unverified')||(['base','end'].includes(s)&&['confirmed_complete','closing_lineup'].includes(status)))
+ })
+ const p=filtered.map(r=>r[3]).sort((a,b)=>a-b),n=p.length,avg=p.reduce((a,b)=>a+b,0)/n
+ const sd=n>1?Math.sqrt(p.reduce((a,b)=>a+(b-avg)**2,0)/(n-1)):NaN
+ const med=(p[Math.floor(n/2)]+p[Math.floor((n-1)/2)])/2
+ const line=$('line').valueAsNumber, valid=Number.isFinite(line)&&line>=0
+ const over=p.filter(v=>v>line).length,push=p.filter(v=>v===line).length
+ const pct=(v,g)=>valid&&g?(100*v/g).toFixed(1)+'%':'—'
+ $('detail').textContent=valid?over+' of '+n+' over '+line+' points  ·  '+(n-over-push)+' under  ·  '+push+' pushes  ·  '+filtered.filter(r=>r[10]==='injury_exit').length+' known injury exits included. Percentages use all filtered games.':'Enter a nonnegative points line.'
+ const map=new Map(),split=+$('split').value
+ for(const r of filtered){
+  const k=split===13?2001+Number(r[11].slice(3,5)):split===14?r.slice(7,10).join(' / '):r[split]
+  if(!map.has(k))map.set(k,[])
+  map.get(k).push(r[3])
+ }
+ $('groups').replaceChildren()
+ const ranks=['Slow','Elite','Low','Avg','Med','Fast','Weak','High']
+ for(const [key,values] of [...map].sort(([a],[b])=>ranks.indexOf(a)-ranks.indexOf(b)||String(a).localeCompare(String(b)))){
+  const tr=$('groups').insertRow(),g=values.length,o=values.filter(v=>v>line).length,t=values.filter(v=>v===line).length
+  for(const v of [key,g,fmt(values.reduce((a,b)=>a+b,0)/g),valid?o:'—',valid?g-o-t:'—',valid?t:'—',pct(o,g)])tr.insertCell().textContent=v
+ }
+ $('metrics').innerHTML=['Over %','Games','Mean PTS','Median PTS','Sample SD','Range'].map((k,i)=>'<div><small>'+k+'</small><strong>'+[pct(over,n),n,fmt(avg),fmt(med),fmt(sd),n?p[0]+'–'+p[n-1]:'—'][i]+'</strong></div>').join('')
+ const bins=Array(Math.max(10,Math.floor((p.at(-1)||0)/5)+1)).fill(0)
+ p.forEach(v=>bins[Math.floor(v/5)]++)
+ $('bars').innerHTML=bins.map((b,i)=>'<div class=col>'+b+'<div class=bar style="height:'+b*76/Math.max(1,...bins)+'px"></div>'+5*i+'–'+(5*i+4)+'</div>').join('')
+ $('status').textContent=n?filtered.filter(r=>r[10]==='unverified').length+' unverified finishes · Select a column to sort':'No games meet these filters'
+ $('save').disabled=!n
+ table()
+}
+function table(){
+ $('head').replaceChildren()
+ fields.concat("Result").forEach((f,i)=>{const h=document.createElement('th');h.textContent=f+(order===i?(direction>0?' ↑':' ↓'):'');h.onclick=()=>{if(i===13)i=3;direction=i===order?-direction:1;order=i;table()};$('head').append(h)})
+ filtered.sort((a,b)=>direction*((a[order]>b[order])-(a[order]<b[order])))
+ $('rows').replaceChildren()
+ filtered.forEach(r=>{const tr=$('rows').insertRow();r.concat(outcome(r[3])).forEach((v,i)=>tr.insertCell().textContent=i===4?Math.floor(v/60)+':'+String(v%60).padStart(2,'0'):i===5?v.toFixed(2):i===10?v.replaceAll('_',' '):v)})
+}
+function outcome(v){const L=$('line').valueAsNumber;return !Number.isFinite(L)||L<0?'—':v>L?'Over':v<L?'Under':'Push'}
+$('line').oninput=draw
+$('split').onchange=draw
+$('save').onclick=()=>{
+ const [pid,name,era]=all[$('pick').value]
+ const csv=[['Player ID','Name','Era',...fields.map((f,i)=>i===4?'Seconds':f),'Line','Result'],...filtered.map(r=>[pid,name,era,...r,$('line').value,outcome(r[3])])].map(r=>r.map(x=>'"'+String(x).replaceAll('"','""')+'"').join(',')).join('\r\n')
+ const a=document.createElement('a');a.download=pid+'-'+era+'.csv';a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+$('q').oninput=options;$('pick').onchange=years
+for(let k of ['phase','sample','year','pace','def','mins','opp'])$(k).onchange=draw
+$('reset').onclick=()=>{for(let k of ['phase','sample','year','pace','def','mins','opp'])$(k).selectedIndex=0;$('sample').value='all';draw()}
+async function loadData(){
+ const bytes=Uint8Array.from(atob('PAYLOAD_HERE'),c=>c.charCodeAt(0))
+ const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
+ all=await new Response(stream).json()
+ all.sort((a,b)=>a[1].localeCompare(b[1])||a[2]-b[2])
+ options(); $('pick').value=all.findIndex(x=>x[0]===1628983&&x[2]===2020);years()
+}
+loadData().catch(e=>{$('title').textContent='Could not load data';$('subtitle').textContent=String(e)})
+</script></html>

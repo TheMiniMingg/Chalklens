@@ -5,3 +5,4 @@ __pycache__/
 *.sqlite*
 /cache/
 /build/
+node_modules/

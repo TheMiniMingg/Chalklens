@@ -1,0 +1,26 @@
+player_id,player,era,pace,defense,minutes,games,ppg,median,sample_sd,population_sd,min,max,line,over,under,pushes,over_pct
+1628983,Shai Gilgeous-Alexander,2020,Fast,Avg,High,12,37.9167,38.0,8.2623,7.9105,20,51,17.5,12,0,0,100.0
+1628983,Shai Gilgeous-Alexander,2020,Fast,Avg,Low,2,13,13.0,1.4142,1.0,12,14,17.5,0,2,0,0.0
+1628983,Shai Gilgeous-Alexander,2020,Fast,Avg,Med,8,25.75,27.5,10.1945,9.5361,8,40,17.5,6,2,0,75.0
+1628983,Shai Gilgeous-Alexander,2020,Fast,Elite,High,1,31,31,,0.0,31,31,17.5,1,0,0,100.0
+1628983,Shai Gilgeous-Alexander,2020,Fast,Elite,Med,1,32,32,,0.0,32,32,17.5,1,0,0,100.0
+1628983,Shai Gilgeous-Alexander,2020,Fast,Weak,High,30,33.3667,33.0,6.672,6.5599,17,54,17.5,29,1,0,96.6667
+1628983,Shai Gilgeous-Alexander,2020,Fast,Weak,Low,15,26.3333,28,6.7259,6.4979,13,35,17.5,13,2,0,86.6667
+1628983,Shai Gilgeous-Alexander,2020,Fast,Weak,Med,30,29.6667,30.5,6.2661,6.1608,14,42,17.5,29,1,0,96.6667
+1628983,Shai Gilgeous-Alexander,2020,Med,Avg,High,28,30.6429,31.5,7.9825,7.8386,14,52,17.5,26,2,0,92.8571
+1628983,Shai Gilgeous-Alexander,2020,Med,Avg,Low,3,17.3333,18,4.0415,3.2998,13,21,17.5,2,1,0,66.6667
+1628983,Shai Gilgeous-Alexander,2020,Med,Avg,Med,14,25.2857,23.0,7.3738,7.1056,13,40,17.5,13,1,0,92.8571
+1628983,Shai Gilgeous-Alexander,2020,Med,Elite,High,12,29,28.5,6.4385,6.1644,21,45,17.5,12,0,0,100.0
+1628983,Shai Gilgeous-Alexander,2020,Med,Elite,Low,2,16,16.0,1.4142,1.0,15,17,17.5,0,2,0,0.0
+1628983,Shai Gilgeous-Alexander,2020,Med,Elite,Med,3,28.6667,29,3.5119,2.8674,25,32,17.5,3,0,0,100.0
+1628983,Shai Gilgeous-Alexander,2020,Med,Weak,High,44,33.25,33.0,6.2137,6.1427,15,45,17.5,43,1,0,97.7273
+1628983,Shai Gilgeous-Alexander,2020,Med,Weak,Low,3,16.3333,18,7.6376,6.2361,8,23,17.5,2,1,0,66.6667
+1628983,Shai Gilgeous-Alexander,2020,Med,Weak,Med,37,28.4865,31,7.5152,7.413,11,50,17.5,34,3,0,91.8919
+1628983,Shai Gilgeous-Alexander,2020,Slow,Avg,High,9,28.6667,27,7.3824,6.9602,16,39,17.5,8,1,0,88.8889
+1628983,Shai Gilgeous-Alexander,2020,Slow,Avg,Low,1,7,7,,0.0,7,7,17.5,0,1,0,0.0
+1628983,Shai Gilgeous-Alexander,2020,Slow,Avg,Med,7,22.8571,23,10.6838,9.8912,8,40,17.5,5,2,0,71.4286
+1628983,Shai Gilgeous-Alexander,2020,Slow,Elite,High,10,31.3,33.0,5.3965,5.1196,18,37,17.5,10,0,0,100.0
+1628983,Shai Gilgeous-Alexander,2020,Slow,Elite,Med,10,21.2,22.0,6.7132,6.3687,10,34,17.5,8,2,0,80.0
+1628983,Shai Gilgeous-Alexander,2020,Slow,Weak,High,14,31.9286,32.0,4.5483,4.3828,23,40,17.5,14,0,0,100.0
+1628983,Shai Gilgeous-Alexander,2020,Slow,Weak,Low,5,23.6,27,8.0187,7.1722,10,30,17.5,4,1,0,80.0
+1628983,Shai Gilgeous-Alexander,2020,Slow,Weak,Med,9,25.2222,26,5.2863,4.9839,15,31,17.5,8,1,0,88.8889

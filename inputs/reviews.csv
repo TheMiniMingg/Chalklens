@@ -1,0 +1,11 @@
+player_id,date,status,evidence
+1629630,2020-12-28,injury_exit,https://www.nba.com/game/mem-vs-bkn-0022000042
+1629630,2021-11-26,injury_exit,https://www.nba.com/news/grizzlies-star-point-guard-ja-morant-exits-with-left-knee-injury
+202330,2021-02-22,injury_exit,https://www.nba.com/news/gordon-hayward-exits-game-after-re-aggravating-right-hand-injury
+202330,2021-04-02,injury_exit,https://www.nba.com/news/gordon-hayward-out-at-least-4-weeks-with-right-foot-sprain
+202330,2022-02-07,injury_exit,https://www.nba.com/news/gordon-hayward-suffers-sprained-ankle-vs-raptors
+1628983,2022-01-28,injury_exit,https://www.nba.com/news/shai-gilgeous-alexander-leaves-with-sprained-right-ankle-vs-pacers
+977,2001-04-01,injury_exit,https://assets.espn.com/nba/2001/20010410/recap/pholal.html
+977,2004-01-12,injury_exit,https://www.latimes.com/archives/la-xpm-2004-jan-13-sp-lakers13-story.html
+977,2004-03-05,injury_exit,https://www.latimes.com/archives/la-xpm-2004-mar-06-sp-lakers6-story.html
+977,2005-01-13,injury_exit,https://www.latimes.com/archives/la-xpm-2005-jan-14-sp-lakers14-story.html
