@@ -1,0 +1,4 @@
+board,slot,pick_order,card_utc,result_utc,game_date,team,opponent,team_pts,opp_pts,minutes_displayed,fgm,fga,three_pm,three_pa,ftm,fta,points,player,result_source
+45,1,1,2026-12-15T08:17:49Z,2026-12-15T08:18:05Z,2013-03-11,BKN,PHI,97,106,40,10,19,2,6,5,7,27,Deron Williams,practice-2026-12-15T075907Z-604032.mp4#frame=6795
+45,2,2,2026-12-15T08:17:49Z,2026-12-15T08:18:22Z,2019-01-16,BKN,HOU,145,142,32,13,22,4,8,3,4,33,Spencer Dinwiddie,practice-2026-12-15T075907Z-604032.mp4#frame=6895
+46,1,1,2026-12-15T08:18:36Z,2026-12-15T08:18:47Z,2008-01-29,MIL,NJN,80,87,39,5,9,0,0,1,5,11,Andrew Bogut,practice-2026-12-15T075907Z-604032.mp4#frame=7045

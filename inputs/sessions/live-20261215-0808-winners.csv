@@ -1,0 +1,10 @@
+board,slot,winner_slot,game_date,points,dots,observed_utc,player,era_start,result_source
+32,2,7,2003-04-08,18,YGG,2026-12-15T08:09:02Z,Jerry Stackhouse,2000,inputs/sessions/live-20261215-0808-winners.csv#2026-12-15T08:09:02Z
+32,3,2,2023-03-14,27,GGY,2026-12-15T08:09:02Z,Paolo Banchero,2020,inputs/sessions/live-20261215-0808-winners.csv#2026-12-15T08:09:02Z
+32,4,4,2019-11-10,25,RGG,2026-12-15T08:09:02Z,Andrew Wiggins,2015,inputs/sessions/live-20261215-0808-winners.csv#2026-12-15T08:09:02Z
+32,,1,2011-02-09,29,RYG,2026-12-15T08:09:02Z,Andrea Bargnani,2010,inputs/sessions/live-20261215-0808-winners.csv#2026-12-15T08:09:02Z
+32,,3,2002-12-30,26,GYY,2026-12-15T08:09:02Z,Jason Richardson,2000,inputs/sessions/live-20261215-0808-winners.csv#2026-12-15T08:09:02Z
+32,,5,2012-12-05,25,GYG,2026-12-15T08:09:02Z,DeMarcus Cousins,2010,inputs/sessions/live-20261215-0808-winners.csv#2026-12-15T08:09:02Z
+32,,6,2005-01-10,24,RGY,2026-12-15T08:09:02Z,Tim Duncan,2000,inputs/sessions/live-20261215-0808-winners.csv#2026-12-15T08:09:02Z
+32,,8,2019-10-23,18,GGY,2026-12-15T08:09:02Z,Deandre Ayton,2015,inputs/sessions/live-20261215-0808-winners.csv#2026-12-15T08:09:02Z
+32,,9,2002-01-29,16,GGY,2026-12-15T08:09:02Z,Paul Pierce,2000,inputs/sessions/live-20261215-0808-winners.csv#2026-12-15T08:09:02Z

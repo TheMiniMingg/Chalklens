@@ -1,0 +1,7 @@
+board,slot,winner_slot,game_date,points,dots,observed_utc,player,era_start,result_source
+28,4,4,2025-03-12,17,YGY,2026-12-15T08:05:27Z,Desmond Bane,2020,inputs/sessions/live-20261215-0804-winners.csv#2026-12-15T08:05:27Z
+28,5,5,2024-04-03,17,RGG,2026-12-15T08:05:27Z,Mikal Bridges,2020,inputs/sessions/live-20261215-0804-winners.csv#2026-12-15T08:05:27Z
+28,6,2,2009-04-07,22,RRG,2026-12-15T08:05:27Z,Rashard Lewis,2005,inputs/sessions/live-20261215-0804-winners.csv#2026-12-15T08:05:27Z
+28,7,3,2022-11-10,22,RYG,2026-12-15T08:05:27Z,Terry Rozier,2020,inputs/sessions/live-20261215-0804-winners.csv#2026-12-15T08:05:27Z
+28,9,1,2015-01-07,40,GRG,2026-12-15T08:05:27Z,Klay Thompson,2010,inputs/sessions/live-20261215-0804-winners.csv#2026-12-15T08:05:27Z
+28,10,6,2012-12-31,16,YRY,2026-12-15T08:05:27Z,Gerald Henderson,2010,inputs/sessions/live-20261215-0804-winners.csv#2026-12-15T08:05:27Z

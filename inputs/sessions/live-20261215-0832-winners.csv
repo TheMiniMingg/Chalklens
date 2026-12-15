@@ -1,0 +1,6 @@
+board,slot,winner_slot,game_date,points,dots,observed_utc,player,era_start,result_source
+62,2,1,2019-01-27,35,YRG,2026-12-15T08:34:38Z,Andrew Wiggins,2015,practice-2026-12-15T082732Z-DD965B.mp4#frame=2545
+62,3,2,2002-02-15,29,YYG,2026-12-15T08:34:38Z,Richard Hamilton,2000,practice-2026-12-15T082732Z-DD965B.mp4#frame=2545
+62,,3,2012-11-02,26,GRG,2026-12-15T08:34:38Z,Stephen Curry,2010,practice-2026-12-15T082732Z-DD965B.mp4#frame=2545
+62,,4,2005-01-08,26,RRG,2026-12-15T08:34:38Z,Kenyon Martin,2000,practice-2026-12-15T082732Z-DD965B.mp4#frame=2545
+62,,5,2022-01-09,22,RRG,2026-12-15T08:34:38Z,Brandon Ingram,2020,practice-2026-12-15T082732Z-DD965B.mp4#frame=2545

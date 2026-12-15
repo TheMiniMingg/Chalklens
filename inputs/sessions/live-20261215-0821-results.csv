@@ -1,0 +1,6 @@
+board,slot,pick_order,card_utc,result_utc,game_date,team,opponent,team_pts,opp_pts,minutes_displayed,fgm,fga,three_pm,three_pa,ftm,fta,points,player,result_source
+49,1,1,2026-12-15T08:21:19Z,2026-12-15T08:21:32Z,2014-12-06,LAC,NOP,120,100,30,10,15,0,1,10,15,30,Blake Griffin,practice-2026-12-15T075907Z-604032.mp4#frame=8030
+49,2,2,2026-12-15T08:21:19Z,2026-12-15T08:21:43Z,2002-03-15,SEA,WAS,98,103,41,5,10,1,1,6,8,17,Desmond Mason,practice-2026-12-15T075907Z-604032.mp4#frame=8092
+50,1,1,2026-12-15T08:21:57Z,2026-12-15T08:22:11Z,2017-04-01,ORL,BKN,111,121,32,13,20,1,2,0,0,27,Nikola Vučević,practice-2026-12-15T075907Z-604032.mp4#frame=8260
+51,1,1,2026-12-15T08:22:24Z,2026-12-15T08:22:40Z,2024-02-23,PHI,CLE,104,97,39,9,22,2,5,4,4,24,Tyrese Maxey,practice-2026-12-15T075907Z-604032.mp4#frame=8436
+52,1,1,2026-12-15T08:22:54Z,2026-12-15T08:23:09Z,2021-01-14,TOR,CHA,111,108,38,6,15,2,6,1,1,15,Pascal Siakam,practice-2026-12-15T075907Z-604032.mp4#frame=8610

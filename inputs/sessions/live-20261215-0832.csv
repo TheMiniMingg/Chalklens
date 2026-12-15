@@ -1,0 +1,16 @@
+board,round,line,multiplier,observed_at,slot,player,era_start,ppg,pace,defense,minutes,pick_order,game_date,opponent,points,winner_slot,dots,result_source
+60,1,15.5,1.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=1885,1,Rudy Gay,2010,19.6,Slow,Med,High,1,2013-01-28,PHI,26,,,practice-2026-12-15T082732Z-DD965B.mp4#frame=1940
+60,1,15.5,1.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=1885,2,T.J. Warren,2015,16.8,Med,Elite,High,2,2018-02-24,POR,19,,,practice-2026-12-15T082732Z-DD965B.mp4#frame=2010
+60,1,15.5,1.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=1885,3,Bogdan Bogdanović,,13.5,,,,,,,,,,
+60,1,15.5,1.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=1885,4,Rashard Lewis,,18.5,,,,,,,,,,
+61,2,22.5,2,practice-2026-12-15T082732Z-DD965B.mp4#frame=2250,1,Kyrie Irving,2015,23.9,Slow,Weak,High,1,2016-02-10,LAL,35,,,practice-2026-12-15T082732Z-DD965B.mp4#frame=2340
+61,2,22.5,2,practice-2026-12-15T082732Z-DD965B.mp4#frame=2250,2,Kevin Porter Jr.,2020,14.8,Fast,Elite,High,,,,,,,
+61,2,22.5,2,practice-2026-12-15T082732Z-DD965B.mp4#frame=2250,3,Tyler Herro,,20.4,,,,,,,,,,
+61,2,22.5,2,practice-2026-12-15T082732Z-DD965B.mp4#frame=2250,4,Kevin Durant,,26.5,,,,,,,,,,
+62,3,21.5,3.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=2435,1,Zach LaVine,2015,19.8,Med,Weak,High,1,2019-12-13,CHA,12,,,practice-2026-12-15T082732Z-DD965B.mp4#frame=2510
+62,3,21.5,3.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=2435,2,Andrew Wiggins,2015,20.3,Med,Elite,High,,2019-01-27,,35,1,YRG,practice-2026-12-15T082732Z-DD965B.mp4#frame=2545
+62,3,21.5,3.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=2435,3,Richard Hamilton,2000,18.8,Med,Med,High,,2002-02-15,,29,2,YYG,practice-2026-12-15T082732Z-DD965B.mp4#frame=2545
+62,3,21.5,3.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=2435,4,Ja Morant,,24.0,,,,,,,,,,
+62,3,21.5,3.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=2435,,Stephen Curry,2010,,Fast,Elite,High,,2012-11-02,,26,3,GRG,practice-2026-12-15T082732Z-DD965B.mp4#frame=2545
+62,3,21.5,3.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=2435,,Kenyon Martin,2000,,Slow,Elite,High,,2005-01-08,,26,4,RRG,practice-2026-12-15T082732Z-DD965B.mp4#frame=2545
+62,3,21.5,3.25,practice-2026-12-15T082732Z-DD965B.mp4#frame=2435,,Brandon Ingram,2020,,Slow,Elite,High,,2022-01-09,,22,5,RRG,practice-2026-12-15T082732Z-DD965B.mp4#frame=2545

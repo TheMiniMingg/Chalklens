@@ -1,0 +1,21 @@
+board,round,line,multiplier,observed_at,slot,player,era_start,ppg,pace,defense,minutes,pick_order,game_date,opponent,points,winner_slot,dots,result_source
+49,1,15.5,1.25,practice-2026-12-15T075907Z-604032.mp4#frame=7950,1,Blake Griffin,2010,21.5,Slow,Weak,Med,1,2014-12-06,NOP,30,,,practice-2026-12-15T075907Z-604032.mp4#frame=8030
+49,1,15.5,1.25,practice-2026-12-15T075907Z-604032.mp4#frame=7950,2,Desmond Mason,2000,13.0,Med,Med,High,2,2002-03-15,WAS,17,,,practice-2026-12-15T075907Z-604032.mp4#frame=8092
+49,1,15.5,1.25,practice-2026-12-15T075907Z-604032.mp4#frame=7950,3,David Lee,,16.8,,,,,,,,,,
+49,1,15.5,1.25,practice-2026-12-15T075907Z-604032.mp4#frame=7950,4,Brook Lopez,,19.2,,,,,,,,,,
+50,2,19.5,2,practice-2026-12-15T075907Z-604032.mp4#frame=8180,1,Nikola Vučević,2015,18.0,Med,Weak,Med,1,2017-04-01,BKN,27,,,practice-2026-12-15T075907Z-604032.mp4#frame=8260
+50,2,19.5,2,practice-2026-12-15T075907Z-604032.mp4#frame=8180,2,Tyler Herro,2020,20.4,Slow,Elite,High,,,,,,,
+50,2,19.5,2,practice-2026-12-15T075907Z-604032.mp4#frame=8180,3,DeMarcus Cousins,,18.8,,,,,,,,,,
+50,2,19.5,2,practice-2026-12-15T075907Z-604032.mp4#frame=8180,4,Paul Pierce,,21.8,,,,,,,,,,
+51,3,22.5,3.25,practice-2026-12-15T075907Z-604032.mp4#frame=8340,1,Tyrese Maxey,2020,20.1,Slow,Med,High,1,2024-02-23,CLE,24,,,practice-2026-12-15T075907Z-604032.mp4#frame=8436
+51,3,22.5,3.25,practice-2026-12-15T075907Z-604032.mp4#frame=8340,2,Deron Williams,2010,17.5,Med,Med,High,,,,,,,
+51,3,22.5,3.25,practice-2026-12-15T075907Z-604032.mp4#frame=8340,3,Bradley Beal,,23.0,,,,,,,,,,
+51,3,22.5,3.25,practice-2026-12-15T075907Z-604032.mp4#frame=8340,4,DeMar DeRozan,,19.0,,,,,,,,,,
+52,4,20.5,5.5,practice-2026-12-15T075907Z-604032.mp4#frame=8520,1,Pascal Siakam,2020,22.0,Slow,Med,High,1,2021-01-14,CHA,15,,,practice-2026-12-15T075907Z-604032.mp4#frame=8610
+52,4,20.5,5.5,practice-2026-12-15T075907Z-604032.mp4#frame=8520,2,Kristaps Porziņģis,2020,20.8,Med,Elite,Med,,2021-04-08,,26,4,YRY,practice-2026-12-15T075907Z-604032.mp4#frame=8650
+52,4,20.5,5.5,practice-2026-12-15T075907Z-604032.mp4#frame=8520,3,Khris Middleton,,17.2,,,,,,,,,,
+52,4,20.5,5.5,practice-2026-12-15T075907Z-604032.mp4#frame=8520,4,Allen Iverson,2005,25.1,Slow,Weak,High,,2006-01-09,,41,1,RGG,practice-2026-12-15T075907Z-604032.mp4#frame=8650
+52,4,20.5,5.5,practice-2026-12-15T075907Z-604032.mp4#frame=8520,,Steve Nash,2000,,Fast,Weak,High,,2002-01-22,,31,2,GGG,practice-2026-12-15T075907Z-604032.mp4#frame=8650
+52,4,20.5,5.5,practice-2026-12-15T075907Z-604032.mp4#frame=8520,,Peja Stojakovic,2005,,Slow,Med,High,,2008-02-12,,27,3,RYG,practice-2026-12-15T075907Z-604032.mp4#frame=8650
+52,4,20.5,5.5,practice-2026-12-15T075907Z-604032.mp4#frame=8520,,Ricky Davis,2005,,Med,Med,High,,2005-12-07,,26,5,YYG,practice-2026-12-15T075907Z-604032.mp4#frame=8650
+52,4,20.5,5.5,practice-2026-12-15T075907Z-604032.mp4#frame=8520,,Bam Adebayo,2020,,Med,Elite,High,,2022-11-30,,23,6,YRG,practice-2026-12-15T075907Z-604032.mp4#frame=8650

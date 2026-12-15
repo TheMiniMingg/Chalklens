@@ -1,0 +1,4 @@
+board,slot,pick_order,card_utc,result_utc,game_date,team,opponent,team_pts,opp_pts,minutes_displayed,fgm,fga,three_pm,three_pa,ftm,fta,points,player,result_source
+73,1,1,2026-12-15T08:44:10Z,2026-12-15T08:44:25Z,2022-02-12,MEM,CHA,125,118,31,5,17,4,12,4,6,18,Jaren Jackson Jr.,practice-2026-12-15T082732Z-DD965B.mp4#frame=6045
+73,2,2,2026-12-15T08:44:10Z,2026-12-15T08:44:33Z,2021-03-04,TOR,BOS,125,132,37,7,17,4,10,7,8,25,Norman Powell,practice-2026-12-15T082732Z-DD965B.mp4#frame=6095
+74,1,1,2026-12-15T08:44:46Z,2026-12-15T08:44:58Z,2021-12-23,DAL,MIL,95,102,39,7,15,2,5,3,3,19,Jalen Brunson,practice-2026-12-15T082732Z-DD965B.mp4#frame=6245

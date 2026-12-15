@@ -1,0 +1,5 @@
+board,slot,pick_order,card_utc,result_utc,game_date,team,opponent,team_pts,opp_pts,minutes_displayed,fgm,fga,three_pm,three_pa,ftm,fta,points,player,result_source
+60,1,1,2026-12-15T08:32:47Z,2026-12-15T08:32:56Z,2013-01-28,MEM,PHI,103,100,40,10,17,3,6,3,4,26,Rudy Gay,practice-2026-12-15T082732Z-DD965B.mp4#frame=1940
+60,2,2,2026-12-15T08:32:47Z,2026-12-15T08:33:08Z,2018-02-24,PHX,POR,104,106,37,8,17,0,0,3,5,19,T.J. Warren,practice-2026-12-15T082732Z-DD965B.mp4#frame=2010
+61,1,1,2026-12-15T08:33:48Z,2026-12-15T08:34:03Z,2016-02-10,CLE,LAL,120,111,36,15,24,3,6,2,4,35,Kyrie Irving,practice-2026-12-15T082732Z-DD965B.mp4#frame=2340
+62,1,1,2026-12-15T08:34:19Z,2026-12-15T08:34:32Z,2019-12-13,CHI,CHA,73,83,35,4,19,1,8,3,3,12,Zach LaVine,practice-2026-12-15T082732Z-DD965B.mp4#frame=2510

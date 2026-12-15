@@ -2,6 +2,7 @@
 import csv, gzip, json, sqlite3, statistics, unicodedata, itertools, base64
 from collections import defaultdict, Counter
 from pathlib import Path
+from results import record, record_summaries, export_reviews
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / 'build'
@@ -82,27 +83,20 @@ def build(db):
     write('audit','season_end games appearances zero_clock closing_rows missing_lineup_rows unscored_schedule_ids',audit)
 
 def validate_reveals(db):
-    seen=set()
-    history=defaultdict(list)
-    records=[]
-    for r in read('reveals'):
-        oid=r['observation_id']
-        assert oid and oid not in seen and r['run_id'] and r['source'],r
-        seen.add(oid)
-        key=(int(r['player_id']),int(r['start']))
-        observed=(r['pace'],'Avg' if r['defense']=='Med' else r['defense'],r['minutes'])
-        assert all(a in b for a,b in zip(observed,LABELS))
-        game=None
-        if r['game_date']:
-            game=db.execute('SELECT game_id,points,opponent,pace,defense,minutes,seconds FROM games WHERE player_id=? AND era=? AND date=?',
-                            (*key,r['game_date'])).fetchone()
-        if not game: result='unresolved'
-        elif int(r['points'])!=game[1] or (r['opponent'] and r['opponent']!=game[2]): result='conflict'
-        else:
-            history[key].append(game[0])
-            result='consistent' if observed==game[3:6] else 'band_difference'
-        records.append([oid,*key,result,game[0] if game else '',game[6] if game else ''])
-    write('reveal_checks','observation_id player_id start result game_id seconds',records)
+    history = record(db, read('rounds'), read('cards') + read('session_cards'), read('reveals'), LABELS, norm)
+    with db:
+        for row in read('pick_stats'):
+            db.execute("""INSERT INTO pick_stats VALUES
+                (:observation_id,:team,:team_pts,:opp_pts,:minutes_displayed,:fgm,:fga,
+                 :three_pm,:three_pa,:ftm,:fta,:pick_source,:result_source)""",
+                 {key:value or None for key,value in row.items()})
+        mismatch=db.execute("""SELECT observation_id FROM review
+            WHERE points != 2*fgm+three_pm+ftm OR abs(minutes_played-minutes_displayed)>1""").fetchone()
+        if mismatch:
+            raise ValueError(f'Check player box score {mismatch[0]}')
+    for path in sorted((ROOT/'inputs'/'sessions').glob('*-summary.csv')):
+        record_summaries(db,read('sessions/'+path.stem))
+    export_reviews(db, write)
     return history
 
 def report(db):
@@ -117,7 +111,9 @@ def report(db):
     era_stats=[]; cells=[]; checks=[]; payload=[]; watch=[]; coverage=[]
     previous={(norm(r['name']),int(r['start'])) for r in read('earlier_cards')}
     cards=defaultdict(list)
-    for r in read('cards'):
+    for r in read('cards') + read('session_cards'):
+        if not r['start']:
+            continue
         cards[norm(r['name']),int(r['start'])].append(r)
     for (pid,era),games in players.items():
         name=names[pid]
@@ -133,6 +129,8 @@ def report(db):
         for label,sample in [('appearances',rs),('six_minute',pool),('research',eligible),('finishers',strict)]:
             era_stats.append([*key,label,*summary([x[3] for x in sample])])
         for obs in card or []:
+            if not obs['ppg']:
+                continue
             checks.append([obs['board'],obs['slot'],*key,obs['ppg'],a[0],a[1],b[0],b[1],int(round(a[1],1)==float(obs['ppg'])),int(round(b[1],1)==float(obs['ppg']))])
         groups=defaultdict(list)
         for x in eligible: groups[tuple(x[7:10])].append(x[3])
@@ -142,8 +140,8 @@ def report(db):
         coverage.append([*key,len(rs),len(pool),len(groups),sum(freq.values()),len(freq),sum(freq.values())-len(freq),
                          sum(n==1 for n in freq.values()),sum(n==2 for n in freq.values())])
         for x in games: watch.append([*key,'RS' if x[11][2]=='2' else 'PO',*x])
-        payload.append([*key,a[0],a[1],('Observed card' if card else 'Earlier research' if old else 'Requested example'),games])
-    assert len(checks)==sum(map(len,cards.values()))
+        payload.append([*key,a[0],a[1],('Observed card' if card else 'Revealed game' if freq else 'Earlier research' if old else 'Requested example'),games])
+    assert len(checks)==sum(bool(r['ppg']) for group in cards.values() for r in group)
     checks.sort(key=lambda x:(int(x[0]),int(x[1])))
     write('players','player_id name era sample '+fields,era_stats)
     write('combinations','player_id name era pace defense minutes '+fields,cells)

@@ -1,0 +1,11 @@
+board,round,line,multiplier,observed_at,slot,player,era_start,ppg,pace,defense,minutes,pick_order,game_date,opponent,points,winner_slot,dots,result_source
+47,1,13.5,1.25,2026-12-15T08:19:18Z,1,Jamal Crawford,2005,18.1,Fast,Weak,High,1,2009-02-10,NYK,21,,,practice-2026-12-15T075907Z-604032.mp4#frame=7320
+47,1,13.5,1.25,2026-12-15T08:19:18Z,2,Nikola Jokić,2015,17.2,Fast,Weak,Med,2,2018-01-10,ATL,9,,,practice-2026-12-15T075907Z-604032.mp4#frame=7590
+47,1,13.5,1.25,2026-12-15T08:19:18Z,3,Khris Middleton,2020,17.2,Fast,Elite,High,,,,,,,
+47,1,13.5,1.25,2026-12-15T08:19:18Z,4,Harrison Barnes,2020,14.2,Fast,Elite,High,,2021-02-25,,22,3,GRG,practice-2026-12-15T075907Z-604032.mp4#frame=7626
+47,1,13.5,1.25,2026-12-15T08:19:18Z,5,Evan Fournier,2015,16.6,Med,Elite,High,,2016-04-08,,28,1,YRG,practice-2026-12-15T075907Z-604032.mp4#frame=7626
+47,1,13.5,1.25,2026-12-15T08:19:18Z,6,Miles Bridges,2020,18.6,Med,Elite,High,,,,,,,
+47,1,13.5,1.25,2026-12-15T08:19:18Z,7,Antawn Jamison,2000,20.3,Fast,Med,Med,,2002-03-26,,25,2,GYY,practice-2026-12-15T075907Z-604032.mp4#frame=7626
+47,1,13.5,1.25,2026-12-15T08:19:18Z,8,Mikal Bridges,2020,17.2,Slow,Weak,High,,2024-11-20,,16,5,RGG,practice-2026-12-15T075907Z-604032.mp4#frame=7626
+47,1,13.5,1.25,2026-12-15T08:19:18Z,9,Ty Lawson,2010,15.3,Fast,Weak,High,,2013-11-23,,20,4,GGG,practice-2026-12-15T075907Z-604032.mp4#frame=7626
+47,1,13.5,1.25,2026-12-15T08:19:18Z,10,Steve Francis,2000,20.0,Med,Elite,Med,,,,,,,

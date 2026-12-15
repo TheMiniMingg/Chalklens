@@ -1,0 +1,5 @@
+board,slot,pick_order,card_utc,result_utc,game_date,team,opponent,team_pts,opp_pts,minutes_displayed,fgm,fga,three_pm,three_pa,ftm,fta,points,player,result_source
+76,1,1,2026-12-15T08:46:01Z,2026-12-15T08:46:10Z,2019-02-23,PHI,POR,115,130,35,8,14,3,7,1,1,20,Tobias Harris,practice-2026-12-15T082732Z-DD965B.mp4#frame=6670
+76,2,2,2026-12-15T08:46:01Z,2026-12-15T08:46:22Z,2023-01-10,GSW,PHX,113,125,34,8,15,4,7,7,8,27,Jordan Poole,practice-2026-12-15T082732Z-DD965B.mp4#frame=6745
+77,1,1,2026-12-15T08:47:08Z,2026-12-15T08:47:21Z,2006-12-08,MIN,UTA,110,103,40,8,16,1,3,4,5,21,Ricky Davis,practice-2026-12-15T082732Z-DD965B.mp4#frame=7095
+78,1,1,2026-12-15T08:47:33Z,2026-12-15T08:47:50Z,2015-12-03,MIA,OKC,97,95,37,6,11,2,2,0,0,14,Goran Dragic,practice-2026-12-15T082732Z-DD965B.mp4#frame=7270

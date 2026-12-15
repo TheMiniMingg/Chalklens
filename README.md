@@ -1,12 +1,14 @@
 # Chalkboard • NBA scoring history
 
-Study points, minutes and matchups across five-season windows from 2000–01 through 2024–25. The roster holds 9,376 regular-season and playoff appearances in 8,014 games. It covers 26 players across 27 player-era pairs. The NBA season ending in 2025 is the last one included.
+Study points, minutes and matchups across five-season windows from 2000–01 through 2024–25. The tracked roster contains 90,868 appearances in 30,557 games, covering 196 players across 260 player-era pairs. The last NBA season in the snapshot ended in 2025.
 
-| Evidence | Player-era pairs | Scope |
-| --- | ---: | --- |
-| Observed card | 19 | 20 cards from two boards. Kevin Martin appeared twice. |
-| Earlier research | 5 additional | Prior screenshots and notes, kept separate from direct readings |
-| Requested example | 3 | Kobe Bryant 2000–05 and Shai Gilgeous-Alexander 2015–20 and 2020–25 |
+Read the [playtest review](reports/Chalkboard_playtest_2026-12-15_review.md) or run `python3 review_playtest.py` after rebuilding the database. The [December 15 playtest](reports/Chalkboard_playtest_2026-12-15_combined.csv) covers 67 rounds and 96 selections. See the [capture notes](inputs/sessions/playtest-20261215-notes.md) for missing fields, evidence and duplicate handling. Original recordings stay local.
+
+| Evidence | Player-era pairs |
+| --- | ---: |
+| Observed card with a known era | 230 |
+| Revealed game without an era-specific board record | 28 |
+| Requested example only | 2 |
 
 Only these combinations have game logs. Use the **Roster** filter to see just the cards observed in the app. Neither a repeated card nor a matching scoring average identifies a game.
 
@@ -54,7 +56,7 @@ Use the first year of the era. RS is the default. PO separates playoffs. Play-in
 - **games** retains recorded appearances, including scoreless games. Blank minutes are excluded. Explicit zero-clock records are flagged. Many older boxes, especially 2003–05, have rounded minutes.
 - **research** removes zero-clock rows and sourced injury or other exits. Unverified appearances can still contain exits. The [review file](inputs/reviews.csv) is a partial, auditable list. Add a date, player ID, evidence and status of injury_exit, other_exit or confirmed_complete to correct a classification.
 - **finishers** keeps reviewed completions and validated final recorded lineups after removing known exits. A normal substitution can exclude a healthy player. Reconstructed lineups may be imperfect. A short game alone never establishes injury.
-- **six_minute** tests a 360-second floor on regular-season appearances independent of exit reviews. [Ten observed cards](reports/card_audit.csv) matched to one decimal on this sample and eight matched all appearances. This is an in-sample fit. Nearby cutoffs also work. On the second board nine of ten matched that cutoff. Kentavious Caldwell-Pope (2015–20) displayed 12.6 versus 12.54 raw and 12.67 after filtering. The full sample remains the default. The [earlier examples](inputs/earlier_cards.csv) lack independently legible averages and are excluded from that comparison.
+- **six_minute** tests a 360-second floor on regular-season appearances independent of exit reviews. [Ten observed cards](reports/card_audit.csv) matched to one decimal on this sample and eight matched all appearances. This is an in-sample fit. Nearby cutoffs also work. On the second board nine of ten matched that cutoff. Kentavious Caldwell-Pope (2015–20) displayed 12.6 versus 12.54 raw and 12.67 after filtering. On board 3, the cutoff matched seven of ten, compared with six of ten for all appearances. The cutoff missed Mike Bibby, Joel Embiid and DeMarcus Cousins. The full sample remains the default for the explorer. Brandon Jennings was promoted to observed on board 3. The [earlier examples](inputs/earlier_cards.csv) lack independently legible averages and are excluded from that comparison.
 
 ## Grading and sources
 
@@ -72,7 +74,7 @@ Use the first year of the era. RS is the default. PO separates playoffs. Play-in
 
 For previously revealed results, append one row per observation to inputs/reveals.csv. Use a unique observation ID, run ID, round, player ID, era start, displayed fields, points, date if known, opponent abbreviation if known and a source reference. Use ISO dates. Rerun research.py. A date and player identify the game, then points and opponent are checked. Unknown dates stay unresolved. The same point total twice does not prove a repeated game. The checks flag differences in grade assignment. Coverage counts one occurrence per observation, separating unique games, repeats and games observed once or twice.
 
-A verified appearance below six minutes would contradict a strict six-minute sampling rule. Compare held-out runs across eras and rounds. Repeated games could also reflect unequal selection weights. Without a documented sampling rule, missing games cannot prove a restricted pool. No game reveals are assumed from unrevealed cards. This project performs offline historical analysis and does not interact with Rewind.
+A verified appearance below six minutes would contradict a strict six-minute sampling rule. Compare held-out runs across eras and rounds. Repeated games could also reflect unequal selection weights. Without a documented sampling rule, missing games cannot prove a restricted pool. No game reveals are assumed from unrevealed cards. The historical analysis runs offline.
 
 ## Local outputs
 

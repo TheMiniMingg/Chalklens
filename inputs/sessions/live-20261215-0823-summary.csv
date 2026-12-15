@@ -1,0 +1,2 @@
+run_id,observed_utc,status,rounds_won,rounds_available,payout_multiplier,points_scored,round_1_display,round_1_multiplier,round_2_display,round_2_multiplier,round_3_display,round_3_multiplier,round_4_display,round_4_multiplier,round_5_display,round_5_multiplier,round_6_display,round_6_multiplier
+live-20261215-0823,2026-12-15T08:31:50Z,missed,5,8,0,168,Gasol / Bosh,1.25,C. McCollum,2,J. Randle,3.25,P. George,5.5,K. Garnett,10,K. Thompson,20

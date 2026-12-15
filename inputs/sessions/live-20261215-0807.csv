@@ -1,0 +1,11 @@
+board,round,line,multiplier,observed_at,slot,player,era_start,ppg,pace,defense,minutes,pick_order,game_date,opponent,points,winner_slot,dots,result_source
+31,1,16.5,1.25,practice-2026-12-15T075907Z-604032.mp4#frame=2902,1,Brandon Ingram,2020,22.8,Slow,Med,High,,2021-02-14,,26,3,RYG,inputs/sessions/live-20261215-0807-winners.csv#2026-12-15T08:08:02Z
+31,1,16.5,1.25,practice-2026-12-15T075907Z-604032.mp4#frame=2902,2,Luol Deng,2005,16.5,Fast,Weak,High,,2006-11-06,,17,8,GGG,inputs/sessions/live-20261215-0807-winners.csv#2026-12-15T08:08:02Z
+31,1,16.5,1.25,practice-2026-12-15T075907Z-604032.mp4#frame=2902,3,Kobe Bryant,2005,29.8,,,,1,2006-12-27,ORL,27,,,practice-2026-12-15T075907Z-604032.mp4#frame=2974
+31,1,16.5,1.25,practice-2026-12-15T075907Z-604032.mp4#frame=2902,4,Anthony Edwards,2020,23.9,,,,2,2021-04-11,CHI,15,,,inputs/sessions/live-20261215-0807-results.csv#2026-12-15T08:07:57Z
+31,1,16.5,1.25,practice-2026-12-15T075907Z-604032.mp4#frame=2902,,Monta Ellis,2010,,Fast,Med,High,,2010-11-03,,39,1,GYG,inputs/sessions/live-20261215-0807-winners.csv#2026-12-15T08:08:02Z
+31,1,16.5,1.25,practice-2026-12-15T075907Z-604032.mp4#frame=2902,,Devin Booker,2015,,Fast,Elite,High,,2017-12-31,,32,2,GRG,inputs/sessions/live-20261215-0807-winners.csv#2026-12-15T08:08:02Z
+31,1,16.5,1.25,practice-2026-12-15T075907Z-604032.mp4#frame=2902,,Stephon Marbury,2000,,Slow,Med,High,,2001-03-02,,26,4,RYG,inputs/sessions/live-20261215-0807-winners.csv#2026-12-15T08:08:02Z
+31,1,16.5,1.25,practice-2026-12-15T075907Z-604032.mp4#frame=2902,,Danny Granger,2005,,Fast,Weak,High,,2009-11-30,,22,5,GGG,inputs/sessions/live-20261215-0807-winners.csv#2026-12-15T08:08:02Z
+31,1,16.5,1.25,practice-2026-12-15T075907Z-604032.mp4#frame=2902,,Blake Griffin,2010,,Fast,Elite,High,,2014-02-23,,20,6,GRG,inputs/sessions/live-20261215-0807-winners.csv#2026-12-15T08:08:02Z
+31,1,16.5,1.25,practice-2026-12-15T075907Z-604032.mp4#frame=2902,,Dennis Schröder,2015,,Fast,Med,Med,,2018-11-24,,18,7,GYY,inputs/sessions/live-20261215-0807-winners.csv#2026-12-15T08:08:02Z

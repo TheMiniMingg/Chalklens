@@ -6,3 +6,6 @@ __pycache__/
 /cache/
 /build/
 node_modules/
+
+# Local review videos stay private
+/recordings/

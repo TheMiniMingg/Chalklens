@@ -1,0 +1,5 @@
+board,slot,winner_slot,game_date,points,dots,observed_utc,player,era_start,result_source
+35,2,2,2016-01-02,29,RRY,2026-12-15T08:11:37Z,LeBron James,2015,practice-2026-12-15T075907Z-604032.mp4#frame=4475
+35,5,3,2013-11-08,23,YYG,2026-12-15T08:11:37Z,Monta Ellis,2010,practice-2026-12-15T075907Z-604032.mp4#frame=4475
+35,6,4,2013-03-28,21,RRY,2026-12-15T08:11:37Z,Dirk Nowitzki,2010,practice-2026-12-15T075907Z-604032.mp4#frame=4475
+35,10,1,2002-03-08,31,GGG,2026-12-15T08:11:37Z,Cuttino Mobley,2000,practice-2026-12-15T075907Z-604032.mp4#frame=4475

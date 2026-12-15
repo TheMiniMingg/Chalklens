@@ -1,0 +1,4 @@
+board,slot,winner_slot,game_date,points,dots,observed_utc,player,era_start,result_source
+30,3,1,2024-10-29,28,YGG,2026-12-15T08:06:52Z,Dennis Schröder,2020,inputs/sessions/live-20261215-0805-winners.csv#2026-12-15T08:06:52Z
+30,9,2,2009-02-24,26,GGY,2026-12-15T08:06:52Z,Chris Bosh,2005,inputs/sessions/live-20261215-0805-winners.csv#2026-12-15T08:06:52Z
+30,10,3,2023-12-20,21,YYG,2026-12-15T08:06:52Z,Dejounte Murray,2020,inputs/sessions/live-20261215-0805-winners.csv#2026-12-15T08:06:52Z

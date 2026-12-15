@@ -1,0 +1,4 @@
+board,slot,pick_order,card_utc,result_utc,game_date,team,opponent,team_pts,opp_pts,minutes_displayed,fgm,fga,three_pm,three_pa,ftm,fta,points,player,result_source
+26,1,2,2026-12-15T08:03:32Z,2026-12-15T08:04:03Z,2014-03-01,MIA,ORL,112,98,30,10,14,0,0,4,5,24,Dwyane Wade,inputs/sessions/live-20261215-0803-results.csv#2026-12-15T08:04:03Z
+26,2,1,2026-12-15T08:03:32Z,2026-12-15T08:03:46Z,2018-04-01,OKC,NOP,109,104,37,9,17,0,1,8,11,26,Russell Westbrook,practice-2026-12-15T075907Z-604032.mp4#frame=1660
+27,1,1,2026-12-15T08:04:15Z,2026-12-15T08:04:34Z,2005-12-26,WAS,LAL,94,91,39,7,21,0,5,1,2,15,Antawn Jamison,inputs/sessions/live-20261215-0803-results.csv#2026-12-15T08:04:34Z
