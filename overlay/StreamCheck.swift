@@ -171,16 +171,22 @@ import ScreenCaptureKit
         active=true
         try await Task.sleep(nanoseconds:500_000_000)
         guard live.panel.isVisible else {window.title="Failed to restore";return}
-        content.image=nil
-        var cleared=false
-        for _ in 0..<40 {
-            try await Task.sleep(nanoseconds:100_000_000)
-            if live.panel.isVisible, badges.marks.isEmpty, badges.hint == "Lens · No text detected" {
-                cleared=true
-                break
+        // Vision reads the window title too. Test a results screen with
+        // text but no cards, followed by a genuinely empty window.
+        for (title,hint) in [("Results","Waiting for line and cards"),("","No text detected")] {
+            window.title=title
+            content.image=nil
+            var cleared=false
+            for _ in 0..<40 {
+                try await Task.sleep(nanoseconds:100_000_000)
+                if live.panel.isVisible, badges.marks.isEmpty, badges.hint == "Lens · " + hint {
+                    cleared=true
+                    break
+                }
             }
+            guard cleared else {window.title="Expected " + hint + ", got " + (badges.hint ?? "no status");return}
+            Self.note("Status verified · " + hint)
         }
-        guard cleared else {window.title="Missing no-text status or stale badges";return}
         live.stop()
         let before=attempts
         try await Task.sleep(nanoseconds:1_250_000_000)
