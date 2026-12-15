@@ -10,7 +10,22 @@ Read the [playtest review](reports/Chalkboard_playtest_2026-12-15_review.md) or 
 | Revealed game without an era-specific board record | 28 |
 | Requested example only | 2 |
 
-Only these combinations have game logs. Use the **Roster** filter to see just the cards observed in the app. Neither a repeated card nor a matching scoring average identifies a game.
+Only these combinations have game logs in the tracked database. Use the **Roster** filter to see just the cards observed in the app. Neither a repeated card nor a matching scoring average identifies a game.
+
+## Mac apps
+
+Build from the repository root with Xcode command line tools and Python 3.9 or newer. The apps work independently.
+
+| Tool | Build | Open | macOS |
+| --- | --- | --- | --- |
+| [Chalk Lens](overlay/README.md) | `./overlay/build.sh` | `open build/ChalkLens.app` | 14+ |
+| Chalk Recorder | `./recorder/build.sh` | `open build/ChalkRecorder.app` | 15.2+ |
+
+**Chalk Lens** displays historical estimates over the visible cards. Start with **Preview** to check the five sample pages, or bring Chalkboard to the front and use **Show overlay**. See the [Lens guide](overlay/README.md) for permissions, board review, the scoring method and tests. Lens discards captured frames.
+
+**Chalk Recorder** saves a silent video of the selected window for later review. Choose the Chalkboard window and wait for the timer. Click **Stop & save** or let the 30-minute limit end the session. Start a new session to continue. The recorder does not add rounds to the database automatically.
+
+Keep the apps under `build/` so the recorder saves to the ignored `recordings/` directory and Lens can use local Git history. The recorder build also produces `build/index-review`. Run `build/index-review recordings/<filename>.mp4 0.5 --ocr` with a finalized video filename to extract changed frames, timestamps and any recognized text beside the video. Omit `--ocr` for frames and timestamps only.
 
 ## Start here
 
@@ -26,7 +41,7 @@ The HTML file works offline in current browsers and can be copied independently.
 
 The [tracked roster](reports/scorers.csv) includes the evidence level and raw regular-season PPG. The [candidate index](reports/candidates.csv) is a separate reference with no game logs. It lists other eras within 12.5–37.5 PPG in either the full regular-season sample or a six-minute sensitivity test. It does not establish eligibility and may include small samples. Its rows never enter the database automatically.
 
-To add a player, include only the relevant NBA ID, name, era start and evidence in [roster.json](inputs/roster.json). Record the card separately in inputs/cards.csv if directly observed. Rebuild with npm run refresh. Refresh the snapshot count tests when the roster changes. No public complete Rewind roster was available.
+To add a player, include only the relevant NBA ID, name, era start and evidence in [roster.json](inputs/roster.json). Record the card separately in inputs/cards.csv if directly observed. With full Git history, run `python3 refresh_roster.py` followed by `python3 research.py` to rebuild the tracked subset offline. Use `npm run refresh` to fetch the source data instead. No public complete Rewind roster was available.
 
 ## How often did Shai beat 17.5?
 

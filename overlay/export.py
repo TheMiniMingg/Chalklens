@@ -1,0 +1,88 @@
+"""Package the local dashboard. Read the existing logs and sample definitions without changing them."""
+import csv
+import json
+from pathlib import Path
+import sqlite3
+import sys
+from tempfile import TemporaryDirectory
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+OUT = ROOT / 'build'
+sys.path.insert(0, str(ROOT))
+import research
+
+
+def records(filename):
+    with filename.open(encoding='utf-8-sig', newline='') as stream:
+        return list(csv.DictReader(stream))
+
+
+def export():
+    # Build only the scoring tables. Session reviews can be unfinished while
+    # the overlay is being used, and cannot serve as inputs to an estimate.
+    OUT.mkdir(exist_ok=True)
+    with TemporaryDirectory(dir=OUT) as tmp:
+        previous = research.OUT
+        research.OUT = Path(tmp)
+        source = research.OUT / 'overlay.sqlite'
+        db = sqlite3.connect(source)
+        try:
+            research.build(db)
+        finally:
+            db.close()
+            research.OUT = previous
+        source.replace(OUT / 'overlay.sqlite')
+    db = sqlite3.connect((OUT / 'overlay.sqlite').as_uri() + '?mode=ro', uri=True)
+    directory = {}
+    for row in db.execute("""
+            SELECT g.player_id,g.player,g.era,g.date,g.team,g.opponent,g.site,g.points,
+                g.seconds,g.pace_est,g.opponent_drtg,
+                g.pace,g.defense,g.minutes,g.phase,g.season_end,
+                r.game_id IS NOT NULL,f.game_id IS NOT NULL,s.game_id IS NOT NULL
+            FROM games g
+            LEFT JOIN research r USING (game_id,player_id)
+            LEFT JOIN finishers f USING (game_id,player_id)
+            LEFT JOIN six_minute s USING (game_id,player_id)
+            ORDER BY g.player,g.era,g.date DESC"""):
+        pid, player, era, *game = row
+        assert era < game[12] <= era + 5, 'Game outside roster era'
+        entry = directory.setdefault((pid, era), dict(id=pid, name=player, era=era, games=[]))
+        entry['games'].append(game)
+    db.close()
+    names = {}
+    for (pid, era), player in directory.items():
+        names.setdefault((research.norm(player['name']), era), []).append(pid)
+    boards = {}
+    for c in records(ROOT / 'inputs/cards.csv'):
+        era = int(c['start'])
+        pid, = names[research.norm(c['name']), era]
+        board = boards.setdefault(c['board'], dict(line=float(c['line']), cards=[]))
+        assert board['line'] == float(c['line']) and int(c['slot']) == len(board['cards']) + 1
+        board['cards'].append(dict(pid=pid, era=era, name=directory[pid, era]['name'],
+                                   ppg=float(c['ppg']) if c['ppg'] else None, pace=c['pace'], minutes=c['minutes'],
+                                   defense='Avg' if c['defense'] == 'Med' else c['defense']))
+    thresholds = {int(row['start']): {key: float(value) for key, value in row.items() if key != 'start'}
+                  for row in records(ROOT / 'inputs/nba_bands.csv')}
+    assert all(era in thresholds for _, era in directory)
+    # Only names and keys go in the search index. No additional logs are stored.
+    index = [dict(id=int(r['player_id']), era=int(r['era']), name=r['name'],
+                  n=int(r['regular_games']), ppg=float(r['raw_ppg']))
+             for r in records(ROOT / 'reports/candidates.csv')
+             if (int(r['player_id']), int(r['era'])) not in directory]
+    reviews = [{key: r[key] for key in ('player_id', 'date', 'status')}
+               for r in records(ROOT / 'inputs/reviews.csv')]
+    (OUT / 'history-index.json').write_text(json.dumps(
+        dict(players=index, thresholds=thresholds, reviews=reviews), separators=(',', ':')))
+    data = dict(roster=list(directory.values()), boards=boards, thresholds=thresholds,
+                candidates=[dict(id=p['id'], era=p['era'], name=p['name']) for p in index])
+    payload = json.dumps(data, separators=(',', ':')).replace('<', r'\u003c')
+    (OUT / 'overlay-data.json').write_text(payload)
+    template = (HERE / 'panel.html').read_text()
+    for name in ('panel.css', 'model.cjs', 'panel.js'):
+        template = template.replace('%%' + name + '%%', (HERE / name).read_text())
+    (OUT / 'ChalkLens.html').write_text(template.replace('%%DATA%%', payload))
+
+
+if __name__ == '__main__':
+    export()

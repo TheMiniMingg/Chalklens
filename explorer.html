@@ -8,7 +8,7 @@
 <div class=row><h1 id=title>Opening game history…</h1><button id=save disabled>Export filtered CSV</button></div>
 <p id=subtitle>Open this file in a current browser. All data stays on this device.</p>
 <section><div class=row id=controls>
-<label>Roster<select id=roster><option value="">All tracked</option><option>Observed card</option><option>Earlier research</option><option>Requested example</option></select></label>
+<label>Roster<select id=roster><option value="">All tracked</option><option>Observed card</option><option>Revealed game</option><option>Earlier research</option><option>Requested example</option></select></label>
 <label style="flex:1.3">Find a player<input id=q type=search placeholder="Name or NBA ID"></label>
 <label style="flex:2;min-width:240px">Player and era<select id=pick></select></label>
 <label>Games<select id=phase><option value=2>Regular season</option><option value=4>Playoffs</option><option value="">Both</option></select></label>
@@ -30,7 +30,7 @@
 <details><summary>How to interpret the samples and hints</summary>
 <p>Each era covers five seasons by starting year. Regular-season averages include all appearances. The six-minute test applies only a time floor, including known injuries. The default includes all appearances. Exclude known exits removes documented exits and zero-clock records. Unverified games may include injuries. Closing lineups miss normal bench finishes and favor close games. The final-lineup sample cannot establish health.</p>
 <p>Pace estimates possessions per 48 minutes from both box scores, adjusted for overtime. Defense uses the opponent’s regular-season points allowed per 100 possessions. The labels follow the <a href="https://helps.chalkboard.io/en/articles/18322281-rewind-reading-the-card">published era bands</a>. Individual assignments can differ. The distribution describes NBA history. Rewind’s drawing probabilities are unknown.</p>
-<p>This roster separates observed cards, earlier research and requested examples. Other potential scorers have no game logs in this database. The log uses home/away designations from the schedule, including neutral sites. Many early box scores, particularly in 2003–05, provide only whole minutes.</p></details>
+<p>This roster separates observed cards, reveals without pre-round cards, earlier research and requested examples. Other potential scorers have no game logs in this database. The log uses home/away designations from the schedule, including neutral sites. Many early box scores, particularly in 2003–05, provide only whole minutes.</p></details>
 </main><script>
 const $=id=>document.getElementById(id), fmt=x=>Number.isFinite(x)?x.toFixed(2):'—'
 const norm=x=>x.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
