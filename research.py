@@ -11,7 +11,7 @@ def read(name):
 
 def write(name, fields, rows):
     with (OUT / (name+'.csv')).open('w',newline='',encoding='utf-8') as f:
-        w=csv.writer(f)
+        w=csv.writer(f,lineterminator='\n')
         w.writerow(fields.split())
         w.writerows(rows)
 
@@ -48,13 +48,15 @@ def build(db):
     reviews={(int(r['player_id']),r['date']):(r['status'],r['evidence']) for r in read('reviews')}
     audit=[]
     names={}
-    seasons=[]
-    for year in range(2001,2026):
-        with gzip.open(ROOT/'history'/f'{year}.json.gz') as f: d=json.load(f)
-        assert d['year']==year and d['counts']['closing']>0
+    with gzip.open(ROOT/'history'/'roster.json.gz') as f:
+        seasons=json.load(f)
+    assert [d['year'] for d in seasons]==list(range(2001,2026))
+    expected={(r['player_id'],r['era']) for r in json.loads((ROOT/'inputs'/'roster.json').read_text())}
+    actual={(int(k),(d['year']-1)//5*5) for d in seasons for k in d['names']}
+    assert actual==expected, 'Rebuild roster history with npm run refresh'
+    for d in seasons:
         assert all(x[1]=='unscored schedule row' for x in d['issues']),d['issues']
         names.update({int(k):v for k,v in d['names'].items()})
-        seasons.append(d)
     for d in seasons:
         year=d['year']
         era=(year-1)//5*5
@@ -72,12 +74,12 @@ def build(db):
         assert len(rows)==d['counts']['played']
         db.executemany('INSERT INTO games VALUES ('+','.join('?'*21)+')',rows)
         c=d['counts']
-        audit.append([year,len(d['games']),len(rows),c['dnp'],c['zero'],c['closing'],c['missing'],
+        audit.append([year,len(d['games']),len(rows),c['zero'],c['closing'],c['missing'],
                       ' '.join(x[0] for x in d['issues'])])
     assert not reviews,reviews
     db.execute('CREATE INDEX by_era ON games(era,player_id,phase,date)')
     db.commit()
-    write('audit','season_end games appearances dnp_excluded zero_clock closing_rows invalid_team_lineups unscored_schedule_ids',audit)
+    write('audit','season_end games appearances zero_clock closing_rows missing_lineup_rows unscored_schedule_ids',audit)
 
 def validate_reveals(db):
     seen=set()
@@ -114,7 +116,9 @@ def report(db):
     fields='games ppg median sample_sd population_sd minimum maximum over_17_5 under_17_5 push_17_5 over_pct_17_5'
     era_stats=[]; cells=[]; checks=[]; payload=[]; watch=[]; coverage=[]
     previous={(norm(r['name']),int(r['start'])) for r in read('earlier_cards')}
-    cards={(norm(r['name']),int(r['start'])):r for r in read('cards')}
+    cards=defaultdict(list)
+    for r in read('cards'):
+        cards[norm(r['name']),int(r['start'])].append(r)
     for (pid,era),games in players.items():
         name=names[pid]
         rs=[x for x in games if x[11][2]=='2']
@@ -123,32 +127,29 @@ def report(db):
         b=summary([x[3] for x in pool])
         card=cards.get((norm(name),era))
         old=(norm(name),era) in previous
-        scorer=any(12.5<=r[1]<=37.5 for r in (a,b) if r[0])
         key=[pid,name,era]
         eligible=[x for x in rs if x[10] in ('closing_lineup','confirmed_complete','unverified')]
         strict=[x for x in eligible if x[10]!='unverified']
         for label,sample in [('appearances',rs),('six_minute',pool),('research',eligible),('finishers',strict)]:
             era_stats.append([*key,label,*summary([x[3] for x in sample])])
-        if card:
-            checks.append([*key,card['ppg'],a[0],a[1],b[0],b[1],int(round(a[1],1)==float(card['ppg'])),int(round(b[1],1)==float(card['ppg']))])
-        if scorer or card or old:
-            groups=defaultdict(list)
-            for x in eligible: groups[tuple(x[7:10])].append(x[3])
-            for combo in itertools.product(*LABELS):
-                cells.append([*key,*combo,*summary(groups[combo])])
-            freq=Counter(seen[pid,era])
-            coverage.append([*key,len(rs),len(pool),len(groups),sum(freq.values()),len(freq),sum(freq.values())-len(freq),
-                             sum(n==1 for n in freq.values()),sum(n==2 for n in freq.values())])
-        if card or old or (pid==977 and era==2000) or pid==1628983:
-            for x in games: watch.append([*key,'RS' if x[11][2]=='2' else 'PO',*x])
-        if scorer or card or old:
-            payload.append([*key,a[0],a[1],('Observed card' if card else 'Earlier research' if old else 'Historical candidate'),games])
-    assert len(checks)==len(cards),(len(checks),len(cards))
+        for obs in card or []:
+            checks.append([obs['board'],obs['slot'],*key,obs['ppg'],a[0],a[1],b[0],b[1],int(round(a[1],1)==float(obs['ppg'])),int(round(b[1],1)==float(obs['ppg']))])
+        groups=defaultdict(list)
+        for x in eligible: groups[tuple(x[7:10])].append(x[3])
+        for combo in itertools.product(*LABELS):
+            cells.append([*key,*combo,*summary(groups[combo])])
+        freq=Counter(seen[pid,era])
+        coverage.append([*key,len(rs),len(pool),len(groups),sum(freq.values()),len(freq),sum(freq.values())-len(freq),
+                         sum(n==1 for n in freq.values()),sum(n==2 for n in freq.values())])
+        for x in games: watch.append([*key,'RS' if x[11][2]=='2' else 'PO',*x])
+        payload.append([*key,a[0],a[1],('Observed card' if card else 'Earlier research' if old else 'Requested example'),games])
+    assert len(checks)==sum(map(len,cards.values()))
+    checks.sort(key=lambda x:(int(x[0]),int(x[1])))
     write('players','player_id name era sample '+fields,era_stats)
     write('combinations','player_id name era pace defense minutes '+fields,cells)
     write('scorers','player_id name era games ppg source', [x[:6] for x in payload])
     write('coverage','player_id name era regular_games six_minute_games occupied_cells identified_reveals unique_games repeats singletons doubletons',coverage)
-    write('card_audit','player_id name era app_ppg games raw_ppg six_min_games six_min_ppg raw_match six_min_match',checks)
+    write('card_audit','board slot player_id name era app_ppg games raw_ppg six_min_games six_min_ppg raw_match six_min_match',checks)
     write('watchlist','player_id name era phase date team opponent points seconds pace_est opponent_drtg pace defense minutes status game_id site',watch)
     data=base64.b64encode(gzip.compress(json.dumps(payload,separators=(',',':')).encode(),mtime=0)).decode()
     template=ROOT/'explorer.html'

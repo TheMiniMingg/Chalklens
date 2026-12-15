@@ -16,9 +16,13 @@ async function read(folder, year, stem=folder, columns=undefined){
     if(!res.ok) throw Error(name+' '+res.status)
     const b=Buffer.from(await res.arrayBuffer())
     assert(valid(b),name+' source revision changed')
-    fs.writeFileSync(path,b)
+    if(process.env.KEEP_CACHE) fs.writeFileSync(path,b)
+    else return decode(b,columns)
   }
-  return parquetReadObjects({file:Uint8Array.from(fs.readFileSync(path)).buffer, columns,
+  return decode(fs.readFileSync(path),columns)
+}
+function decode(b,columns){
+  return parquetReadObjects({file:Uint8Array.from(b).buffer, columns,
     compressors:{ZSTD:b=>new Uint8Array(zstdDecompressSync(b))}})
 }
 function seconds(clock){
@@ -87,6 +91,29 @@ async function season(year){
     games.push(game)
   }
   console.log(year,games.length,counts,issues.length,issues.slice(0,3))
-  fs.writeFileSync('history/'+year+'.json.gz',gzipSync(JSON.stringify({year,counts,issues,names,games}),{level:9}))
+  return {year,counts,issues,names,games}
 }
-for(const y of process.argv.length>2?process.argv.slice(2).map(Number):Array.from({length:25},(_,i)=>2001+i))await season(y)
+
+// League-wide inputs are needed to validate team totals. Keep only roster lines.
+const active=JSON.parse(fs.readFileSync('inputs/roster.json'))
+function subset(source){
+  const {year,issues}=source, era=Math.floor((year-1)/5)*5
+  const chosen=new Map(active.filter(r=>r.era===era).map(r=>[r.player_id,r.name]))
+  const games=[], names={}, counts={played:0,zero:0,closing:0,missing:0}
+  for(const game of source.games){
+    const sides=game.slice(8).map(lines=>lines.filter(row=>chosen.has(row[0])))
+    if(!sides[0].length&&!sides[1].length) continue
+    for(const [pid,,secs,end] of sides.flat()){
+      names[pid]=chosen.get(pid)
+      counts.played++
+      if(!secs) counts.zero++
+      if(end==null) counts.missing++
+      if(end===1) counts.closing++
+    }
+    games.push([...game.slice(0,8),...sides])
+  }
+  return {year,counts,issues,names,games}
+}
+const selected=[]
+for(let year=2001;year<=2025;year++)selected.push(subset(await season(year)))
+fs.writeFileSync('history/roster.json.gz',gzipSync(JSON.stringify(selected),{level:9}))

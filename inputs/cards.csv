@@ -1,11 +1,21 @@
-name,start,ppg,pace,defense,minutes
-Gordon Hayward,2020,14.8,Fast,Elite,High
-Jonas Valanciunas,2020,14.2,Med,Med,Med
-David West,2005,19.2,Med,Elite,High
-Michael Finley,2000,19.3,Fast,Med,High
-Kevin Martin,2005,19.9,Fast,Weak,Med
-Jamal Crawford,2010,15.8,Fast,Med,Med
-Kyle Kuzma,2020,17.7,Med,Weak,High
-Jerami Grant,2020,19.7,Slow,Elite,High
-Jason Richardson,2000,17.5,Fast,Weak,High
-Ja Morant,2020,24.0,Fast,Med,Med
+board,round,line,slot,name,start,ppg,pace,defense,minutes
+1,1,15.5,1,Gordon Hayward,2020,14.8,Fast,Elite,High
+1,1,15.5,2,Jonas Valanciunas,2020,14.2,Med,Med,Med
+1,1,15.5,3,David West,2005,19.2,Med,Elite,High
+1,1,15.5,4,Michael Finley,2000,19.3,Fast,Med,High
+1,1,15.5,5,Kevin Martin,2005,19.9,Fast,Weak,Med
+1,1,15.5,6,Jamal Crawford,2010,15.8,Fast,Med,Med
+1,1,15.5,7,Kyle Kuzma,2020,17.7,Med,Weak,High
+1,1,15.5,8,Jerami Grant,2020,19.7,Slow,Elite,High
+1,1,15.5,9,Jason Richardson,2000,17.5,Fast,Weak,High
+1,1,15.5,10,Ja Morant,2020,24.0,Fast,Med,Med
+2,1,16.5,1,Deron Williams,2005,16.7,Fast,Elite,High
+2,1,16.5,2,Kyrie Irving,2010,21.0,Slow,Elite,High
+2,1,16.5,3,Russell Westbrook,2015,26.1,Fast,Med,High
+2,1,16.5,4,Kevin Martin,2005,19.9,Fast,Weak,Med
+2,1,16.5,5,Paul Pierce,2000,24.4,Fast,Med,Med
+2,1,16.5,6,Miles Bridges,2020,18.6,Med,Elite,High
+2,1,16.5,7,Peja Stojakovic,2000,21.2,Med,Elite,High
+2,1,16.5,8,Sam Cassell,2000,18.4,Fast,Med,Med
+2,1,16.5,9,Ray Allen,2000,22.6,Slow,Weak,Med
+2,1,16.5,10,Kentavious Caldwell-Pope,2015,12.6,Fast,Weak,High

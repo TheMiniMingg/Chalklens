@@ -40,7 +40,7 @@ def main():
     sql='SELECT '+','.join(cols)+',points FROM '+a.sample+(' WHERE '+' AND '.join(where) if where else '')
     data=defaultdict(list)
     for row in db.execute(sql,vals): data[row[:-1]].append(row[-1])
-    out=csv.writer(sys.stdout)
+    out=csv.writer(sys.stdout,lineterminator="\n")
     out.writerow(cols+'games ppg median sample_sd population_sd min max line over under pushes over_pct'.split())
     for key,v in sorted(data.items()):
         out.writerow([*key,*summary(v)[:7],a.line,*line_stats(v,a.line)])

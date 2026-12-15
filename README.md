@@ -1,6 +1,14 @@
 # Chalkboard • NBA scoring history
 
-Study points, minutes and matchups across five-season windows from 2000–01 through 2024–25. The database includes 665,568 NBA appearances by 2,482 players in 32,095 regular-season and playoff games. The offline explorer highlights 366 scorers in 611 player-era combinations. A player can appear in several eras.
+Study points, minutes and matchups across five-season windows from 2000–01 through 2024–25. The roster holds 9,376 regular-season and playoff appearances in 8,014 games. It covers 26 players across 27 player-era pairs. The NBA season ending in 2025 is the last one included.
+
+| Evidence | Player-era pairs | Scope |
+| --- | ---: | --- |
+| Observed card | 19 | 20 cards from two boards. Kevin Martin appeared twice. |
+| Earlier research | 5 additional | Prior screenshots and notes, kept separate from direct readings |
+| Requested example | 3 | Kobe Bryant 2000–05 and Shai Gilgeous-Alexander 2015–20 and 2020–25 |
+
+Only these combinations have game logs. Use the **Roster** filter to see just the cards observed in the app. Neither a repeated card nor a matching scoring average identifies a game.
 
 ## Start here
 
@@ -14,7 +22,9 @@ open build/Chalkboard.html
 
 The HTML file works offline in current browsers and can be copied independently. The first view shows Shai Gilgeous-Alexander in 2020–25. Search for a name, choose a period and set any points line. Select a season, opponent, sample or combination of grades to narrow the game log. The group table splits the filtered games by any hint, all three hints, opponent or season. Select a column to sort. Export saves the selected games, line and outcomes.
 
-The [player directory](reports/scorers.csv) includes eras at 12.5–37.5 regular-season PPG on the full or six-minute sample, plus recorded examples. This is a candidate list. The actual game roster and sampling distribution are unknown. No minimum sample size is assumed. Check counts before comparing percentages.
+The [tracked roster](reports/scorers.csv) includes the evidence level and raw regular-season PPG. The [candidate index](reports/candidates.csv) is a separate reference with no game logs. It lists other eras within 12.5–37.5 PPG in either the full regular-season sample or a six-minute sensitivity test. It does not establish eligibility and may include small samples. Its rows never enter the database automatically.
+
+To add a player, include only the relevant NBA ID, name, era start and evidence in [roster.json](inputs/roster.json). Record the card separately in inputs/cards.csv if directly observed. Rebuild with npm run refresh. Refresh the snapshot count tests when the roster changes. No public complete Rewind roster was available.
 
 ## How often did Shai beat 17.5?
 
@@ -28,13 +38,13 @@ In the 2020–25 regular seasons, Shai scored at least 18 in 283 of 310 appearan
 
 See [Shai by all three grades](reports/shai_2020_2025.csv). A line is cleared only when points exceed it. Equal outcomes are pushes. The denominator includes pushes. Frequencies describe past games, not probabilities for an unknown draw. Actual minutes and pace are known after play. Full-season opponent ratings also use later games.
 
-## Query all players
+## Query tracked players
 
 ```sh
 python3 query.py --player 1628983 --era 2020 --line 17.5 --split minutes
 python3 query.py --player 'Kobe Bryant' --player 'Michael Finley' --era 2000 --line 22.5 --split opponent
 python3 query.py --player 'Shai Gilgeous-Alexander' --era 2020 --pace Med --defense Weak --minutes High --sample research
-python3 query.py --era 2020 --line 19.5 --split hints > build/all_players.csv
+python3 query.py --era 2020 --line 19.5 --split hints > build/tracked_players.csv
 ```
 
 Use the first year of the era. RS is the default. PO separates playoffs. Play-ins, exhibitions, the standalone Cup final and DNPs are outside these samples. SQLite stores game IDs as text to retain leading zeros. The key is player ID and game ID. A traded player's history follows the player.
@@ -44,7 +54,7 @@ Use the first year of the era. RS is the default. PO separates playoffs. Play-in
 - **games** retains recorded appearances, including scoreless games. Blank minutes are excluded. Explicit zero-clock records are flagged. Many older boxes, especially 2003–05, have rounded minutes.
 - **research** removes zero-clock rows and sourced injury or other exits. Unverified appearances can still contain exits. The [review file](inputs/reviews.csv) is a partial, auditable list. Add a date, player ID, evidence and status of injury_exit, other_exit or confirmed_complete to correct a classification.
 - **finishers** keeps reviewed completions and validated final recorded lineups after removing known exits. A normal substitution can exclude a healthy player. Reconstructed lineups may be imperfect. A short game alone never establishes injury.
-- **six_minute** tests a 360-second floor on regular-season appearances independent of exit reviews. [Ten observed cards](reports/card_audit.csv) matched to one decimal on this sample and eight matched all appearances. This is an in-sample fit. Nearby cutoffs also work. The [earlier examples](inputs/earlier_cards.csv) lack independently legible averages and are excluded from that comparison.
+- **six_minute** tests a 360-second floor on regular-season appearances independent of exit reviews. [Ten observed cards](reports/card_audit.csv) matched to one decimal on this sample and eight matched all appearances. This is an in-sample fit. Nearby cutoffs also work. On the second board nine of ten matched that cutoff. Kentavious Caldwell-Pope (2015–20) displayed 12.6 versus 12.54 raw and 12.67 after filtering. The full sample remains the default. The [earlier examples](inputs/earlier_cards.csv) lack independently legible averages and are excluded from that comparison.
 
 ## Grading and sources
 
@@ -54,7 +64,7 @@ Use the first year of the era. RS is the default. PO separates playoffs. Play-in
 - Defense uses the opponent's NBA regular-season defensive rating for that season, including when reviewing a playoff matchup. Lower is stronger.
 - Minutes use the reported individual clock. The source may round values. Scores are never inferred from hint labels.
 
-[SportsDataverse hoopR NBA Stats](https://github.com/sportsdataverse/hoopR-nba-stats-data) supplies schedules, player and team boxes, team advanced season data and lineups. See the [season audit](reports/audit.csv) and [source hashes](inputs/sources.json). The import checks player totals against both team scores and schedules. Three unscored schedule entries have no usable game, including the [canceled Boston–Indiana game](https://pr.nba.com/pacers-celtics-game-canceled/). Only the compact derived seasonal records are versioned. To reproduce them, use Node 24+, npm install and npm run refresh. The importer checks each source file against its Git blob ID.
+[SportsDataverse hoopR NBA Stats](https://github.com/sportsdataverse/hoopR-nba-stats-data) supplies schedules, player and team boxes, team advanced season data and lineups. See the [season audit](reports/audit.csv) and [source hashes](inputs/sources.json). The import checks player totals against both team scores and schedules. Three unscored schedule entries have no usable game, including the [canceled Boston–Indiana game](https://pr.nba.com/pacers-celtics-game-canceled/). The current snapshot stores only the tracked player lines and their game context. League-wide source files are processed transiently unless KEEP_CACHE is set. To reproduce them, use Node 24+, npm install and npm run refresh. The importer checks each source file against its Git blob ID.
 
 ## Studying coverage
 
@@ -66,8 +76,8 @@ A verified appearance below six minutes would contradict a strict six-minute sam
 
 ## Local outputs
 
-- build/nba.sqlite includes all players and the sample views.
+- build/nba.sqlite includes only tracked players and the sample views.
 - build/players.csv reports per-player sample counts, PPG, median, sample and population standard deviations, range and line counts.
-- build/combinations.csv includes all 27 combinations for each candidate on the research sample. Empty cells have no estimated rate.
-- build/watchlist.csv includes game logs for the observed and earlier examples, Kobe in 2000–05 and both Shai eras.
+- build/combinations.csv includes all 27 combinations for each tracked era on the research sample. Empty cells have no estimated rate.
+- build/watchlist.csv includes game logs for the tracked roster.
 - build/reveal_checks.csv tracks submitted observations. The other CSVs mirror the reports directory.

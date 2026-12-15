@@ -1,0 +1,164 @@
+[
+  {
+    "player_id": 208,
+    "name": "Sam Cassell",
+    "era": 2000,
+    "source": "Observed card"
+  },
+  {
+    "player_id": 708,
+    "name": "Kevin Garnett",
+    "era": 2000,
+    "source": "Earlier research"
+  },
+  {
+    "player_id": 714,
+    "name": "Michael Finley",
+    "era": 2000,
+    "source": "Observed card"
+  },
+  {
+    "player_id": 951,
+    "name": "Ray Allen",
+    "era": 2000,
+    "source": "Observed card"
+  },
+  {
+    "player_id": 977,
+    "name": "Kobe Bryant",
+    "era": 2000,
+    "source": "Requested example"
+  },
+  {
+    "player_id": 978,
+    "name": "Peja Stojakovic",
+    "era": 2000,
+    "source": "Observed card"
+  },
+  {
+    "player_id": 1718,
+    "name": "Paul Pierce",
+    "era": 2000,
+    "source": "Observed card"
+  },
+  {
+    "player_id": 2202,
+    "name": "Jason Richardson",
+    "era": 2000,
+    "source": "Observed card"
+  },
+  {
+    "player_id": 2561,
+    "name": "David West",
+    "era": 2005,
+    "source": "Observed card"
+  },
+  {
+    "player_id": 2755,
+    "name": "Kevin Martin",
+    "era": 2005,
+    "source": "Observed card"
+  },
+  {
+    "player_id": 101114,
+    "name": "Deron Williams",
+    "era": 2005,
+    "source": "Observed card"
+  },
+  {
+    "player_id": 2037,
+    "name": "Jamal Crawford",
+    "era": 2010,
+    "source": "Observed card"
+  },
+  {
+    "player_id": 201943,
+    "name": "Brandon Jennings",
+    "era": 2010,
+    "source": "Earlier research"
+  },
+  {
+    "player_id": 202681,
+    "name": "Kyrie Irving",
+    "era": 2010,
+    "source": "Observed card"
+  },
+  {
+    "player_id": 201566,
+    "name": "Russell Westbrook",
+    "era": 2015,
+    "source": "Observed card"
+  },
+  {
+    "player_id": 203484,
+    "name": "Kentavious Caldwell-Pope",
+    "era": 2015,
+    "source": "Observed card"
+  },
+  {
+    "player_id": 1626156,
+    "name": "D'Angelo Russell",
+    "era": 2015,
+    "source": "Earlier research"
+  },
+  {
+    "player_id": 1628983,
+    "name": "Shai Gilgeous-Alexander",
+    "era": 2015,
+    "source": "Requested example"
+  },
+  {
+    "player_id": 2544,
+    "name": "LeBron James",
+    "era": 2020,
+    "source": "Earlier research"
+  },
+  {
+    "player_id": 202330,
+    "name": "Gordon Hayward",
+    "era": 2020,
+    "source": "Observed card"
+  },
+  {
+    "player_id": 202685,
+    "name": "Jonas Valančiūnas",
+    "era": 2020,
+    "source": "Observed card"
+  },
+  {
+    "player_id": 203081,
+    "name": "Damian Lillard",
+    "era": 2020,
+    "source": "Earlier research"
+  },
+  {
+    "player_id": 203924,
+    "name": "Jerami Grant",
+    "era": 2020,
+    "source": "Observed card"
+  },
+  {
+    "player_id": 1628398,
+    "name": "Kyle Kuzma",
+    "era": 2020,
+    "source": "Observed card"
+  },
+  {
+    "player_id": 1628970,
+    "name": "Miles Bridges",
+    "era": 2020,
+    "source": "Observed card"
+  },
+  {
+    "player_id": 1628983,
+    "name": "Shai Gilgeous-Alexander",
+    "era": 2020,
+    "source": "Requested example"
+  },
+  {
+    "player_id": 1629630,
+    "name": "Ja Morant",
+    "era": 2020,
+    "source": "Observed card"
+  }
+]
