@@ -1,0 +1,11 @@
+# Evidence amendment to 024441a3
+
+The original projection is retained byte for byte. Read this amendment alongside the original README. This is a lineage review copy. Corroboration through intermediate tables is not verification of raw events.
+
+Row-lineage uses the original one-based record sequence. Each digest column follows the corresponding original source locator, including locators on withheld cells. Multiple files use a vertical bar. Empty means no locator. Excluded-provider marks an omitted external lookup component. Source-bindings lists the distinct verified original files by digest and evidence class. Input-digests also records transformation inputs. The script pins the original observations and source catalog and checks referenced bytes and sizes against that catalog. The separate build-10 partial-result text supplies selection and result references distinct from its card message.
+
+Manual_choice reads explicit structured booleans, including false. Those booleans are transcription fields, not independently observed taps. Manual_selection depends on selection references and listed order in the intermediate replay table. Transcribed scores rely on points labels in its recorded detail. Raw message bytes are checked without independently interpreting their text. A raw hash does not confirm the transcription. Structured reports, local reveal tables, card tables and session logs are separate layers of recorded evidence.
+
+The 85 session scores use intermediate reveal records joined on run, round and player ID with event ID and source agreement. For the underlying log check we match timestamp and score, then compare the player name if present. 55 have a matching name. 30 lack player-name linkage in that log, comprising 23 result scores and 7 panel scores. They remain in the unchanged projection for audit only. Filter out no_player_name for analyses requiring that link. Candidate counts above one indicate timestamp and score alone are ambiguous. No name is reconstructed.
+
+Three referenced movie files are digest checked only. Frames were not independently viewed. The 16 image-based score rows point to uncatalogued screenshots marked missing-image. No image bytes verified. No independently verified timing, runtime, pre-reveal order or prospective evidence. Unknowns remain unknown. Keep identifiers and this package local.

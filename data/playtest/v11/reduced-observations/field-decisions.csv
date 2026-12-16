@@ -1,0 +1,49 @@
+field,decision,source_present,source_blank,retained,withheld,reason
+run_id,key,921,0,921,0,"Original local run key. Retained verbatim, including session-style keys."
+round,key,921,0,921,0,"Original round identifier, part of the row key."
+player_id,key,921,0,921,0,Original numeric player linkage key. No roster or provider facts joined.
+player,omit,921,0,0,921,Name may be normalized or roster-resolved. Retain player_id instead.
+slot,conditional,484,437,472,12,Matched card slot only. Never substitute manual log position.
+log_order,omit,330,591,0,330,Transcription sequence does not establish on-screen order.
+picked,conditional,875,46,265,610,Positive source-backed picks or explicit structured selection flags only. No negative inference.
+pick_order,omit,130,791,0,130,Reported selection sequence cannot establish independent tap order.
+winner_slot,conditional,228,693,199,29,Exact input winner-panel position. Does not establish selection.
+era,conditional,836,85,387,449,Card start or era value on a matched source card only.
+card_ppg,conditional,802,119,600,202,Matched card display only. No archive substitution.
+app_pace,conditional,803,118,504,299,Matched card pace label only.
+app_defense,conditional,803,118,504,299,Matched card defense label only. No mapping from external ratings.
+app_minutes,conditional,803,118,504,299,Matched card minutes category only. Not historical box-score minutes.
+hint_status,omit,921,0,0,921,Derived completeness classification.
+card_source,omit,804,117,0,804,Private or machine-specific locator. Replaced with evidence classes.
+clean_pre_pick,omit,674,247,0,674,Derived timing assertion lacks independent support.
+observation_id,key,386,535,386,0,Original event key only where present. Never synthesized.
+source,omit,921,0,0,921,Raw evidence locator excluded. See provenance.
+pick_source,omit,156,765,0,156,Raw choice locator excluded. See provenance.
+result_source,omit,185,736,0,185,Raw result locator excluded. See provenance.
+observed_points,conditional,383,538,355,28,Recorded result or winner panel with source agreement. Never use lookup_points.
+lookup_points,omit,1,920,0,1,"Lookup-derived score, including the row without a direct result."
+game_date,omit,384,537,0,384,Historical match attribution may rely on external reconciliation.
+shown_team,omit,156,765,0,156,Mixed identity mapping and outcome capture.
+shown_opponent,omit,156,765,0,156,Mixed identity mapping and outcome capture.
+team_pts,omit,153,768,0,153,Box-score detail has mixed capture and verification provenance. Excluded throughout.
+opp_pts,omit,153,768,0,153,Box-score detail has mixed capture and verification provenance. Excluded throughout.
+minutes_displayed,omit,155,766,0,155,Box-score detail has mixed capture and verification provenance. Excluded throughout.
+fgm,omit,155,766,0,155,Box-score detail has mixed capture and verification provenance. Excluded throughout.
+fga,omit,155,766,0,155,Box-score detail has mixed capture and verification provenance. Excluded throughout.
+three_pm,omit,155,766,0,155,Box-score detail has mixed capture and verification provenance. Excluded throughout.
+three_pa,omit,155,766,0,155,Box-score detail has mixed capture and verification provenance. Excluded throughout.
+ftm,omit,155,766,0,155,Box-score detail has mixed capture and verification provenance. Excluded throughout.
+fta,omit,155,766,0,155,Box-score detail has mixed capture and verification provenance. Excluded throughout.
+game_id,omit,384,537,0,384,"External event linkage, not a local observation key. Provider-defined IDs withheld."
+db_check,omit,591,330,0,591,Database comparison.
+report_check,omit,420,501,0,420,External or derived comparison.
+line,conditional,921,0,720,201,"Exact logged round, standalone board or structured manual round value."
+observed_outcome,omit,383,538,0,383,Threshold interpretation derived from scores. No inference performed.
+overs,omit,324,597,0,324,Historical aggregate of uncertain origin.
+sample,omit,324,597,0,324,Historical denominator of uncertain origin.
+displayed_pct,omit,157,764,0,157,Badge provenance and timing vary. Exclude all badges.
+approximate,omit,324,597,0,324,Derived label on omitted percentage.
+reading,omit,324,597,0,324,"Display-state classification, not independent timing."
+archive_overs,omit,20,901,0,20,Archive-derived count.
+archive_sample,omit,20,901,0,20,Archive-derived sample.
+tracked_era,omit,20,901,0,20,Archive linkage.
