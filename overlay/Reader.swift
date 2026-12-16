@@ -2,10 +2,16 @@ import Vision
 import ImageIO
 
 enum Reader {
+    static func round(in boxes:[[String:Any]]) -> Int? {
+        let text=boxes.compactMap { $0["t"] as? String }.joined(separator:" ")
+        guard let range=text.range(of:#"\bround\s*([1-8])\b"#,options:[.regularExpression,.caseInsensitive]) else {return nil}
+        return Int(text[range].suffix(1))
+    }
+
     static func hint(for boxes:[[String:Any]]) -> String {
         let text=boxes.compactMap { $0["t"] as? String }.joined(separator:" ").lowercased()
         if text.isEmpty {return "No text detected"}
-        if text.range(of:#"round\s*\d+\s*(cleared|winners)|current payout|players cleared|just missed"#,
+        if text.range(of:#"round\s*\d+\s*(cleared|winners)|current payout|players cleared|just missed|game over|play again|game in progress|skip to 4th quarter"#,
                       options:.regularExpression) != nil {
             return "Results · waiting for next board"
         }
@@ -42,6 +48,19 @@ enum Reader {
                 continuation.resume(with:Result {try recognize(image)})
             }
         }
+    }
+
+    static func magnifiedRead(_ image:CGImage) async -> [[String:Any]]? {
+        await Task.detached(priority: .userInitiated) {
+            guard max(image.width,image.height) <= 2400,
+                  let surface=CGContext(data:nil,width:image.width*2,height:image.height*2,
+                    bitsPerComponent:8,bytesPerRow:0,space:CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue) else {return nil}
+            surface.interpolationQuality = .high
+            surface.draw(image,in:CGRect(x:0,y:0,width:surface.width,height:surface.height))
+            guard let scaled=surface.makeImage() else {return nil}
+            return try? recognize(scaled)
+        }.value
     }
 
     static func recognize(_ image: CGImage) throws -> [[String: Any]] {

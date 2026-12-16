@@ -11,18 +11,29 @@
   <div class="top">      <div class="brand"><svg viewBox="0 0 32 32" width="27" height="27" aria-hidden="true"><rect width="32" height="32" rx="9" fill="currentColor"/><path d="M15 7 5 16l10 9V7Zm11 0-10 9 10 9V7Z" fill="#13241a"/></svg>
         <strong>Chalk Lens</strong></div>
 
-    <span class="flex"></span><button class="link" id="dashboard">Open board</button>
+    <span class="flex"></span><button class="link" id="database" title="Browse the database (⌘D)">Database</button>
+    <button class="link" id="dashboard">Open board</button>
   </div>
-  <p id="summary" role="status">Show historical estimates on the player cards in Chalkboard.</p>
-  <div class="flexrow">
-    <button class="primary" id="attach">Show overlay</button>
-    <button class="secondary" id="preview">Preview</button>
+  <p id="summary" role="status">Capture one area for a snapshot or use the live overlay for changing cards.</p>
+  <div class="flexrow" id="captureTools">
+    <button class="primary" id="area">Capture area <span>⌘R</span></button>
+    <button class="secondary" id="pasteHome" title="Paste a screenshot">Paste</button>
   </div>
-  <div class="connection">
+  <div class="flexrow" id="liveTools">
+    <button class="link" id="attach">Live overlay</button>
     <button class="link" id="choose" hidden>Choose window…</button>
+    <button class="link" id="preview">Preview</button>
+  </div>
+  <section id="liveList" hidden>
+    <div class="flexrow"><b id="liveTitle" class="flex"></b><button class="link" id="clearLive">Reset</button></div>
+    <div id="liveRows"></div>
+    <p class="caption">Pace / defense / minutes. Scroll and pause. Reset if the board changes or the line is wrong.</p>
+    <button id="reviewLive" class="secondary">Stop &amp; review cards</button>
+  </section>
+  <div class="connection">
     <span class="flex"></span><span id="version"></span>
   </div>
-  <p class="caption" id="autoHint">Show the line and all three hints. Lens does not record video or save rounds.</p>
+  <p class="caption" id="autoHint">Estimated historical matches. Orange flags small samples or all or no clears. Draw odds unknown.</p>
   <div role="status" id="notice"></div>
   <button class="link" id="access" hidden>Open Screen Recording settings</button>
 </section>
@@ -33,7 +44,7 @@
         <strong>Chalk Lens</strong></div>
       <span class="sport">NBA</span>
       <div class="flex"></div>
-      <button id="return" class="link native" title="Return to the overlay">Overlay</button>
+      <button id="return" class="link native" title="Return to the launcher">Home</button>
       <button id="view" class="view" title="Show game counts, card details and sample controls">Details</button>
       <button id="open" class="icon native" aria-label="Open screenshots" title="Open screenshots (⌘O)"></button>
       <button id="help" class="icon" aria-label="How it works" title="How it works"></button>
@@ -47,7 +58,7 @@
       </div>
       <div class="actions">
         <div class="flexrow">
-          <button class="primary native" id="scan" title="Read the Chalkboard app once (⌘R)">Scan window</button>
+          <button class="primary native" id="scan" title="Capture another area of this round (⌘R)">Capture area</button>
           <button class="secondary" id="paste">Paste</button>
           <button class="secondary" id="add">Add</button>
         </div>
@@ -63,7 +74,7 @@
     <div id="count"></div><span id="sampleNote"></span><div class="flex"></div>
     <label for="sort">Sort</label>
     <select id="sort" aria-label="Sort cards">
-      <option value="adjusted">Probability</option><option value="rate">Clear rate</option>
+      <option value="rate">Matched rate</option>
       <option value="n">Games</option><option value="slot" selected>Board order</option>
     </select>
   </section>
@@ -72,7 +83,7 @@
   </section>
   <footer>
     <button id="reset" class="link">New board</button>
-    <span class="flex"></span><span class="dot"></span> Under 10 matches
+    <span class="flex"></span><span class="dot"></span> Historical rates
     <button id="method" class="link">How it works</button>
   </footer>
 </main>

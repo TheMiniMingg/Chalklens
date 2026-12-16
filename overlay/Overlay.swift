@@ -3,9 +3,66 @@ import ScreenCaptureKit
 import VideoToolbox
 
 // Top-left normalized coordinates match Vision's converted text rectangles.
-struct Mark: Decodable {
+struct LiveCard: Codable {
+    let name, pace, defense, minutes: String
+    let era: Int
+    let pid: Int?
+    let ppg: Double?
+}
+
+struct Mark: Codable {
+    let card: LiveCard
+    var reason: String?
     let left, right, y, height: CGFloat
-    let rate: Double?
+    var rate: Double?
+    let line: Double
+    var over, n: Int
+}
+
+// Apply only after the stream token is verified. Never reuse a prior
+// position or score. A scrolling board cannot change its own target.
+struct LiveBoard {
+    private var round: Int?
+    private var line: Double?
+    private var hints=[String:LiveCard]()
+    private(set) var warning: String?
+
+    mutating func accept(_ marks:[Mark], boxes:[[String:Any]]) -> [Mark] {
+        if Reader.hint(for:boxes).hasPrefix("Results") {
+            self=LiveBoard()
+            return []
+        }
+        if let number=Reader.round(in:boxes) {
+            if let round, number != round {self=LiveBoard()}
+            round=number
+        }
+        warning=nil
+        guard let target=marks.first?.line else {return []}
+        guard (line == nil || line == target), marks.allSatisfy({$0.line == target}) else {
+            warning="Line changed · verify or reset"
+            return []
+        }
+        var visible=[Mark]()
+        for var mark in marks {
+            let c=mark.card
+            guard let pid=c.pid else {visible.append(mark);continue}
+            let key="\(pid)/\(c.era)"
+            if let old=hints[key] {
+                if c.pace != old.pace || c.defense != old.defense || c.minutes != old.minutes {
+                    mark.rate=nil
+                    mark.over=0
+                    mark.n=0
+                    mark.reason="Check hints"
+                }
+            } else {
+                guard hints.count<10 else {warning="Extra card · verify or reset";continue}
+                line=target
+                hints[key]=c
+            }
+            visible.append(mark)
+        }
+        return visible
+    }
 }
 
 final class BadgeView: NSView {
@@ -27,8 +84,13 @@ final class BadgeView: NSView {
             }
         }
         for mark in marks {
-            let color = mark.rate == nil ? NSColor.lightGray : NSColor(srgbRed: 0.75, green: 1, blue: 0.57, alpha: 1)
-            let text = mark.rate.map { String(format: "%.1f%%", 100 * $0) } ?? "—"
+            let edge = mark.n>0 && (mark.over==mark.n || mark.over==0)
+            let color = mark.rate == nil ? NSColor.lightGray :
+                (mark.n < 10 || edge ? NSColor.systemOrange : NSColor(srgbRed: 0.75, green: 1, blue: 0.57, alpha: 1))
+            let fallback=["0 matches":"0 games","History unavailable":"No log","No games":"No data","Check hints":"Hints?"]
+            let fraction="\(mark.over)/\(mark.n)"
+            let text = mark.rate.map { edge ? fraction : String(format: "≈%.1f%%", 100 * $0) }
+                ?? fallback[mark.reason ?? ""] ?? "Name?"
             let space = (mark.right - mark.left) * bounds.width
             guard space >= 32 else { continue }
             var size = min(18, max(10, mark.height * bounds.height * 1.08))
@@ -40,17 +102,26 @@ final class BadgeView: NSView {
                 size -= 0.5
             } while extent.width+9 > space && size>=9
             guard extent.width+6 <= space else { continue }
-            let w = min(space,ceil(extent.width)+11), h = ceil(extent.height)+3
+            let count = (edge ? "history" : fraction) as NSString
+            let labelStyle: [NSAttributedString.Key: Any] = [
+                .foregroundColor: NSColor.white, .font: NSFont.monospacedDigitSystemFont(ofSize:9,weight:.medium)]
+            let countSize = count.size(withAttributes:labelStyle)
+            let showCount = mark.n > 0 && countSize.width+6 <= space
+            let w = min(space,ceil(max(extent.width,showCount ? countSize.width : 0))+11)
+            let h = ceil(extent.height)+3 + (showCount ? ceil(countSize.height) : 0)
             let rect = NSRect(x:(mark.right*bounds.width-w).rounded(),y:(mark.y*bounds.height-h/2).rounded(),
                               width:w,height:h)
             guard bounds.contains(rect) else { continue }
-            let bubble = NSBezierPath(roundedRect:rect,xRadius:h/2,yRadius:h/2)
+            let bubble = NSBezierPath(roundedRect:rect,xRadius:min(8,h/2),yRadius:min(8,h/2))
             NSColor(srgbRed:0.057,green:0.106,blue:0.088,alpha:0.98).setFill()
             bubble.fill()
             color.withAlphaComponent(0.68).setStroke()
             bubble.lineWidth=0.8
             bubble.stroke()
-            (text as NSString).draw(at:NSPoint(x:rect.midX-extent.width/2,y:rect.midY-extent.height/2),withAttributes:style)
+            (text as NSString).draw(at:NSPoint(x:rect.midX-extent.width/2,y:rect.minY+1),withAttributes:style)
+            if showCount {
+                count.draw(at:NSPoint(x:rect.midX-countSize.width/2,y:rect.maxY-countSize.height-1),withAttributes:labelStyle)
+            }
         }
     }
 }
@@ -77,10 +148,16 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate {
         }
         return true
     }
-    private let deliver: (CGImage?) -> Void
+    // A newer frame can reach the stream queue while the main thread is
+    // scoring the previous one. Invalidate its token before copying pixels.
+    private let lock=NSLock()
+    private var serial=0
+    var stamp: Int { lock.withLock { serial } }
+    private func advance() -> Int { lock.withLock { serial+=1; return serial } }
+    private let deliver: (CGImage?, Int) -> Void
     private let ended: (Error) -> Void
 
-    init(deliver:@escaping (CGImage?) -> Void, ended:@escaping (Error) -> Void) {
+    init(deliver:@escaping (CGImage?, Int) -> Void, ended:@escaping (Error) -> Void) {
         self.deliver=deliver
         self.ended=ended
     }
@@ -94,11 +171,11 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate {
         if status == .idle {return}
         // A stationary board may only send a .started frame followed by idle.
         guard status == .complete || status == .started, let pixels=buffer.imageBuffer else {
-            previous=[]; deliver(nil); return
+            previous=[]; deliver(nil,advance()); return
         }
         var image: CGImage?
         guard VTCreateCGImageFromCVPixelBuffer(pixels,options:nil,imageOut:&image)==noErr, let image else {
-            previous=[]; deliver(nil); return
+            previous=[]; deliver(nil,advance()); return
         }
         // Ignore the countdown in the top-right corner. A card, line or scroll
         // change invalidates the old badges before starting another OCR pass.
@@ -114,18 +191,19 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate {
         }
         let size=CGSize(width:image.width,height:image.height)
         if size==previousSize && Self.sameBoard(thumb,previous) {return}
+        let token=advance()
         // A captured CGImage may still reference a reusable stream surface.
         // Detach changed frames before passing them to the slower Vision queue.
         guard let context=CGContext(data:nil,width:image.width,height:image.height,
                                     bitsPerComponent:8,bytesPerRow:0,space:CGColorSpaceCreateDeviceRGB(),
                                     bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue) else {
-            previous=[]; deliver(nil); return
+            previous=[]; deliver(nil,advance()); return
         }
         context.draw(image,in:CGRect(x:0,y:0,width:image.width,height:image.height))
-        guard let copy=context.makeImage() else {previous=[];deliver(nil);return}
+        guard let copy=context.makeImage() else {previous=[];deliver(nil,advance());return}
         previous=thumb
         previousSize=size
-        deliver(copy)
+        deliver(copy,token)
     }
 }
 
@@ -141,17 +219,22 @@ final class Overlay {
     private var watcher: Task<Void,Never>?
     private var activity: NSObjectProtocol?
     private var initialRead: Task<Void,Never>?
+    private var snapshot: (() async throws -> CGImage)?
     private var timeout: Task<Void,Never>?
     private var connection=UUID()
     private var revision=0
+    private var submitted=0
     private var worker: Task<Void,Never>?
     private var latest: CGImage?
     private var stopped=false
+    private var board=LiveBoard()
     #if STREAM_CHECK
     private(set) var diagnostic="waiting" {
         didSet {Check.note(diagnostic)}
     }
     #endif
+    // Publish only frames that survived the revision/connection checks.
+    var accepted: (([Mark], [[String:Any]]) -> Void)?
     private let report: (String,Bool) -> Void
     private let analyze: Read
     private let isForeground: (pid_t) -> Bool
@@ -186,7 +269,7 @@ final class Overlay {
         panel.isReleasedWhenClosed=false
         let item=NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength)
         item.button?.title="◼ Lens"
-        item.button?.toolTip="Click to stop the probability overlay"
+        item.button?.toolTip="Click to stop historical rates"
         item.button?.target=self
         item.button?.action = #selector(done)
         self.item=item
@@ -277,6 +360,7 @@ final class Overlay {
         connection=UUID()
         initialRead?.cancel()
         initialRead=nil
+        snapshot=nil
         timer?.invalidate()
         timer=nil
         targetID=nil
@@ -284,7 +368,9 @@ final class Overlay {
         if let stream {Task {try? await stream.stopCapture()}}
         stream=nil
         frames=nil
+        board=LiveBoard()
         changed(nil)
+        accepted?([],[])
         waiting()
     }
 
@@ -312,7 +398,7 @@ final class Overlay {
         watch("Chalkboard sent no readable frames. Bring it to the front and reconnect.")
         report("Found Chalkboard. Waiting for the first frame…",false)
         item?.button?.title="◼ Lens · Connecting"
-        item?.button?.toolTip="Click to stop the probability overlay"
+        item?.button?.toolTip="Click to stop historical rates"
         let cfg=SCStreamConfiguration()
         let scale=min(3,max(2,CGFloat(filter.pointPixelScale)))
         cfg.width=max(2,Int(frame.width*scale))
@@ -324,11 +410,13 @@ final class Overlay {
         cfg.ignoreGlobalClipSingleWindow=true
         cfg.capturesAudio=false
         cfg.pixelFormat=kCVPixelFormatType_32BGRA
-        cfg.minimumFrameInterval=CMTime(value:1,timescale:6)
+        cfg.minimumFrameInterval=CMTime(value:1,timescale:24)
         cfg.queueDepth=4
-        let sink=Frames(deliver:{ [weak self] image in
-            Task { @MainActor in
+        submitted=0
+        let sink=Frames(deliver:{ [weak self] image,token in
+            DispatchQueue.main.async {
                 guard let self,self.connection==current else {return}
+                self.submitted=token
                 self.changed(image)
             }
         },ended:{ [weak self] error in
@@ -350,13 +438,21 @@ final class Overlay {
         track()
         // Some windows are already idle when the stream starts. Seed just
         // that window once, and discard the result if newer pixels arrived.
+        snapshot={try await SCScreenshotManager.captureImage(contentFilter:filter,configuration:cfg)}
         guard current==connection,worker==nil,view.marks.isEmpty else {return}
-        let first=revision
+        readIfIdle(after:650_000_000)
+    }
+
+    private func readIfIdle(after delay:UInt64) {
+        guard let snapshot else {return}
+        initialRead?.cancel()
+        let first=revision,current=connection,token=submitted
         initialRead=Task { [weak self] in
-            try? await Task.sleep(nanoseconds:650_000_000)
+            try? await Task.sleep(nanoseconds:delay)
             guard let self,!Task.isCancelled,current==self.connection,self.revision==first else {return}
-            let seed=try? await SCScreenshotManager.captureImage(contentFilter:filter,configuration:cfg)
-            guard !Task.isCancelled,current==self.connection,self.revision==first,let seed else {return}
+            let seed=try? await snapshot()
+            guard !Task.isCancelled,current==self.connection,self.revision==first,
+                  self.frames?.stamp==token,let seed else {return}
             self.changed(seed)
         }
     }
@@ -429,6 +525,10 @@ final class Overlay {
             return
         } else {
             guard let id=targetID else {return}
+            if let frames, submitted != frames.stamp {
+                if panel.isVisible {panel.orderOut(nil)}
+                return
+            }
             guard let top=NSScreen.screens.first?.frame.maxY,
                   let rows=CGWindowListCopyWindowInfo(.optionIncludingWindow,id) as? [[String:Any]],
                   let info=rows.first, let rect=info[kCGWindowBounds as String] as? NSDictionary,
@@ -453,7 +553,10 @@ final class Overlay {
         }
         guard !view.marks.isEmpty || view.hint != nil else {if panel.isVisible {panel.orderOut(nil)};return}
         if frame != panel.frame {panel.setFrame(frame,display:true)}
-        if !panel.isVisible {panel.orderFrontRegardless()}
+        if !panel.isVisible {
+            view.displayIfNeeded()
+            panel.orderFrontRegardless()
+        }
     }
 
     private func changed(_ image:CGImage?) {
@@ -466,7 +569,7 @@ final class Overlay {
         // Never leave percentages over a changed board. A non-numeric
         // status can stay visible while the next frame is being processed.
         view.marks=[]
-        if image == nil || demo != nil {view.hint=nil}
+        view.hint=nil
         if panel.isVisible && view.hint == nil {panel.orderOut(nil)}
         if demo == nil && targetID != nil && view.hint == nil {
             if image == nil {
@@ -502,7 +605,7 @@ final class Overlay {
                     }
                 }
                 guard !self.stopped, let frame=self.latest else {continue}
-                let key=self.revision, link=self.connection
+                let key=self.revision, link=self.connection, token=self.submitted
                 self.latest=nil
                 do {
                     #if STREAM_CHECK
@@ -520,10 +623,22 @@ final class Overlay {
                     #endif
                     guard !self.stopped,link==self.connection else {continue}
                     self.demo?.title="Chalk Lens · Calculating…"
-                    let marks=try await self.analyze(boxes)
+                    if let frames=self.frames, token != frames.stamp {continue}
+                    var marks=try await self.analyze(boxes)
+                    var acceptedBoxes=boxes
+                    // A static board may never send a second frame. Re-read
+                    // the SAME pixels once at a larger scale if Vision missed
+                    // the line or hints. No new capture or permission request.
+                    if self.demo == nil, marks.isEmpty, key==self.revision,
+                       Reader.hint(for:boxes)=="Show names, years and all hints",
+                       let enlarged=await Reader.magnifiedRead(frame),key==self.revision,
+                       !self.stopped, link==self.connection {
+                        marks=try await self.analyze(enlarged)
+                        acceptedBoxes=enlarged
+                    }
                     guard !self.stopped,link==self.connection else {continue}
                     self.clearTimeout()
-                    if self.latest == nil && key != self.revision && self.targetID != nil {
+                    if self.latest == nil && key != self.revision && self.targetID != nil && self.view.hint == nil {
                         self.watch("Chalkboard stopped sending readable frames. Bring it to the front and reconnect.")
                     }
                     // If another substantially different frame arrived during
@@ -536,22 +651,26 @@ final class Overlay {
                         self.position()
                         continue
                     }
+                    guard self.frames == nil || self.frames?.stamp == token else {continue}
+                    if self.demo == nil {marks=self.board.accept(marks,boxes:acceptedBoxes)}
                     self.view.hint=nil
                     self.view.marks=marks
                     if self.demo == nil {
+                        self.accepted?(marks,acceptedBoxes)
                         let count=marks.compactMap { $0.rate }.count
                         if marks.isEmpty {
-                            self.showHint(Reader.hint(for:boxes))
+                            self.showHint(self.board.warning ?? Reader.hint(for:acceptedBoxes))
                         } else {
-                            let state=count==0 ? "Connected · Insufficient game history" :
-                                "Connected · " + String(count) + (count==1 ? " estimate" : " estimates")
-                            self.report(state,count>0)
-                            self.item?.button?.title = count > 0 ? "◼ Lens · " + String(count) : "◼ Lens · Connected"
+                            let line = String(format:"%g",marks[0].line)
+                            let state=count==0 ? "Connected · Check the cards below" :
+                                "Connected · " + String(count) + (count==1 ? " rate" : " rates") + " over " + line
+                            self.report(self.board.warning.map{"Connected · " + $0} ?? state,count>0)
+                            self.item?.button?.title = count > 0 ? "◼ Lens · >" + line : "◼ Lens · Connected"
                             self.panel.title = "Chalk Lens · " + state
                         }
                     }
                     self.demo?.title=marks.isEmpty ? "Chalk Lens · No complete sample cards" : "Chalk Lens · Sample"
-                    self.item?.button?.toolTip=marks.isEmpty ? "No complete cards and line visible. Click to stop." : "Click to stop the probability overlay"
+                    self.item?.button?.toolTip=marks.isEmpty ? "No complete cards and line visible. Click to stop." : "Click to stop historical rates"
                     self.position()
                 } catch {
                     if key==self.revision && !self.stopped {
@@ -570,6 +689,17 @@ final class Overlay {
         panel.title="Chalk Lens · " + state
     }
 
+    func resetBoard() {
+        board=LiveBoard()
+        // Invalidate any in-flight read along with the old badges.
+        revision+=1
+        latest=nil
+        view.marks=[]
+        showHint("Scroll to read the board")
+        position()
+        readIfIdle(after:100_000_000)
+    }
+
     func stop() {
         guard !stopped else {return}
         stopped=true
@@ -577,6 +707,7 @@ final class Overlay {
         endActivity()
         initialRead?.cancel()
         initialRead=nil
+        snapshot=nil
         watcher?.cancel()
         watcher=nil
         connection=UUID()

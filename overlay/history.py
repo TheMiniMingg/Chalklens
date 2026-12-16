@@ -1,4 +1,4 @@
-"""Read just the requested candidate eras from the project's local NBA snapshot.
+"""Read requested candidate eras from the bundled NBA snapshot.
 
 Runs in isolated Python from the app bundle. Inputs are numeric keys only. The
 signed index supplies names and expected totals, never paths or shell commands.
@@ -7,23 +7,60 @@ import gzip
 import json
 import subprocess
 import sys
+from zipfile import ZipFile, ZipInfo
 from pathlib import Path
 
 REVISION = '5d583a59b8769b236912782bb4553126a1a425a1'
 GRADES = [('Slow', 'Med', 'Fast'), ('Elite', 'Avg', 'Weak'), ('Low', 'Med', 'High')]
 
 
-def season(root, year):
-    blob = subprocess.run(['/usr/bin/git', '--no-replace-objects', 'cat-file', 'blob',
-                           f'{REVISION}:history/{year}.json.gz'], cwd=root,
-                          env={'PATH': '/usr/bin:/bin', 'GIT_NO_LAZY_FETCH': '1',
-                               'GIT_TERMINAL_PROMPT': '0', 'GIT_CONFIG_NOSYSTEM': '1',
-                               'GIT_CONFIG_GLOBAL': '/dev/null'},
-                          check=True, timeout=4, capture_output=True).stdout
+def archive(root, year, package=None):
+    name = f'{year}.json.gz'
+    if root is None:
+        # App runtime has no dependency on the working directory or Git.
+        with ZipFile(Path(__file__).with_name('league.zip')) as bundled:
+            blob = bundled.read(name)
+    else:
+        blob = subprocess.run(['/usr/bin/git', '--no-replace-objects', 'cat-file', 'blob',
+                               f'{REVISION}:history/{name}'], cwd=root,
+                              env={'PATH': '/usr/bin:/bin', 'GIT_NO_LAZY_FETCH': '1',
+                                   'GIT_TERMINAL_PROMPT': '0', 'GIT_CONFIG_NOSYSTEM': '1',
+                                   'GIT_CONFIG_GLOBAL': '/dev/null'},
+                              check=True, timeout=10, capture_output=True).stdout
+        if package is not None:
+            package.writestr(ZipInfo(name), blob)
     data = json.loads(gzip.decompress(blob))
     if data['year'] != year:
         raise ValueError('Unexpected season')
-    return data['games']
+    return data
+
+
+def season(root, year):
+    return archive(root, year)['games']
+
+
+def census(root, package=None):
+    # A five-year PPG threshold is not a known eligibility test. Index every
+    # player-era with an RS appearance, including active players and short runs.
+    totals = {}
+    for year in range(2001, 2026):
+        era = (year - 1) // 5 * 5
+        data = archive(root, year, package)
+        for game in data['games']:
+            if game[0][2] != '2':
+                continue
+            for side in game[-2:]:
+                for pid, points, secs, _ in side:
+                    key = pid, era
+                    row = totals.setdefault(key, [data['names'][str(pid)], 0, 0, 0, 0])
+                    row[1] += points
+                    row[2] += 1
+                    if secs >= 360:
+                        row[3] += points
+                        row[4] += 1
+    return [dict(id=pid, era=era, name=name, n=n, ppg=round(pts/n, 4),
+                 sixPPG=round(six_pts/six, 4) if six else None)
+            for (pid, era), (name, pts, n, six_pts, six) in sorted(totals.items())]
 
 
 def lookup(root, index, keys):
@@ -43,7 +80,8 @@ def lookup(root, index, keys):
         for year in range(era+1, era+6):
             for gid, date, home, away, _, pace, hd, ad, h, a in season(root, year):
                 phase = {'2': 'RS', '4': 'PO'}[gid[2]]
-                for team, opp, site, defense, lines in ((home, away, 'H', ad, h), (away, home, 'A', hd, a)):
+                for team, opp, site, lines in ((home, away, 'H', h), (away, home, 'A', a)):
+                    defense = index['defense'][str(year)][opp]
                     for pid, points, secs, end in lines:
                         if (pid, era) not in selected:
                             continue
@@ -67,4 +105,4 @@ def lookup(root, index, keys):
 
 if __name__ == '__main__':
     manifest = json.loads(Path(__file__).with_name('history-index.json').read_text())
-    json.dump(lookup(Path.cwd(), manifest, json.loads(sys.argv[1])), sys.stdout, separators=(',', ':'))
+    json.dump(lookup(None, manifest, json.loads(sys.argv[1])), sys.stdout, separators=(',', ':'))

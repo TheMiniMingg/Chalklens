@@ -9,10 +9,9 @@ from pathlib import Path
 from statistics import mean
 
 from research import BANDS, OUT, ROOT
+from results import PLAYTEST_FIRST as FIRST, PLAYTEST_LAST as LAST
 
 BASE = ROOT / 'reports' / 'Chalkboard_playtest_2026-12-15'
-FIRST = 'live-20261215-0755'
-LAST = 'live-20261215-0856'
 DEFENSE = ('Elite', 'Med', 'Weak')
 
 
@@ -23,8 +22,9 @@ def capture(db):
         observed = list(csv.DictReader(f))
     key = lambda r: (r['run_id'], int(r['round']), int(r['player_id']))
     index = {key(r): r for r in observed}
-    q = """SELECT * FROM review WHERE run_id BETWEEN ? AND ?
-           ORDER BY run_id,round,slot,player"""
+    q = """SELECT review.*, g.source_drtg FROM review LEFT JOIN games g USING(player_id,game_id)
+           WHERE run_id BETWEEN ? AND ?
+           ORDER BY run_id,round,slot,review.player"""
     rows = [dict(r) for r in db.execute(q, (FIRST, LAST))]
     assert len(index) == len(observed) == len(rows)
     for row in rows:
@@ -39,6 +39,8 @@ def capture(db):
             value = row[name]
             assert original[target] == ('' if value is None else str(value)), (key(row), name)
         assert row['result'] != 'conflict'
+        if row['picked']:
+            assert (row['outcome'] or '') == original['observed_outcome'], key(row)
         assert (row['game_id'] is None) == (row['points'] is None)
         if row['fgm'] is not None:
             assert row['points'] == 2*row['fgm'] + row['three_pm'] + row['ftm']
@@ -80,7 +82,9 @@ def contrast(rows, left, right, value=hit):
 
 def grade(r, shift=0):
     """Shift both era boundaries by shift tenths of a point per 100 possessions."""
-    rating = round(r['opponent_drtg'] * 10)
+    # Reproduce the original report's baseline and offset study. The current
+    # Lens reconstruction is evaluated separately by hint_audit.py.
+    rating = round(r['source_drtg'] * 10)
     return DEFENSE[sum(rating >= round(t*10) + shift for t in BANDS[r['era']][2:4])]
 
 

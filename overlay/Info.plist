@@ -6,9 +6,9 @@
   <key>CFBundleDisplayName</key><string>Chalk Lens</string>
   <key>CFBundleExecutable</key><string>ChalkLens</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleVersion</key><string>5</string>
-  <key>CFBundleShortVersionString</key><string>1.5</string>
+  <key>CFBundleVersion</key><string>9</string>
+  <key>CFBundleShortVersionString</key><string>1.9</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>NSHighResolutionCapable</key><true/>
-  <key>NSScreenCaptureUsageDescription</key><string>Chalk Lens finds the Chalkboard app automatically and reads its player cards on this Mac. No screenshots or audio are saved.</string>
+  <key>NSScreenCaptureUsageDescription</key><string>Read the area you select on this Mac. The optional live overlay reads only Chalkboard. Lens does not retain screenshots or record audio.</string>
 </dict></plist>

@@ -3,6 +3,10 @@ from collections import defaultdict
 from datetime import date
 from math import isfinite
 
+# Two recordings share a run. Keep the review and explorer on the same sample.
+PLAYTEST_FIRST = 'live-20261215-0755'
+PLAYTEST_LAST = 'live-20261215-0856'
+
 SCHEMA = """
 CREATE TABLE run_summaries (
     run_id TEXT PRIMARY KEY, observed_utc TEXT NOT NULL, status TEXT NOT NULL,
@@ -62,7 +66,11 @@ SELECT c.run_id,c.round,r.line,r.board,c.slot,c.pick_order,
        c.app_defense,c.app_pace,c.app_minutes,c.points,
        CASE WHEN c.points > r.line THEN 'clear' WHEN c.points = r.line THEN 'push'
             WHEN c.points < r.line THEN 'miss'
-            WHEN r.line!=CAST(r.line AS INTEGER) AND t.listed=r.winner_count
+            -- A winners panel can omit a successful pick. Never infer an
+            -- individual score or outcome for a hidden selection.
+            WHEN t.picks=CASE WHEN c.round=1 THEN 2 ELSE 1 END
+                 AND c.pick_order IS NULL AND p.observation_id IS NULL
+                 AND r.line!=CAST(r.line AS INTEGER) AND t.listed=r.winner_count
                  AND t.board_size=10 AND c.winner_slot IS NULL
                  THEN 'miss (by exclusion)' END AS outcome,
        c.game_date,c.game_id,g.phase,g.team,g.site,g.opponent,g.opponent_drtg,

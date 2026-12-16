@@ -39,10 +39,10 @@ enum ChalkboardWindow {
 
     enum AccessError: Error { case denied }
 
-    // Ask ScreenCaptureKit directly once on an explicit user action. The
-    // CoreGraphics preflight is only a gate for unattended reconnects.
-    @MainActor static func locate(userInitiated:Bool = false) async throws -> SCWindow? {
-        guard userInitiated || CGPreflightScreenCaptureAccess() else {throw AccessError.denied}
+    // Never request a broad grant from launch, manual scans or reconnects.
+    // Picker sessions carry their own authorization and never call locate().
+    @MainActor static func locate() async throws -> SCWindow? {
+        guard CGPreflightScreenCaptureAccess() else {throw AccessError.denied}
         let owners = NSRunningApplication.runningApplications(withBundleIdentifier:bundleID)
             .filter { !$0.isTerminated && !$0.isHidden }
         guard !owners.isEmpty else {return nil}

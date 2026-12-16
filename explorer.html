@@ -2,9 +2,53 @@
 <title>Chalkboard · NBA game library</title>
 <style>
 *{box-sizing:border-box}body{margin:auto;background:#f5f5f0;color:#172f2c;font:15px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}main{width:min(1220px,94%);margin:30px auto}header,.row{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap}header{background:#103b35;padding:18px max(3%,(100% - 1220px)/2);color:#ecffef}b{font-size:19px;letter-spacing:-.5px}small,label,th{font-size:12px;font-weight:600}header small{color:#c1e5d8;letter-spacing:1.3px}h1{margin:12px 0 4px;font-size:clamp(25px,4vw,44px);letter-spacing:-1.6px;line-height:1.2}p{margin:5px 0 16px;color:#506764}section,.box{background:white;border:1px solid #d9e1dd;border-radius:12px;padding:18px;margin:14px 0}label{display:flex;flex-direction:column;gap:5px;flex:1;min-width:115px}select,input,button{font:inherit;font-size:14px;color:inherit;border:1px solid #c2d0cd;padding:10px;border-radius:7px;background:#fff;max-width:100%}button{cursor:pointer;font-weight:600}button:hover{background:#e7f5ec}#save{background:#125248;color:#fff}.metrics{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}.metrics div{padding:14px 16px;background:#e0ece6;border-radius:10px}.metrics div:first-child{background:#125248;color:white}.metrics strong{display:block;font-size:26px}.bars{height:115px;display:flex;gap:5px;margin:15px 0 0;align-items:end}.col{flex:1;text-align:center;font-size:11px}.bar{margin:3px auto;background:#1a786a;border-radius:4px 4px 0 0}.col:hover .bar{background:#d48537}.scroll{overflow:auto;max-height:515px}table{width:100%;text-align:left;font-size:13px;white-space:nowrap;border-collapse:collapse}td,th{border-bottom:1px solid #e6ede8;padding:9px}th{background:#e4eee8;position:sticky;top:0;cursor:pointer}tr:hover{background:#f0f8f3}summary{cursor:pointer;font-weight:650}details{margin:16px 0}details p{margin:12px 0}#status{font-size:13px;color:#45605a}#chart{overflow:auto}#chart>div{min-width:520px}a{color:#136659}#controls{align-items:end}@media(max-width:700px){main{margin:16px auto}.metrics{grid-template-columns:repeat(2,1fr)}.metrics div{padding:10px}.row{gap:8px}section{padding:12px}header{gap:5px}#pick{width:100%}}
+
+[hidden]{display:none!important}
+header nav{display:flex;align-items:center;gap:6px}
+header button{border:0;color:#eaffef;background:transparent;padding:8px 14px}
+header button:hover,header button[aria-pressed=true]{background:#e2f6d5;color:#103b35}
+#stats{color:#435f56;font-weight:560;font-size:13px;margin-bottom:8px}
+#logSummary{font-weight:600;line-height:1.8}
+.tablebox{padding:0;max-height:63vh}
+.playerLink{color:#0d5b4c;border:0;background:none;padding:1px;font-size:13px}
+.playerLink:hover{text-decoration:underline}
+#recordRows td:nth-child(6),#rosterRows td:nth-child(4){font-weight:bold}
+tr .warning{color:#8d480a;font-weight:600}
+th button{font-size:inherit;background:none;border:0;padding:0}
+#players .row,#rounds .row{align-items:end}
+#players h1,#rounds h1{font-size:32px}
+#detail{font-size:14px;margin-top:10px}
+@media(max-width:620px){header nav{width:100%;justify-content:space-between}header button{padding:8px}header small{display:none}}
 </style>
-<header><b>Chalkboard &nbsp; / &nbsp; NBA</b><small>HISTORICAL RESEARCH &nbsp; 2000–2025</small></header>
+<header><b>Chalkboard &nbsp; / &nbsp; NBA</b><nav aria-label="Database views"><button data-view="players">Players</button><button data-view="games" aria-pressed="true">Game log</button><button data-view="rounds">Saved rounds</button></nav><small>LOCAL SNAPSHOT</small></header>
 <main>
+<div id=stats></div>
+<div id=players hidden>
+<h1>Players by era</h1>
+<p>All regular-season appearances. Select a name to check individual games and filter by hints.</p>
+<div class=row>
+<label style="flex:2">Find a player<input type=search id=playerSearch placeholder="Player name or NBA ID"></label>
+<label>Era<select id=eraFilter><option value="">All eras</option></select></label>
+<label>Source<select id=sourceFilter><option value="">All tracked</option></select></label>
+<label>Points line<input type=number min=0 max=150 step=0.5 value=17.5 id=rosterLine></label>
+</div>
+<p id=playerTotal></p>
+<section class="scroll tablebox"><table><thead><tr id=rosterHead></tr></thead><tbody id=rosterRows></tbody></table></section>
+</div>
+<div id=rounds hidden>
+<h1>Saved rounds</h1>
+<p>Each row is one player in a round. Missing scores stay blank. The full archive includes partial boards and earlier reviews.</p>
+<div class=row>
+<label>Sample<select id=logScope><option value=playtest>Dec 15 playtest (UTC)</option><option value=all>Full archive</option></select></label>
+<label>Show<select id=logKind><option value=picks>My picks</option><option value=all>All observations</option><option value=unscored>Hidden pick scores</option><option value=different>Hint differences</option></select></label>
+<label>Round<select id=roundFilter><option value="">All rounds</option></select></label>
+<label style="flex:1.6">Search<input id=logQuery type=search placeholder="Player, date or run"></label>
+</div>
+<p id=logSummary></p>
+<section class="scroll tablebox"><table><thead><tr><th>Run</th><th>Round</th><th>Player</th><th>Era</th><th>Line</th><th>Points</th><th>Outcome</th><th>Pick</th><th>Slot</th><th>Game date</th><th>Card hints</th><th>Local hints</th></tr></thead><tbody id=recordRows></tbody></table></section>
+<p>Hints appear in pace, defense, minutes order. Select a player to open the regular-season game log at the saved line with the available card hints. Defense Med maps to Avg. A dash means unknown.</p>
+</div>
+<div id=games>
 <div class=row><h1 id=title>Opening game history…</h1><button id=save disabled>Export filtered CSV</button></div>
 <p id=subtitle>Open this file in a current browser. All data stays on this device.</p>
 <section><div class=row id=controls>
@@ -29,11 +73,106 @@
 <section class=scroll style="padding:0"><table><thead><tr id=head></tr></thead><tbody id=rows></tbody></table></section>
 <details><summary>How to interpret the samples and hints</summary>
 <p>Each era covers five seasons by starting year. Regular-season averages include all appearances. The six-minute test uses regular-season appearances with at least six minutes, including known injuries. The default includes all appearances. Exclude known exits removes documented exits and zero-clock records. Unverified games may include injuries. Closing lineups miss normal bench finishes and favor close games. The final-lineup sample cannot establish health.</p>
-<p>Pace estimates possessions per 48 minutes from both box scores, adjusted for overtime. Defense uses the opponent’s regular-season points allowed per 100 possessions. The labels follow the <a href="https://helps.chalkboard.io/en/articles/18322281-rewind-reading-the-card">published era bands</a>. Individual assignments can differ. The distribution describes NBA history. Rewind’s drawing probabilities are unknown.</p>
+<p>Pace estimates possessions per 48 minutes from both box scores, adjusted for overtime. Defense uses the opponent’s regular-season points allowed per 100 estimated possessions. Across 279 revealed cards, minutes agreed on 279, pace on 203, defense on 255 and all three on 184. Guaranteed winners on the board can change actual draw odds. The labels follow the <a href="https://helps.chalkboard.io/en/articles/18322281-rewind-reading-the-card">published era bands</a>. Individual assignments can differ. The distribution describes NBA history. Rewind’s drawing probabilities are unknown.</p>
 <p>This roster separates observed cards, reveals without pre-round cards, earlier research and requested examples. Other potential scorers have no game logs in this database. The log uses home/away designations from the schedule, including neutral sites. Many early box scores, particularly in 2003–05, provide only whole minutes.</p></details>
-</main><script>
+</div>
+</main>
+<script type=application/json id=review>REVIEW_HERE</script>
+<script>
 const $=id=>document.getElementById(id), fmt=x=>Number.isFinite(x)?x.toFixed(2):'—'
 const norm=x=>x.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+const archive=JSON.parse($('review').textContent)
+const eraLabel=e=>e?e+'–'+(e+5):'—'
+const count=n=>n.toLocaleString('en-US')
+function switchView(id){
+ for(const btn of document.querySelectorAll('nav [data-view]')){
+  const key=btn.dataset.view
+  $(key).hidden=key!==id
+  btn.setAttribute('aria-pressed',String(key===id))
+ }
+ if(id==='players')drawRoster()
+ if(id==='rounds')drawRecords()
+ window.scrollTo(0,0)
+}
+for(const btn of document.querySelectorAll('nav [data-view]'))btn.onclick=()=>switchView(btn.dataset.view)
+function showGames(pid,era,line,pace='',defense='',minutes=''){
+ const index=all.findIndex(p=>p[0]===pid && p[2]===era)
+ if(index<0)return
+ $('roster').value=$('q').value=''
+ $('phase').value='2'
+ $('sample').value='all'
+ $('line').value=line
+ $('pace').value=pace||''
+ $('def').value=defense==='Med'?'Avg':defense||''
+ $('mins').value=minutes||''
+ options()
+ $('pick').value=index
+ years()
+ switchView('games')
+}
+function addCell(tr,text,click){
+ const td=tr.insertCell()
+ if(!click){td.textContent=text??'—';return td}
+ const b=document.createElement('button')
+ b.className='playerLink'
+ b.textContent=text
+ b.onclick=click
+ td.append(b)
+ return td
+}
+let sortBy=0,ascending=true
+const columns=['Player','Era','Games','PPG','Over','Under','Push','Over %','Source']
+function drawRoster(){
+ const query=norm($('playerSearch').value.trim()),era=$('eraFilter').value,source=$('sourceFilter').value
+ const line=$('rosterLine').valueAsNumber,valid=Number.isFinite(line)&&$('rosterLine').checkValidity()
+ const values=[]
+ for(const [pid,name,e,n,ppg,src,games] of all){
+  if((era&&+era!==e)||(source&&source!==src)||!norm(name+' '+pid).includes(query))continue
+  let hits=0,ties=0
+  for(const g of games)if(g[11][2]==='2'){hits+=g[3]>line;ties+=g[3]===line}
+  values.push([name,e,n,ppg,hits,n-hits-ties,ties,100*hits/n,src,pid])
+ }
+ const compare=(a,b)=>typeof a==='string'?a.localeCompare(b):a-b
+ values.sort((a,b)=>(ascending?1:-1)*compare(a[sortBy],b[sortBy])||a[0].localeCompare(b[0]))
+ $('playerTotal').textContent=valid?values.length+' player eras · Select a column to sort':'Enter a whole or half point from 0 to 150.'
+ $('rosterHead').replaceChildren()
+ columns.forEach((name,i)=>{
+   const th=document.createElement('th'),b=document.createElement('button')
+   b.textContent=name+(i===sortBy?(ascending?' ↑':' ↓'):'')
+   b.onclick=()=>{ascending=sortBy===i?!ascending:i<2;sortBy=i;drawRoster()}
+   th.append(b);$('rosterHead').append(th)
+ })
+ $('rosterRows').replaceChildren()
+ for(const [name,e,n,ppg,hits,misses,ties,pct,src,pid] of values){
+  const row=$('rosterRows').insertRow()
+  addCell(row,name,valid?()=>showGames(pid,e,line):null)
+  for(const v of [eraLabel(e),n,fmt(ppg),...(valid?[hits,misses,ties,pct.toFixed(1)+'%']:['—','—','—','—']),src])addCell(row,v)
+ }
+}
+function drawRecords(){
+ const kind=$('logKind').value,q=norm($('logQuery').value.trim()),r=+$('roundFilter').value
+ const records=archive.records.filter(g=>($('logScope').value==='all'||g.playtest)&&(!r||r===g.round)&&
+    (kind==='all'||(kind==='picks'&&g.picked===1)||(kind==='unscored'&&g.picked===1&&g.points==null)||(kind==='different'&&g.result==='band_difference'))&&
+    norm([g.player,g.player_id,g.run_id,g.game_date].join(' ')).includes(q))
+ const picked=records.filter(g=>g.picked===1),shown=picked.filter(g=>g.points!=null)
+ const clears=shown.filter(g=>g.points>g.line).length
+ const rounds=new Set(records.map(g=>g.run_id+'/'+g.round)).size
+ $('logSummary').textContent=rounds+' rounds · '+records.length+' rows · '+picked.length+' picks · '+(picked.length-shown.length)+' hidden scores'+
+  (shown.length?' · '+clears+' of '+shown.length+' scored picks cleared ('+(100*clears/shown.length).toFixed(1)+'%)':'')
+ $('recordRows').replaceChildren()
+ for(const g of records){
+  const tr=$('recordRows').insertRow()
+  addCell(tr,g.run_id.replace('live-20261215-',''));addCell(tr,g.round)
+  addCell(tr,g.player,g.era?()=>showGames(g.player_id,g.era,g.line,g.app_pace,g.app_defense,g.app_minutes):null)
+  for(const x of [eraLabel(g.era),g.line,g.points,g.outcome,g.picked==null?null:g.picked?'Yes':'No',g.slot,g.game_date])addCell(tr,x)
+  const hints=k=>['pace','defense','minutes'].map(field=>g[k+field]??'—').join(' / ')
+  addCell(tr,hints('app_'))
+  const local=addCell(tr,hints('log_'))
+  if(g.result==='band_difference')local.className='warning'
+ }
+}
+for(const id of ['logScope','logKind','roundFilter','logQuery'])$(id).oninput=drawRecords
+for(const id of ['playerSearch','eraFilter','sourceFilter','rosterLine'])$(id).oninput=drawRoster
 const fields=['Date','Team','Opp','PTS','Time','Est. pace','Opp DRtg','Pace','Defense','Minutes','Finish','Game ID','Site']
 let all=[],filtered=[],order=0,direction=-1
 function options(){
@@ -73,6 +212,13 @@ function draw(){
  const over=p.filter(v=>v>line).length,push=p.filter(v=>v===line).length
  const pct=(v,g)=>valid&&g?(100*v/g).toFixed(1)+'%':'—'
  $('detail').textContent=valid?over+' of '+n+' over '+line+' points  ·  '+(n-over-push)+' under  ·  '+push+' pushes  ·  '+filtered.filter(r=>r[10]==='injury_exit').length+' known injury exits included. Percentages use all filtered games.':'Enter a whole or half point from 0 to 150.'
+ if(valid&&x){
+  const rs=x[6].filter(g=>g[11][2]==='2')
+  const total=rs.filter(g=>g[3]>line).length
+  $('detail').textContent+=' Overall regular season · '+total+'/'+rs.length+' ('+(100*total/rs.length).toFixed(1)+'%).'
+  if(n>0&&n<10)$('detail').textContent+=' Small sample.'
+  if($('pace').value||$('def').value)$('detail').textContent+=' Pace and defense are reconstructed and can differ from the card.'
+ }
  const map=new Map(),split=+$('split').value
  for(const r of filtered){
   const k=split===13?2001+Number(r[11].slice(3,5)):split===14?r.slice(7,10).join(' / '):r[split]
@@ -117,7 +263,12 @@ async function loadData(){
  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
  all=await new Response(stream).json()
  all.sort((a,b)=>a[1].localeCompare(b[1])||a[2]-b[2])
- options(); $('pick').value=all.findIndex(x=>x[0]===1628983&&x[2]===2020);years()
+ for(const e of [...new Set(all.map(p=>p[2]))].sort())$('eraFilter').add(new Option(eraLabel(e),e))
+ for(const src of new Set(all.map(p=>p[5])))$('sourceFilter').add(new Option(src,src))
+ for(let i=1;i<=8;i++)$('roundFilter').add(new Option('Round '+i,i))
+ $('stats').textContent=count(new Set(all.map(p=>p[0])).size)+' players  ·  '+all.length+' player eras  ·  '+count(archive.games)+' NBA games  ·  '+count(all.reduce((s,p)=>s+p[6].length,0))+' appearances'
+ if(all.some(p=>p[0]===203081&&p[2]===2015))showGames(203081,2015,17.5,'Med','Weak','High')
+ else options()
 }
 loadData().catch(e=>{$('title').textContent='Could not load data';$('subtitle').textContent=String(e)})
 </script></html>

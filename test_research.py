@@ -79,3 +79,31 @@ class History(unittest.TestCase):
             (4,'Stephon Marbury',21.6,None,0,None,None,None)])
         self.assertEqual(db.execute("""select count(slot),count(card_ppg) from review
                                       where board=4 and slot is not null""").fetchone(),(4,2))
+
+class LensAudit(unittest.TestCase):
+    def test_real_card_and_revealed_hints(self):
+        db=sqlite3.connect((OUT/'nba.sqlite').as_uri()+'?mode=ro',uri=True)
+        self.addCleanup(db.close)
+        base=" FROM games WHERE player_id=203081 AND season_end BETWEEN 2016 AND 2020 AND phase='RS'"
+        counts="SELECT sum(points>17.5),count(*)"
+        self.assertEqual(db.execute(counts+base).fetchone(),(320,369))
+        conditions=base+" AND pace_est>=97.2 AND pace_est<102.8 AND seconds>=2100"
+        self.assertEqual(db.execute(counts+conditions+" AND source_drtg>=108.1").fetchone(),(61,65))
+        self.assertEqual(db.execute(counts+conditions+" AND opponent_drtg>=108.1").fetchone(),(42,46))
+        self.assertEqual(db.execute("""SELECT count(*),sum(log_minutes=app_minutes),
+            sum(log_pace=app_pace),sum(log_defense=replace(app_defense,'Med','Avg')),
+            sum(result='consistent') FROM review WHERE game_id IS NOT NULL
+            AND hint_status='complete' AND phase='RS'""").fetchone(),(279,279,203,255,184))
+        self.assertEqual(db.execute("""SELECT app_pace,log_pace,pace_est FROM review
+            WHERE game_date='2017-10-19' AND player_id=204001""").fetchone(),('Slow','Fast',103.02))
+
+    def test_database_viewer_keeps_hidden_picks_unknown(self):
+        import re
+        html=(OUT/'Chalkboard.html').read_text()
+        archive=json.loads(re.search('<script type=application/json id=review>(.*?)</script>',html)[1])
+        rows=[r for r in archive['records'] if r['playtest']]
+        picks=[r for r in rows if r['picked']]
+        self.assertEqual((archive['games'],len(rows),len(picks)),(30557,420,96))
+        self.assertEqual(sum(r['outcome']=='clear' for r in picks),66)
+        self.assertEqual(sum(r['points'] is None and r['outcome'] is None for r in picks),2)
+        self.assertNotIn('source',rows[0])

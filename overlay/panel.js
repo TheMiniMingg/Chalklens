@@ -10,6 +10,8 @@ const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const pct=x=>Number.isFinite(x) ? (100*x).toFixed(1)+'%' : '—';
 const num=x=>Number.isFinite(x) ? x.toFixed(1) : '—';
 const ratio=x=>x.over+' / '+x.n;
+const extreme=x=>x?.n>0 && (x.over===0 || x.over===x.n);
+const historical=x=>extreme(x)?(x.over?'100% hist.':'0% hist.'):pct(x?.rate);
 const paths={
   open:'M3 5h7l2 3h9v12H3ZM3 17l5-5 4 4 3-3 6 6',
   add:'M12 5v14M5 12h14',close:'M6 6l12 12M18 6 6 18',next:'m9 6 6 6-6 6',
@@ -31,7 +33,7 @@ $('view').onclick=()=>{
   compact=!compact;
   document.body.classList.toggle('compact',compact);
   $('view').textContent=compact?'Details':'Compact';
-  $('view').title=compact?'Show card details and sample controls':'Show names and estimated probabilities';
+  $('view').title=compact?'Show card details and sample controls':'Show historical counts and rates';
   render();
 };
 function message(text='',warn=false,undo=false) {
@@ -87,17 +89,17 @@ function render() {
   const order=$('sort').value;
   const items=cards.map((card,i)=>{
     const result=evaluate(card),x=result.exact;
-    const value=({adjusted:result.adjusted,rate:x?.rate,n:x?.n,slot:-i})[order]??-100;
+    const value=({rate:x?.rate,n:x?.n,slot:-i})[order]??-100;
     return {card,i,result,value};
   }).sort((a,b)=>b.value-a.value);
   $('add').disabled=!example && cards.length>=10;
   const pending=items.filter(x=>x.result.error).length;
-  $('sampleNote').textContent=$('sample').value==='research'?'':C.samples[$('sample').value];
+  $('sampleNote').textContent=$('sample').value==='rs'?'':C.samples[$('sample').value];
   $('count').innerHTML=(example?'<b class="exampleFlag">Example '+esc(example)+'</b> · ':'')+
     '<b>'+cards.length+' / 10</b>'+(compact?'':' cards')+(invalid?' · <span class="gold">Whole or half points</span>':pending?' · <span class="gold">'+pending+' unresolved</span>':line!=null?' · '+(Math.floor(line)+1)+'+ pts':' · enter a line');
   if(!cards.length){
-    $('rows').innerHTML='<div class="empty">'+icon('scan')+'<h2>See clear probabilities</h2><p>'+
-      (bridge?'Scan the Chalkboard window or paste a screenshot. Scroll to the next cards and repeat. Overlaps merge automatically.':'Paste one card per line or add a player and select the three hints.')+
+    $('rows').innerHTML='<div class="empty">'+icon('scan')+'<h2>See matched clear rates</h2><p>'+
+      (bridge?'Capture the line and cards or paste a screenshot. Scroll and capture more of the same round. Start a new board between rounds.':'Paste one card per line or add a player and select the three hints.')+
       '</p><button id="manual" class="secondary">Add a player</button><button class="link" id="example">View a recorded board</button></div>';
     $('manual').onclick=()=>edit();$('example').onclick=()=>{$('board').value='1';$('board').onchange({target:$('board')});};
     return;
@@ -105,15 +107,16 @@ function render() {
   if(compact){
     $('rows').innerHTML=items.map(({card:c,i,result:r})=>{
       const n=r.exact?.n, small=n>0 && n<10;
-      const label=r.error || (r.adjusted==null?'Too few games':pct(r.adjusted));
+      const label=r.error || historical(r.exact);
       const tooltip=[c.name,C.eraLabel(c.era),[c.pace,c.defense,c.minutes].map(k=>k||'?').join(' / '),
         n?ratio(r.exact)+' cleared':'',label].filter(Boolean).join(' · ');
       return '<button class="quickCard" data-index="'+i+'" title="'+esc(tooltip)+'">'+
         '<span class="quickName">'+esc(c.name)+'</span>'+
         (small?'<span class="dot" aria-label="Under ten matches"></span>':'')+
-        '<span class="quickValue'+(r.adjusted==null?' gold':'')+'">'+esc(label)+'</span></button>';
+        (n?'<small class="matchedCount">'+ratio(r.exact)+'</small>':'')+
+        '<span class="quickValue'+(r.error || small || extreme(r.exact)?' gold':'')+'">'+esc(label)+'</span></button>';
     }).join('');
-  } else $('rows').innerHTML='<div class="grid head"><span>#</span><span>Player · Era</span><span title="Clears among games matching all three hints">History</span><span title="Weighted historical clear rate">Estimate</span></div>'+
+  } else $('rows').innerHTML='<div class="grid head"><span>#</span><span>Player · Era</span><span title="All games in the chosen era and sample">Overall</span><span title="Games matching all three hints">Matched</span></div>'+
     items.map(({card:c,i,result:r})=>{
       const x=r.exact, small=x?.n>0 && x.n<10;
       const hints=[c.pace,c.defense,c.minutes].map(k=>esc(k||'?')).join('<span class="sep">/</span>');
@@ -121,9 +124,9 @@ function render() {
       return '<button class="grid card" data-index="'+i+'" title="'+esc(c.name)+' · '+C.eraLabel(c.era)+' · '+[c.pace,c.defense,c.minutes].map(k=>esc(k||'?')).join(' / ')+' · Pace / Defense / Minutes">'+
         '<span class="slot">'+(i+1)+'</span><span class="player"><span class="titleline"><span class="name">'+esc(c.name)+'</span><span class="years">'+C.eraLabel(c.era)+'</span></span>'+
         '<span class="meta">'+ppg+hints+'</span></span>'+
-        (r.error?'<span class="error">'+r.error+'</span>':
-          '<span class="numeric"><strong>'+pct(x.rate)+'</strong><small class="'+(small?'gold':'')+'">'+(small?'<span class="dot"></span> ':'')+ratio(x)+'</small></span>'+
-          '<span class="numeric rate"><strong>'+pct(r.adjusted)+'</strong><span class="bar"><i style="width:'+pct(r.adjusted??0)+'"></i></span></span>')+
+        (!x?'<span class="error">'+esc(r.error)+'</span>':
+          '<span class="numeric"><strong>'+pct(r.base.rate)+'</strong><small>'+ratio(r.base)+'</small></span>'+
+          '<span class="numeric rate'+(small||extreme(x)?' gold':'')+'"><strong>'+pct(x.rate)+'</strong><small>'+(x.n?ratio(x):'No match')+'</small></span>')+
         '<span class="chev">'+icon('next',13)+'</span></button>';
     }).join('');
   for(const row of $('rows').querySelectorAll('button')) row.onclick=()=>{
@@ -157,17 +160,20 @@ function detail(index,scoring=false) {
     '<p class="detailmeta">'+ (c.ppg==null?'':num(c.ppg)+' card PPG · ')+num(r.player.ppg)+' regular-season PPG</p>'+
     (mismatch?'<div class="warning">Check the name, years and PPG. The card average differs from both the full regular season and the 6+ minute sample.</div>':'')+
     '<div class="resultline">'+Object.entries({Pace:c.pace,Defense:c.defense,Minutes:c.minutes}).map(([k,v])=>'<span class="badge">'+k+' <b>'+esc(v)+'</b></span>').join('')+'</div>'+
-    '<div class="stats">'+stat('Estimate',pct(r.adjusted),'Over '+line)+stat('Matched',pct(x.rate),ratio(x)+' cleared')+stat('Whole era',pct(r.base.rate),ratio(r.base)+' cleared')+'</div>'+
-    (!x.n?'<div class="warning">No games match all three hints. Check the card or change the sample.</div>':
-      (x.n<10?'<div class="warning">Only '+x.n+' matches. One result can change the raw rate sharply.</div>':'')+
-      '<details class="math"><summary>How the estimate works</summary><p>'+
-      (r.adjusted!=null?'All '+r.minutes.n+' games in this minutes band enter the estimate. The '+x.n+' exact matches have full weight. Each step away in pace or defense multiplies a game’s weight by ⅔. The unweighted minutes rate is '+pct(r.minutes.rate)+'.':
-        'There are no other games in this minutes band to compare with the exact matches.')+
-      '</p></details>')+
+    '<div class="stats">'+stat('History',pct(x.rate),ratio(x)+' over')+stat('Overall',pct(r.base.rate),ratio(r.base)+' over')+stat('Line',line,(Math.floor(line)+1)+'+ points')+'</div>'+
+    (!x.n?'<div class="warning">No games match all three hints. No rate is shown.</div>':
+      extreme(x)?'<div class="warning">'+(x.over?'All':'None of the')+' '+x.n+' historical matches cleared. The next result can differ. Pace and defense may exclude the actual game.</div>':
+      x.n<10?'<div class="warning">Only '+x.n+' matching games. One score can move this rate sharply.</div>':'')+
+    '<p class="caption">History uses all three hints. Overall ignores them. All three matched on 184 of 279 reveals. Draw odds are unknown.</p>'+
+    (x.n?'<p class="caption">Matched mean '+num(x.mean)+' points · Sample SD '+num(C.spread(r.games))+' points</p>':'')+
+    '<details class="math"><summary>Check a revealed game</summary>'+
+      '<label class="flexrow">Game date <input type="date" id="gameDate"></label>'+
+      '<p id="dateResult" role="status">Enter the date shown after the reveal to check each filter.</p></details>'+
+    '<details class="math"><summary>How we count</summary><p>Each game counts once. Points must exceed '+line+'. Ties stay in the denominator. We treat the era as seasons ending '+(c.era+1)+' through '+(c.era+5)+'. PPG is a cross-check only. Pace estimates possessions per 48 minutes, adjusted for overtime. Defense divides season points allowed by estimated possessions and scales to 100. Cutoffs include the lower boundary. The eligible pool and draw weights are unknown.</p></details>'+
     '<div class="sectionTabs"><button id="gamesTab" aria-pressed="true">Matching games · '+x.n+'</button>'+
     (x.n?'<button id="scoringTab" aria-pressed="false">Scoring</button>':'')+'</div>'+
     '<section id="candidates"><div class="funnel">'+path+'</div>'+
-    '<p class="caption">Each clue narrows the previous group. Pace is estimated. Opponent DRtg is the season defensive rating. Actual draw odds are unknown.</p>'+
+    '<p class="caption">Without the defense filter, '+ratio(r.paceSample)+' cleared ('+pct(r.paceSample.rate)+'). With only the minutes filter, '+ratio(r.minutes)+' cleared ('+pct(r.minutes.rate)+').</p>'+
     (x.n?'<h3>Opponents <span class="muted">· '+opponents.length+'</span></h3>'+
       '<div id="opponents">'+opponents.slice(0,4).map(({opp,n})=>
         '<button data-opp="'+esc(opp)+'" aria-pressed="false" title="'+n+' of '+x.n+' matching games">'+esc(opp)+' <b>'+n+'</b></button>').join('')+'</div>'+
@@ -204,6 +210,23 @@ function detail(index,scoring=false) {
     };
   }
   $('edit').onclick=()=>edit(index);
+  $('gameDate').onchange=()=>{
+    const date=$('gameDate').value;
+    const found=C.checkDate(r.player,c,date,$('sample').value);
+    if(!found){
+      $('dateResult').textContent=date?'No appearance found on this date in this player’s era. Check the date and years.':'Enter the revealed game date.';
+      return;
+    }
+    const {game:g,excluded}=found;
+    const time=Math.floor(g.secs/60)+':'+String(g.secs%60).padStart(2,'0');
+    const rows=[['Pace',g.paceValue,g.pace,c.pace],['Opp. DRtg',g.drtg.toFixed(3),g.defense,c.defense],
+                ['Minutes',time,g.minutes,c.minutes]];
+    $('dateResult').innerHTML='<b>'+esc(g.team+(g.site==='H'?' vs ':' @ ')+g.opp)+' · '+g.points+' points · '+
+      (g.points>line?'cleared':'did not clear')+'</b><br>'+
+      (excluded.length?'Excluded by '+excluded.join(', '):'Included in matched history')+
+      rows.map(([label,value,actual,wanted])=>'<br><span class="'+(actual===wanted?'teal':'gold')+'">'+
+        esc(label+' '+value+' · '+actual+(actual===wanted?' ✓':' · card '+wanted))+'</span>').join('');
+  };
   if(!x.n)return;
   function tab(showScoring){
     $('gamesTab').setAttribute('aria-pressed',String(!showScoring));
@@ -301,15 +324,13 @@ function edit(i) {
 }
 function how() {
   startSheet('How it works',
-    (bridge?'<h3>Import a board</h3><p>Open up to 10 screenshots from the same round with ⌘O, or drop them here. You can also scan one window or paste a screenshot with ⌘V. Scroll and repeat to fill in more cards. Check the line, names, years and hints after each scan. Start a new board for every round. Use Edit card to select a different era if needed.</p>':'')+
-    '<h3>Read a row</h3><p>The compact view shows estimated probabilities of scoring above the line. Select a name to check the games, or use Details to show all card fields.</p><p>Below each name are pace, opponent defense and minutes, with card PPG when space allows. History shows the raw share and count of clears among exact matches. The opponent buttons show how often each team appears in that list. Med defense maps to Avg. Click the row for its public game log, or to fix unreadable fields. Numbers at left reflect import order. Use ← and → in a game log to compare cards in the current sort order.</p>'+
-    '<h3>What counts as a clear?</h3><p>Points must exceed the line. Ties stay in the denominator. The historical rate uses only the selected player, five-season era, sample and all three grades. For 2020–2025, this means 2020–21 through 2024–25. Card PPG does not select a game.</p>'+
-    '<h3>Estimate</h3><p>The estimate is the weighted share that cleared. Only the same player, era, sample and minutes band qualify. Each step away in pace or defense multiplies weight by ⅔. We require both an exact match and a different matchup grade in that minutes band. An amber dot marks fewer than 10 exact games.</p>'+
-    '<h3>Coverage</h3><p>'+new Set(roster.map(p=>p.id)).size+' tracked players across '+roster.length+' player eras. The default regular-season sample (RS) excludes known exits and unknown minutes. Some exits may still be unverified. Finishers keeps reviewed completions or final lineups. The 6+ minute cutoff is a sensitivity check.</p>'+
-    '<div class="warning">Historical estimates only. The game pool, sampling weights and exact pace calculation are unknown. Use public logs for manual research. Rewind restricts automated game identification and interaction.</div>'+
-    (bridge?'<p>For a player outside the loaded roster, the Mac app checks the exact name and era in the local index, then loads only that player’s games for the era from the local project archive. Close the app to clear these extra histories. No screenshots are saved.</p>':'<p>This offline page contains the tracked roster only.</p>'));
+    (bridge?'<h3>Capture one board</h3><p>Use Capture area or press Control + Shift + Command + 4, drag around the cards and line, then click Paste. Open saved images with ⌘O. Scroll and repeat for the same round. Choose New board before the next round.</p><p>Live overlay follows the shared Chalkboard window. Scroll and pause to collect cards. Each frame needs a line and complete cards. A missing or doubtful average is marked Check PPG. It does not affect the rate. Reset the list between boards if the line repeats. It never clicks, selects players, records video or saves rounds.</p>':'')+
+    '<h3>Matched rate</h3><p>Count games strictly over the line and divide by all games matching the player, era, pace, opponent defense and minutes. Ties stay in the denominator. All regular-season appearances are included by default. Overall ignores the three hints. Orange flags fewer than 10 matches or all or no clears. A dash means no rate.</p>'+
+    '<h3>What the hints mean</h3><p>We interpret 2015–2020 as the 2015–16 through 2019–20 seasons. Pace uses estimated possessions per 48 minutes. Defense uses the opponent’s regular-season defensive rating. Med defense maps to Avg. Minutes are actual playing time. PPG is context only.</p>'+
+    '<div class="warning">The app’s eligible games and draw weights are unknown. Of 279 revealed cards, minutes agreed on 279, pace on 203, reconstructed defense on 255 and all three on 184. The board guarantees winners. Historical frequencies can differ from draw odds.</div>'+
+    '<p>'+new Set(roster.map(p=>p.id)).size+' loaded players across '+roster.length+' eras. Select a card to see cutoffs, counts, games and scores. Details changes the sample. The research sample removes known exits and zero clocks.</p>');
 }
-function receive(input) {
+function receive(input, freshCapture=false) {
   if(sheet.open) return;
   if(input.error){message(input.error,true);return;}
   if (!input.cards.length) {
@@ -337,7 +358,8 @@ function receive(input) {
     message(notes.join(' · ')+'. Verify years and hints.',!!missing||line==null||!!result.overflow||!!input.unreadable,true);
     loadHistory();
   }
-  if(different || merged.conflicts || (merged.overflow && cards.length && !example)){
+  if(freshCapture)load(true);
+  else if(different || merged.conflicts || (merged.overflow && cards.length && !example)){
     startSheet('Start a new board?', '<p>'+(different?'The new line is '+input.line+' and the current line is '+line+'.':
       'The new cards conflict with this board or exceed ten players.')+' Keep this board, or start over with the new snapshot.</p>'+
       '<div class="flexrow endrow"><button id="stay" class="secondary">Keep current</button><button id="fresh" class="primary">Start new</button></div>');
@@ -365,15 +387,25 @@ function finishHistory(entries) {
   pendingHistory=[];
   render();
   const missing=cards.filter(c=>!C.findPlayer(roster,c.name,c.era)).length;
-  message(!valid.length?'Local history unavailable. Keep the app in the project’s build folder.':
+  message(!valid.length?'Local history unavailable. Rebuild Lens from a full checkout.':
     'Loaded '+valid.length+' player eras.'+(missing?' '+missing+' untracked.':'')+' Verify years and hints.',
     !valid.length || !!missing,true);
 }
 function busy(on) {
-  for (const id of ['scan','paste','add','open','help','method','view','return','sample','sort','board','line','plus','minus','reset']) $(id).disabled=on;
+  for (const id of ['area','pasteHome','attach','preview','choose','dashboard','scan','paste','add','open','help','method','view','return','sample','sort','board','line','plus','minus','reset']) $(id).disabled=on;
   $('rows').inert=on;
   if (!on) $('add').disabled=!example&&cards.length>=10;
 }
+let freshCapture=false;
+function requestArea(){
+  if(!bridge || sheet.open || $('scan').disabled || $('captureTools').hidden || !['idle','choose'].includes(mode))return;
+  freshCapture=document.body.classList.contains('launching');
+  busy(true);
+  bridge.postMessage({action:'area'});
+}
+window.areaSelected=()=>{
+  if(document.body.classList.contains('launching'))details(true);
+};
 function request(action,value=null) {
   if(!bridge || sheet.open || $('scan').disabled || document.body.classList.contains('launching'))return;
   busy(true);message(action==='scan'?'Finding Chalkboard…':'Reading on this Mac…');
@@ -388,6 +420,8 @@ function nextDrop(){
   reader.readAsDataURL(f);
 }
 window.lensResult=payload=>{
+  const fresh=freshCapture;
+  freshCapture=false;
   if(dropped) {
     if(payload.pages){
       dropped.pages.push(...payload.pages);
@@ -397,6 +431,13 @@ window.lensResult=payload=>{
     dropped=null;
   }
   busy(false);message();
+  if(payload.shortcut || payload.cancelled || (payload.error && document.body.classList.contains('launching'))){
+    const note=payload.shortcut?'Direct capture unavailable. '+shortcutHint:payload.error || 'Selection cancelled. Your board is unchanged.';
+    if(payload.shortcut)canCapture=false;
+    if(document.body.classList.contains('launching'))window.overlayEnded(note);
+    else message(note,!payload.cancelled);
+    return;
+  }
   if(pendingHistory.length)finishHistory(payload.history||[]);
   else if(payload.error){
     message(payload.error,true);
@@ -408,21 +449,23 @@ window.lensResult=payload=>{
       $('message').insertBefore(settings,$('dismiss'));
     }
   }
-  else if(payload.pages)receive(C.readBatch(payload.pages,directory));
-  else if(payload.text)receive(C.readText(payload.text,directory));
+  else if(payload.pages)receive(C.readBatch(payload.pages,directory),fresh);
+  else if(payload.text)receive(C.readText(payload.text,directory),fresh);
 };
 $('help').onclick=$('method').onclick=how;
 $('pin').onclick=()=>{pinned=!pinned;$('pin').setAttribute('aria-pressed',String(pinned));bridge.postMessage({action:'pin',value:pinned});};
-$('scan').onclick=()=>request('scan');
+$('area').onclick=$('scan').onclick=requestArea;
+$('database').onclick=()=>bridge.postMessage({action:'database'});
+$('pasteHome').onclick=()=>{freshCapture=true;details(true);request('paste');};
 $('open').onclick=()=>request('open');
 $('paste').onclick=()=>bridge?request('paste'):pasteText();
 $('add').onclick=()=>edit();
-window.addEventListener('keydown',e=>{
-  if(sheet.open || e.target.matches('input,select,textarea'))return;
-  if(bridge && e.metaKey && e.key.toLowerCase()==='r'){e.preventDefault();request('scan');}
-});
 window.addEventListener('paste',e=>{
-  if(document.body.classList.contains('launching') || sheet.open || e.target.matches('input,textarea'))return;
+  if(sheet.open || e.target.matches('input,textarea'))return;
+  if(document.body.classList.contains('launching')){
+    if(bridge && !$('captureTools').hidden){e.preventDefault();$('pasteHome').click();}
+    return;
+  }
   e.preventDefault();
   if($('scan').disabled)return;
   const value=e.clipboardData.getData('text/plain');
@@ -447,11 +490,13 @@ window.addEventListener('drop',e=>{
 function openSettings(){bridge.postMessage({action:'settings'});}
 $('access').onclick=openSettings;
 const idleSummary=$('summary').textContent;
-let mode='idle', canChoose=false;
-window.configureLens=(version,available)=>{
+const shortcutHint='Press Control + Shift + Command + 4, drag around the line and cards, then click Paste.';
+let mode='idle', canChoose=false, canCapture=false;
+window.configureLens=(version,available,granted)=>{
   $('version').textContent='Lens '+version+' · OCR starting';
   canChoose=available;
-  $('choose').hidden=!canChoose || mode!=='idle';
+  canCapture=!!granted;
+  if(mode==='idle')window.overlayEnded();
 };
 window.readerReady=ok=>{
   $('version').textContent=$('version').textContent.replace('OCR starting',ok?'OCR ready':'OCR check failed');
@@ -463,20 +508,112 @@ window.waitingForReader=()=>{
   cancel.setAttribute('aria-label','Cancel import');
   cancel.onclick=()=>bridge.postMessage({action:'cancelRead'});
 };
+// Only merge complete cards from stable frames. The Swift layer always
+// positions badges from this frame alone, never from the accumulated list.
+let liveCards=[], liveLine=null, liveRound=0, reviewing=false;
+function clearLive(){
+  liveCards=[];liveRound=0;liveLine=null;
+  $('liveRows').innerHTML='';
+  $('liveTitle').textContent='0 / 10 · Show the line and cards';
+  $('reviewLive').disabled=true;
+}
+$('clearLive').onclick=()=>{
+  clearLive();
+  if(mode==='live')bridge.postMessage({action:'resetBoard'});
+};
+const reviewable=()=>liveCards.filter(r=>r.reason!=='Check hints');
+$('reviewLive').onclick=()=>{
+  if(mode!=='live'||!reviewable().length)return;
+  reviewing=true;
+  bridge.postMessage({action:'stopOverlay'});
+};
+window.liveFrame=(rows,round,reset)=>{
+  if(mode!=='live'||reviewing)return;
+  if(reset || (round && liveRound && round!==liveRound))clearLive();
+  // Unknown labels (including payout text) never consume a slot. A
+  // recognized card can legitimately have zero matches or missing history.
+  const original=rows.length;
+  rows=rows.filter(r=>r.card?.pid && C.findPlayer(directory,r.card.name,r.card.era)?.id===r.card.pid);
+  const skipped=original-rows.length;
+  if(reset || !rows.length){
+    // A partial scroll or single OCR miss must not hide an entire board.
+    // The overlay itself has already removed every previous badge.
+    $('liveRows').hidden=!liveCards.length;
+    $('reviewLive').disabled=!reviewable().length;
+    $('liveTitle').textContent=liveCards.length?
+      'Last read · '+liveCards.length+' / 10 · >'+liveLine+' · paused':skipped?'Check name or years · no verified player':'Show the line, name, years and all hints';
+    return;
+  }
+  const target=rows[0].line;
+  if(!C.validLine(target)||rows.some(r=>r.line!==target)||(liveLine!=null && liveLine!==target)){
+    $('liveTitle').textContent='Line changed · last read >'+liveLine+' · check or reset';
+    return;
+  }
+  const key=c=>c.era+'/'+(c.pid??C.norm(c.name));
+  let overflow=false;
+  liveLine=target;
+  if(round)liveRound=round;
+  for(const row of rows){
+    const i=liveCards.findIndex(r=>key(r.card)===key(row.card));
+    if(i<0){
+      if(liveCards.length===10){overflow=true;continue;}
+      liveCards.push(row);
+    }
+    else {
+      const prior=liveCards[i].card;
+      if(row.reason==='Check hints' || Object.keys(C.bands).some(k=>prior[k]!==row.card[k])){
+        liveCards[i]={card:prior,line:target,n:0,reason:'Check hints'};
+        continue;
+      }
+      const old=liveCards[i].card.ppg, next=row.card.ppg;
+      const ppg=old!=null && next!=null && old!==next ? null : next??old;
+      liveCards[i]={...row,card:{...row.card,ppg}};
+    }
+  }
+  $('liveRows').hidden=false;
+  $('reviewLive').disabled=!reviewable().length;
+  const ready=liveCards.filter(r=>r.n>0).length;
+  $('liveTitle').textContent=liveCards.length+' / 10 seen · >'+target+' · '+ready+' rated'+
+    (overflow?' · check board':reviewable().length<liveCards.length?' · check hints':skipped?' · check name':liveRound?' · R'+liveRound:'');
+  $('liveRows').innerHTML=liveCards.map(({card:c,over,n,rate,reason})=>
+    '<div class="liveRow"><div><b>'+esc(c.name)+'</b><small>'+C.eraLabel(c.era)+' · '+(c.ppg==null?'Check PPG':num(c.ppg)+' PPG')+' · '+
+    [c.pace,c.defense,c.minutes].map(esc).join('/')+'</small></div>'+
+    '<div class="'+(n<10||extreme({n,over})?'gold':'teal')+'"><b>'+(n?historical({n,over,rate}):esc(reason||'Check card'))+
+    '</b><small>'+(n?over+'/'+n:'')+'</small></div></div>').join('');
+};
 window.overlayEnded=(notice='',needsAccess=false,choose=false)=>{
-  mode=choose?'choose':'idle';
-  $('choose').hidden=!canChoose || choose;
-  $('summary').textContent=idleSummary;
+  const review=reviewing && reviewable().length ? {cards:reviewable().map(r=>r.card),line:liveLine} : null;
+  reviewing=false;
+  clearLive();
+  $('liveList').hidden=true;
+  $('captureTools').hidden=false;
+  if(choose)canCapture=false;
+  const manual=canChoose && !canCapture;
+  mode=manual?'choose':'idle';
+  $('choose').hidden=!canChoose || manual;
+  $('area').textContent=canCapture?'Capture area  ⌘R':'Area shortcut';
+  $('scan').title=canCapture?'Capture another area of this round (⌘R)':shortcutHint;
+  $('scan').lastChild.textContent=canCapture?'Capture area':'Area shortcut';
+  $('summary').textContent=canCapture?idleSummary:manual?'One snapshot · ⌃⇧⌘4, drag, then Paste. Live overlay follows a window you choose.':'Use ⌃⇧⌘4, drag, then Paste. Automatic window access is unavailable.';
   $('summary').classList.remove('active');
-  $('attach').textContent=choose?'Choose window':'Show overlay';
+  $('attach').textContent=manual?'Live overlay · Choose window…':'Live overlay';
   $('preview').textContent='Preview';
-  $('notice').textContent=notice || ($('sample').value==='research'?'':'Sample · '+C.samples[$('sample').value]);
+  $('notice').textContent=notice || ($('sample').value==='rs'?'':'Sample · '+C.samples[$('sample').value]);
   $('access').hidden=!needsAccess;
-  $('autoHint').hidden=needsAccess || !!notice;
-  for(const id of ['attach','preview','dashboard'])$(id).disabled=false;
+  $('autoHint').hidden=needsAccess || !!$('notice').textContent;
+  for(const id of ['attach','preview','dashboard','pasteHome','area','database'])$(id).disabled=false;
+  if(review){
+    snapshot();showBoard(review);details(true);
+    message('Snapshot from live view. Verify names, years, line and hints.',false,true);
+    loadHistory();
+  }
 };
 function sessionControls(text,choosing){
+  $('captureTools').hidden=true;
   mode=choosing?'picking':'live';
+  $('liveList').hidden=choosing;
+  if(!choosing && !liveCards.length)clearLive();
+  if(!choosing && /^(Waiting for a visible|Found Chalkboard|Connecting to)/.test(text))clearLive();
   $('choose').hidden=true;
   $('summary').textContent=text;
   $('summary').classList.toggle('active',text.startsWith('Connected'));
@@ -497,11 +634,12 @@ for(const action of ['attach','preview','choose'])$(action).onclick=()=>{
     return;
   }
   const command=action==='attach' && mode==='choose'?'choose':action;
+  $('captureTools').hidden=true;
   $('access').hidden=true;
   $('autoHint').hidden=false;
   $('choose').hidden=true;
   $('notice').textContent=action==='preview'?'Reading a sample board…':'Finding Chalkboard…';
-  for(const id of ['attach','preview','dashboard'])$(id).disabled=true;
+  for(const id of ['attach','preview','dashboard','pasteHome','area','database'])$(id).disabled=true;
   bridge.postMessage({action:command,sample:$('sample').value});
 };
 function details(open){

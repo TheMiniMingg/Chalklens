@@ -3,17 +3,20 @@ import ScreenCaptureKit
 import WebKit
 import UniformTypeIdentifiers
 
-// Live and one-shot reads use the same automatic Chalkboard window lookup.
+// One-shot area selections never start a live stream.
 @MainActor
-final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationDelegate {
+final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationDelegate, NSWindowDelegate {
     private var window: NSWindow!
     private var web: WKWebView!
     private var scanning = false
     private var liveStatus: String?
     private var overlay: Overlay?
+    private let area = AreaCapture()
+    private lazy var database = DatabaseWindow()
+    private var pinned = true
     private var pickerSession: AnyObject?
     private var scorer: Scoring?
-    private var sample="research"
+    private var sample="rs"
     private var session = UUID()
     private var showingDetails=false
     private var pending: UUID?
@@ -29,6 +32,10 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
         app.submenu = appMenu
         let file = menu.addItem(withTitle: "File", action: nil, keyEquivalent: "")
         let fileMenu = NSMenu(title: "File")
+        fileMenu.addItem(withTitle: "Capture Area…", action: #selector(captureArea),
+                         keyEquivalent: "r").target = self
+        fileMenu.addItem(withTitle: "Browse Database", action: #selector(browseDatabase),
+                         keyEquivalent: "d").target = self
         let open = fileMenu.addItem(withTitle: "Open Screenshots…", action: #selector(openScreenshots), keyEquivalent: "o")
         open.target = self
         file.submenu = fileMenu
@@ -53,16 +60,17 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
         web.navigationDelegate = self
         web.underPageBackgroundColor = NSColor(calibratedRed: 16/255, green: 20/255, blue: 22/255, alpha: 1)
         let screen = NSScreen.main!.visibleFrame
-        let size = NSSize(width: min(screen.width, 358), height: min(240,screen.height-56))
+        let size = NSSize(width: min(screen.width, 358), height: min(274,screen.height-56))
         window = NSWindow(contentRect: NSRect(origin: .zero, size: size),
                           styleMask: [.titled,.resizable,.closable,.miniaturizable],
                           backing: .buffered, defer: false)
+        window.delegate = self
         window.title = "Chalk Lens"
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.backgroundColor = web.underPageBackgroundColor
         window.appearance = NSAppearance(named: .darkAqua)
-        window.level = .floating
+        window.level = pinned ? .floating : .normal
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         window.contentMinSize = NSSize(width: 340,height: 224)
         window.isReleasedWhenClosed = false
@@ -90,7 +98,7 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
     private func setDetails(_ visible:Bool) {
         showingDetails=visible
         let screen=(window.screen ?? NSScreen.main!).visibleFrame
-        let size=visible ? NSSize(width:356,height:min(558,screen.height-56)) : NSSize(width:358,height:240)
+        let size=visible ? NSSize(width:356,height:min(558,screen.height-56)) : NSSize(width:358,height:274)
         window.contentMinSize=visible ? NSSize(width:334,height:440) : NSSize(width:340,height:224)
         var frame=window.frameRect(forContentRect:NSRect(origin:.zero,size:size))
         frame.origin.x=max(screen.minX,min(screen.maxX,window.frame.maxX)-frame.width)
@@ -98,7 +106,60 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
         window.setFrame(frame,display:true)
     }
 
+    @objc private func captureArea() {
+        guard window.isKeyWindow, !area.active, overlay == nil, pickerSession == nil else {return}
+        web.evaluateJavaScript("requestArea()")
+    }
+
+    @objc private func browseDatabase() {
+        guard !area.active, pickerSession == nil else {return}
+        database.show()
+        if database.isVisible {window.level = .normal}
+    }
+
+    func windowDidBecomeKey(_ notification: Notification) {
+        if pickerSession == nil && pinned {window.level = .floating}
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        if overlay != nil || pickerSession != nil {finishOverlay()}
+    }
+
+    private func selectArea() {
+        guard !area.active, !scanning, pending == nil, overlay == nil, pickerSession == nil else {
+            deliver(["error":"Finish the current read first."])
+            return
+        }
+        guard CGPreflightScreenCaptureAccess() else {
+            deliver(["shortcut":true])
+            return
+        }
+        let restoreDatabase = database.isVisible
+        if restoreDatabase { database.hide() }
+        window.orderOut(nil)
+        area.begin { [weak self] outcome in
+            guard let self else { return }
+            if restoreDatabase { self.database.show() }
+            self.window.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            switch outcome {
+            case .selected(let image):
+                self.web.evaluateJavaScript("window.areaSelected()")
+                self.decode(image)
+            case .noImage:
+                if CGPreflightScreenCaptureAccess() {
+                    self.deliver(["error":"No image returned. The selection was cancelled or blocked. The board is unchanged."])
+                } else {
+                    self.deliver(["shortcut":true])
+                }
+            case .failed(let reason):
+                self.deliver(["error":reason])
+            }
+        }
+    }
+
     @objc private func openScreenshots() {
+        guard !area.active else {return}
         guard overlay == nil && pickerSession == nil && !scanning else {return}
         if !showingDetails {web.evaluateJavaScript("details(true)")}
         web.evaluateJavaScript("request('open')")
@@ -114,8 +175,9 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
         let version=Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? ""
         var available=false
         if #available(macOS 15.2, *) { available=true }
-        view.callAsyncJavaScript("window.configureLens(version,available)",
-                                 arguments:["version":version,"available":available],
+        view.callAsyncJavaScript("window.configureLens(version,available,canCapture)",
+                                 arguments:["version":version,"available":available,
+                                            "canCapture":CGPreflightScreenCaptureAccess()],
                                  in:nil,in:.page,completionHandler:nil)
         Task {
             await Reader.waitForWarmup()
@@ -126,13 +188,15 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
     // During preview the main window is hidden. Closing the sample must
     // return to the launcher, not terminate the application.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        overlay == nil && pickerSession == nil
+        overlay == nil && pickerSession == nil && !area.active
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.frameInfo.isMainFrame, let body = message.body as? [String:Any],
               let action = body["action"] as? String else {return}
         switch action {
+        case "area": selectArea()
+        case "database": browseDatabase()
         case "history":
             guard let keys = body["value"] as? [[Int]], (1...10).contains(keys.count),
                   keys.allSatisfy({$0.count == 2}),
@@ -146,12 +210,13 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
                 deliver(["history":entries])
             }
         case "pin":
-            window.level = (body["value"] as? Bool == true) ? .floating : .normal
+            pinned = body["value"] as? Bool == true
+            window.level = pinned ? .floating : .normal
         case "details":
             setDetails(body["value"] as? Bool == true)
         case "preview":
             guard overlay == nil && pickerSession == nil else {return}
-            sample = body["sample"] as? String ?? "research"
+            sample = body["sample"] as? String ?? "rs"
             let pages=(1...5).compactMap { index -> Overlay.PreviewPage? in
                 guard let url=Bundle.main.url(forResource:"Preview-\(index)",withExtension:"png"),
                       let image=NSImage(contentsOf:url),
@@ -168,21 +233,22 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
             }
         case "stopOverlay":
             if liveStatus != nil || pickerSession != nil {finishOverlay()}
+        case "resetBoard":
+            if liveStatus != nil {overlay?.resetBoard()}
         case "hideControls":
             guard liveStatus != nil else {return}
             window.orderOut(nil)
             focusChalkboard()
-        case "scan","attach","choose":
+        case "attach","choose":
             guard overlay == nil && pickerSession == nil && !scanning else {return}
-            if action == "scan" {scanBoard();return}
-            sample=body["sample"] as? String ?? "research"
+            sample=body["sample"] as? String ?? "rs"
             if action == "choose", #available(macOS 15.2, *) {
                 chooseWindow()
             } else {showLive()}
         case "cancelRead":
             if pending != nil {
                 pending=nil
-                deliver([:])
+                deliver(["cancelled":true])
             }
         case "open":
             let panel = NSOpenPanel()
@@ -190,7 +256,7 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
             panel.allowsMultipleSelection = true
             panel.message = "Choose up to 10 screenshots of the same board, in board order."
             panel.beginSheetModal(for:window) { reply in
-                guard reply == .OK else {self.deliver([:]);return}
+                guard reply == .OK else {self.deliver(["cancelled":true]);return}
                 guard (1...10).contains(panel.urls.count) else {
                     self.deliver(["error":"Open one to ten screenshots from a single board."]);return
                 }
@@ -230,10 +296,10 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
         decode(image)
     }
 
-    // The helper receives only integer player IDs and era starts. It reads a
-    // pinned local Git snapshot and returns only verified game logs.
+    // The helper receives only integer player IDs and era starts. It reads the
+    // pinned bundled snapshot and returns only verified game logs.
     nonisolated private static func history(_ helper:URL,_ argument:String) async -> [[String:Any]] {
-        let root=Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent()
+        let root=helper.deletingLastPathComponent()
         return await Task.detached(priority:.userInitiated) {
             let task=Process()
             let pipe=Pipe()
@@ -281,7 +347,6 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
 
     // Show live controls until a frame actually arrives. Reopening the
     // app should let the user inspect the session without stopping it.
-    private var hideOnFirstRead=false
     private func updateLive(_ message:String, read:Bool) {
         guard overlay != nil else {return}
         if message != liveStatus {
@@ -289,12 +354,17 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
             web.callAsyncJavaScript("window.overlayStatus(statusText)",
                                     arguments:["statusText":message],in:nil,in:.page,completionHandler:nil)
         }
-        // An empty frame, a results screen or an OCR miss should leave the
-        // controls available. Only a usable board should dismiss them.
-        if read && hideOnFirstRead {
-            hideOnFirstRead=false
-            window.orderOut(nil)
-        }
+    }
+
+    private func publish(_ marks:[Mark], boxes:[[String:Any]]) {
+        // No raw OCR text, pixels or history are copied to the live list.
+        let round=Reader.round(in:boxes)
+        let reset=Reader.hint(for:boxes).hasPrefix("Results")
+        guard let data=try? JSONEncoder().encode(marks),
+              let rows=try? JSONSerialization.jsonObject(with:data) else {return}
+        web.callAsyncJavaScript("window.liveFrame(rows,number,reset)",
+            arguments:["rows":rows,"number":round ?? 0,"reset":reset],
+            in:nil,in:.page,completionHandler:nil)
     }
 
     @available(macOS 15.2, *)
@@ -302,7 +372,7 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
         guard pickerSession == nil else {return}
         guard NSRunningApplication.runningApplications(withBundleIdentifier:ChalkboardWindow.bundleID)
                 .contains(where:{!$0.isTerminated}) else {
-            finishOverlay("Open Chalkboard first, then click Show overlay.")
+            finishOverlay("Open Chalkboard first, then click Live overlay.")
             return
         }
         let picker=ChalkboardPicker()
@@ -312,7 +382,7 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
         window.level = .normal
         picker.present { [weak self, weak picker] choice, error in
             guard let self, let picker, self.pickerSession === picker else {return}
-            self.window.level = .floating
+            self.window.level = self.pinned ? .floating : .normal
             guard let choice else {self.finishOverlay(error);return}
             let live=self.beginOverlay(liveMode:true)
             self.focusChalkboard()
@@ -329,17 +399,16 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
         guard overlay==nil && !showingDetails else {return}
         guard NSRunningApplication.runningApplications(withBundleIdentifier:ChalkboardWindow.bundleID)
                 .contains(where:{!$0.isTerminated}) else {
-            finishOverlay("Open Chalkboard first, then click Show overlay.")
+            finishOverlay("Open Chalkboard first, then click Live overlay.")
+            return
+        }
+        guard CGPreflightScreenCaptureAccess() else {
+            finishOverlay(ChalkboardWindow.accessMessage)
             return
         }
         let live=beginOverlay(liveMode:true)
         focusChalkboard()
-        var first=true
-        live.follow {
-            let userInitiated=first
-            first=false
-            return try await ChalkboardWindow.locate(userInitiated:userInitiated)
-        }
+        live.follow { try await ChalkboardWindow.locate() }
     }
 
     private func beginOverlay(liveMode:Bool=false) -> Overlay {
@@ -357,8 +426,21 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
         })
         overlay=live
         if liveMode {
-            hideOnFirstRead=true
-            window.level = .normal
+            // Keep a compact running list at the edge of the screen. Users
+            // can hide it independently of the click-through badges.
+            live.accepted = { [weak self] marks,boxes in
+                guard let self, self.session == key else {return}
+                self.publish(marks,boxes:boxes)
+            }
+            setDetails(true)
+            let screen=(window.screen ?? NSScreen.main!).visibleFrame
+            var frame=window.frame
+            let height=min(730,screen.height-28)
+            frame.origin.y=max(screen.minY,frame.maxY-height)
+            frame.size.height=height
+            window.setFrame(frame,display:true)
+            window.level = pinned ? .floating : .normal
+            window.orderFrontRegardless()
             updateLive("Connecting to Chalkboard…",read:false)
         } else { window.orderOut(nil) }
         return live
@@ -370,13 +452,13 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
         overlay=nil
         closePicker()
         scorer=nil
-        hideOnFirstRead=false
+        if liveStatus != nil {setDetails(false)}
         liveStatus=nil
-        window.level = .floating
+        window.level = pinned ? .floating : .normal
         var choose=false
         let denied=reason == ChalkboardWindow.accessMessage
         if #available(macOS 15.2, *) {choose=denied}
-        let message=choose ? "macOS denied automatic capture. Choose just the Chalkboard window." : (reason ?? "")
+        let message=choose ? "Auto capture is unavailable. Choose one window for this session, or paste a screenshot." : (reason ?? "")
         web.callAsyncJavaScript("window.overlayEnded(notice,needsAccess,choose)",
                                 arguments:["notice":message,"needsAccess":denied && !choose,"choose":choose],
                                 in:nil,in:.page,completionHandler:nil)
@@ -385,8 +467,12 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
     }
 
     func applicationShouldHandleReopen(_ sender:NSApplication,hasVisibleWindows flag:Bool) -> Bool {
+        if area.active {return false}
+        if !window.isVisible && overlay == nil && pickerSession == nil {
+            window.makeKeyAndOrderFront(nil)
+            return false
+        }
         if liveStatus != nil || pickerSession != nil {
-            hideOnFirstRead=false
             window.makeKeyAndOrderFront(nil)
             return false
         }
@@ -394,6 +480,7 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
         return true
     }
     func applicationWillTerminate(_ notification:Notification) {
+        area.cancel()
         overlay?.stop()
         closePicker()
     }
@@ -462,25 +549,7 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
         }
     }
 
-    private func scanBoard() {
-        scanning=true
-        Task {
-            defer {scanning=false}
-            do {
-                guard let target=try await ChalkboardWindow.locate(userInitiated:true) else {
-                    deliver(["error":"Open the Chalkboard app and keep its window visible, then scan again."])
-                    return
-                }
-                read(try await ChalkboardWindow.capture(target))
-            } catch {
-                if error is ChalkboardWindow.AccessError || (error as? SCStreamError)?.code == .userDeclined {
-                    deliver(["error":ChalkboardWindow.accessMessage,"screenAccess":true])
-                } else {
-                    deliver(["error":"Could not read Chalkboard. Try again or paste a screenshot."])
-                }
-            }
-        }
-    }
+
 }
 
 @main

@@ -40,3 +40,33 @@ class LocalHistory(unittest.TestCase):
         for keys in ([], [[1, 2021]], [['1', 2005]], [[1, 2020]]*11):
             with self.assertRaises(ValueError):
                 lookup(ROOT, self.index, keys)
+
+    def test_all_player_eras_and_eligible_band_coverage(self):
+        import gzip
+        import zipfile
+        from collections import defaultdict
+        totals=defaultdict(lambda: [0,0,0,0])
+        # Recount from every packed season, independently of the manifest.
+        with zipfile.ZipFile(ROOT/'build/league.zip') as bundled:
+            self.assertEqual(len(bundled.namelist()),25)
+            for year in range(2001,2026):
+                for game in json.loads(gzip.decompress(bundled.read(f'{year}.json.gz')))['games']:
+                    if game[0][2]!='2':
+                        continue
+                    for pid, score, seconds, _ in game[-2]+game[-1]:
+                        row=totals[pid,(year-1)//5*5]
+                        row[0]+=score
+                        row[1]+=1
+                        row[2]+=score if seconds>=360 else 0
+                        row[3]+=int(seconds>=360)
+        bundled={(p['id'],p['era']) for p in self.data['roster']}
+        candidates={(p['id'],p['era']):p for p in self.index['players']}
+        self.assertTrue(bundled.isdisjoint(candidates))
+        self.assertEqual(bundled.union(candidates),set(totals))
+        self.assertEqual(len(totals),4195)
+        self.assertEqual(len({k[0] for k in totals}),2481)
+        self.assertEqual(sum(12.5<=s/n<=37.5 for s,n,_,_ in totals.values()),582)
+        self.assertEqual(sum(bool(m and 12.5<=a/m<=37.5) for _,_,a,m in totals.values()),611)
+        for k,p in candidates.items():
+            s,n,_,_=totals[k]
+            self.assertEqual((p['n'],p['ppg']),(n,round(s/n,4)))

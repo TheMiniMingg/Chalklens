@@ -1,46 +1,42 @@
-# Chalk Lens
+# Chalk Lens 1.9
 
-Open `build/ChalkLens.app` on the Mac. Look for **Lens 1.5**. **Preview** scores five pairs of sample cards using the text and positions generated with each page. It exercises the parser, scorer and badges without waiting for Vision or sharing a window. Use **Next** and **Previous** or the arrow keys to change pages. Close the sample with ⌘W to return.
+Open [Launch-Chalk-Lens.command](../Launch-Chalk-Lens.command) from the main checkout. If an earlier version is running, quit it between rounds and reopen. Check the version in the launcher. **Preview** uses sample text and positions, so it works before Vision is ready and cannot verify screen access.
 
-## Show percentages
+## Read a board
 
-1. Open the native **Chalkboard** app. Lens starts Vision with a bundled image. **OCR starting** can last over a minute on first use. Wait for **OCR ready** before timed play. Click **Show overlay** for automatic capture. On macOS 15.2 or newer you can also click **Choose window** directly and select Chalkboard in the macOS picker. On earlier versions, allow Lens under **System Settings → Privacy & Security → Screen & System Audio Recording** and reopen it if prompted.
-2. Keep Chalkboard in front with the line, player name, years, pace, defense and minutes visible together. Pause after scrolling so Lens can read the new cards.
-3. Reopen Lens to check its connection. **Hide controls** leaves the overlay running. Click **Stop overlay** or **◼ Lens** in the menu bar to stop. In automatic mode **◼ Lens · Waiting** means Lens will reconnect when the window returns. If a picker session ends, click **Show overlay** again to reconnect.
+- **Capture area** (⌘R) reads one rectangle. Include the line, names, years and three hints. Escape cancels. If you see **Area shortcut**, press ⌃⇧⌘4, drag around the cards, then choose **Paste**. For more of the same board, scroll and capture overlapping rows. Choose **New board** between rounds.
+- **Live overlay** follows the native Chalkboard window. Keep it in front and pause after scrolling. On macOS 15.2 or later, **Choose window** lets you share one window for the session. Use **◼ Lens** in the menu bar to stop. Lens processes images locally. It removes the temporary area selection after reading it and does not record audio or keep live frames.
+- **Open board** lets you add or edit cards and import screenshots with ⌘O. **Details** exposes the sample and sorting controls. **Database** (⌘D) opens the tracked game explorer.
 
-Lens identifies the native app by its bundle ID `com.taild`. Automatic mode uses its largest visible main window. Picker mode uses only the window you share. Names in other window titles cannot trigger capture. The labels hide when another app comes to the front. The overlay lets clicks pass through and processes frames locally without saving images or capturing audio. If the line is missing or ambiguous, Lens clears the percentages. **Waiting for line and cards** means the window is connected but the card details are incomplete. **No text detected** means Lens could not read any text in the frame. **Waiting for steady cards** means the board changed during a read. Lens ignores minor background animation and clears old percentages when the board changes. A dash means it could not produce an estimate for that card.
+The live list keeps up to ten recognized cards in first-seen order. Badges use only the current frame. **Last read** means the list is paused. A conflicting line pauses new scores for that round. Conflicting hints flag that player and exclude the row from **Stop & review cards**. Use **Reset** with the line visible if the first read was wrong or a board transition was missed. Reset rereads a stationary window too.
 
-**Results · waiting for next board** means Lens found the results or payout screen. Estimates return when the line and complete cards are visible. The controls hide automatically after the first usable estimate. If a connection stalls, stop it and use **Choose window**. If the launcher reports **OCR check failed**, try manual entry under **Open board**. The recognition test and macOS screen access are independent.
+Lens accepts a clipped name only when the first name and a sufficiently long prefix identify one player in that era. Check unresolved names manually. A dash can also mean missing hints, unavailable history or zero matching games. It never means a 0% rate.
 
-## Review a full board
+## Read a historical rate
 
-**Open board** shows up to ten players in board order. **Scan window** automatically finds the same app for a single snapshot. You can also paste with ⌘V, open screenshots from one round with ⌘O or add a player manually. If recognition is starting, the first screenshot waits in memory. Click **Cancel** to discard the import. Overlapping cards merge. Start **New board** between rounds, even when the line stays the same.
+By default, each regular-season appearance with recorded minutes counts once. The 2005–10 era spans 2005–06 through 2009–10. Points must exceed the line. Ties stay in the denominator. The displayed rate uses only games matching the player, era and all three reconstructed hints. PPG is a cross-check. Orange flags fewer than ten matches or a record of all or no clears. The eligible games and draw weights are unknown.
 
-Click a name to verify the reading, edit the card or inspect matching games. **Details** exposes the sample and sort controls. An amber dot flags fewer than ten exact matches.
+Click a player to see how each filter changes the count. Compare the rate without defense and with minutes alone. **Scoring** shows the point distribution and sample standard deviation, which measures variation in points. After a reveal, open **Check a revealed game** and enter its date to see the score and which filters passed. This lookup leaves the sample unchanged.
 
-## Interpret the number
+**Kobe Bryant, 2005–10, over 15.5.** Of 394 regular-season games, 115 had medium minutes, 39 also had medium pace and 13 also faced elite defense. All 13 cleared. Without the defense filter, 37 of 39 cleared. The [January 3, 2010 game](https://www.nba.com/game/0020900493/box-score) is in the database. Bryant scored 15 in 32:04. His minutes and the estimated 95.18 pace fit the card. Dallas rated 104.46, above the [elite cutoff of 103.6](https://helps.chalkboard.io/en/articles/18322281-rewind-reading-the-card), so the defense filter excluded this miss.
 
-The percentage estimates how often the player scored strictly above the line. A tie counts as a non-clear. The default sample includes regular-season appearances with recorded playing time and excludes known early exits. The five seasons use season-ending years, so 2020–25 spans 2020–21 through 2024–25.
+Across 279 checkable regular-season reveals, minutes agreed on 279, pace on 203 and defense on 255. All three agreed on **184 of 279**. These are retrospective checks of hint labels. They cannot establish the odds for a new draw. Defense uses season points allowed per 100 estimated possessions. The source rating agreed on 205 of 279. Rounding pace to tenths gave the same number of agreements as using full precision.
 
-Lens holds the player, era and minutes band fixed. Each step away from the displayed pace or opponent defense grade multiplies a game's weight by ⅔. The estimate requires an exact match and at least one game with a different grade. The game log shows the unweighted counts for exact matches. Chalkboard's eligible game pool and draw weights are unknown, so these historical estimates can differ from the actual draw probabilities.
+## Coverage and checks
 
-## Build and check
+The native app embeds 260 tracked player-era histories. A full checkout also packages 3,935 additional regular-season player-era histories for on-demand loading from the 25-season archive at Git revision `5d583a5`. Availability in this archive does not establish eligibility in Rewind. Duplicate names within an era can remain unresolved. Shallow builds without the archive and the standalone `build/ChalkLens.html` support the embedded roster only.
 
-Run from the repository root with Python 3, Git, the Swift compiler and a recent Mac SDK. The app targets macOS 14 or newer. The JavaScript tests use Node 24 with built-in SQLite.
+From the repository root, use Python 3.9+, Node 24+, Git and the Xcode command line tools. The main app requires macOS 14+. The combined Mac tests require macOS 15.2+.
 
 ```sh
-overlay/build.sh
-node --test overlay/check.cjs
-python3 -m unittest -v overlay.test_history
-node overlay/validate.cjs
+npm test
+python3 hint_audit.py
+npm run test:mac
+./Launch-Chalk-Lens.command --check
 ```
 
-Use the main checkout’s `build/ChalkLens.app` (bundle ID `design.minime.chalklens`). The older panel build uses `design.minime.chalklens.panel`, which macOS treats as a separate app. Both may appear under the same display name. Verify the connection in Lens itself. A Settings switch alone does not confirm that frames are arriving.
+Open `build/ChalkLensSelfTest.app` and click **Run check**. It reads its own window to test recognition, clipped names, conflicting inputs, delayed results, reset, reconnect and stop. Read the title or `$TMPDIR/lens-auto-check.log`. This does not verify a live Chalkboard permission grant.
 
-The build script leaves a valid, unchanged app in place. The default local signature is tied to a specific build, so a changed build may need a new window selection. To use an existing signing identity across builds, set `CHALK_LENS_SIGN_IDENTITY` to its name or certificate hash before building. The script does not create certificates or change privacy settings.
+For a local replay, put a frame in `build/lens-replay-test.png` and expected matched rates in `build/lens-replay-test.matched.json` as integer thousandths (208 means 20.8%). Run `CHALK_LENS_TEST_REPLAY=1 ./overlay/build.sh --check` before opening the self-test. This copies the pair into only the self-test bundle. Rerun `./overlay/build.sh --check` without the flag to remove the bundled copy.
 
-Keep the app in the checkout's `build` directory. For indexed players outside the bundled roster, Lens reads the requested seasons from the local Git archive at `5d583a5` and checks regular-season totals before using them. A shallow checkout may lack that archive. The standalone `build/ChalkLens.html` supports manual entry and the bundled roster only.
-
-For a native integration check on macOS 14.4 or newer, run `overlay/build.sh --check` and launch `build/ChalkLensSelfTest.app` and click **Run check**. It reads only its own sample window. It checks one-shot scans, live label alignment, window replacement, focus changes, empty screens and stopping. On macOS 15.2 or newer it also tests the selected-window stream with a continuously animated highlight. For a local replay, supply `build/lens-replay-test.png` and a matching `build/lens-replay-test.json` containing the expected rates in thousandths, such as `[137,280]` for 13.7% and 28.0%. These files stay outside the app and Git. The test uses its own window and cannot confirm the macOS grant for Chalkboard. Read the result in the window title or `build/lens-auto-check.log`.
-
-The validation script compares historical estimates on held-out games and seasons. It does not measure calibration on actual Rewind draws.
+The build preserves an unchanged signed app. A changed build can require a fresh window selection. Set `CHALK_LENS_SIGN_IDENTITY` to use an existing signing identity. The build leaves privacy settings unchanged.

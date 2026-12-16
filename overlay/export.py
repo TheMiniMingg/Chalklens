@@ -11,6 +11,9 @@ ROOT = HERE.parent
 OUT = ROOT / 'build'
 sys.path.insert(0, str(ROOT))
 import research
+from overlay import history
+import subprocess
+from zipfile import ZipFile
 
 
 def records(filename):
@@ -65,15 +68,21 @@ def export():
     thresholds = {int(row['start']): {key: float(value) for key, value in row.items() if key != 'start'}
                   for row in records(ROOT / 'inputs/nba_bands.csv')}
     assert all(era in thresholds for _, era in directory)
-    # Only names and keys go in the search index. No additional logs are stored.
-    index = [dict(id=int(r['player_id']), era=int(r['era']), name=r['name'],
-                  n=int(r['regular_games']), ppg=float(r['raw_ppg']))
-             for r in records(ROOT / 'reports/candidates.csv')
-             if (int(r['player_id']), int(r['era'])) not in directory]
+    # A full checkout can also resolve eras outside the published average
+    # band. Never publish names the app cannot load in a shallow checkout.
+    try:
+        with ZipFile(OUT/'league.zip','w') as package:
+            league = history.census(ROOT, package)
+    except subprocess.CalledProcessError:
+        print("Full archive unavailable. Only embedded histories will be searchable.", file=sys.stderr)
+        league = []
+    index = [p for p in league if (p['id'],p['era']) not in directory]
+    print("Lens player eras",len(directory),"embedded +",len(index),"on demand")
     reviews = [{key: r[key] for key in ('player_id', 'date', 'status')}
                for r in records(ROOT / 'inputs/reviews.csv')]
     (OUT / 'history-index.json').write_text(json.dumps(
-        dict(players=index, thresholds=thresholds, reviews=reviews), separators=(',', ':')))
+        dict(players=index, thresholds=thresholds, reviews=reviews,
+             defense=json.loads((ROOT / 'inputs/season_defense.json').read_text())), separators=(',', ':')))
     data = dict(roster=list(directory.values()), boards=boards, thresholds=thresholds,
                 candidates=[dict(id=p['id'], era=p['era'], name=p['name']) for p in index])
     payload = json.dumps(data, separators=(',', ':')).replace('<', r'\u003c')

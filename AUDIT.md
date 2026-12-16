@@ -1,4 +1,6 @@
-# Chalkboard audit · December 15, 2026
+# Chalkboard audit · Lens 1.5 · December 15, 2026
+
+This report documents the earlier build. See the [Lens 1.9 guide](overlay/README.md) for the current controls, scoring method and reveal checks.
 
 The audit covered the main checkout, both Mac apps, local video review, the research database, the explorer, historical estimates and the saved playtest. The two repeatable test commands passed 35 tests. Native window tests and replays ran separately. The updated Lens still needs a check on a fresh, live Chalkboard card screen.
 

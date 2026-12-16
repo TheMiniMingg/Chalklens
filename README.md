@@ -21,17 +21,17 @@ Build from the repository root with Xcode command line tools and Python 3.9 or n
 | [Chalk Lens](overlay/README.md) | `./overlay/build.sh` | `open build/ChalkLens.app` | 14+ |
 | Chalk Recorder | `./recorder/build.sh` | `open build/ChalkRecorder.app` | 15.2+ |
 
-**Chalk Lens** displays historical estimates over the visible cards. Open the copy in this checkout’s build folder. Look for **Lens 1.5** and wait for **OCR ready** before starting a timed round. The first read can take over a minute. Preview works while recognition starts. On macOS 15.2 or newer, you can use **Choose window** directly if automatic capture fails. Lens discards captured frames. See the [Lens guide](overlay/README.md) for connection states, scoring and tests.
+**Chalk Lens** displays the share of matching historical games above the line. Open [Launch-Chalk-Lens.command](Launch-Chalk-Lens.command) from this checkout. Look for **Lens 1.9**. Use **Capture area** for one snapshot, **Live overlay** to follow visible cards or **Database** to browse tracked games. The [Lens guide](overlay/README.md) explains how to verify a revealed game and why even a perfect historical record can miss.
 
 **Chalk Recorder** saves a silent video of the selected window for later review. Choose the Chalkboard window and wait for the timer. Click **Stop & save** or let the 30-minute limit end the session. Start a new session to continue. The recorder does not add rounds to the database automatically.
 
-Keep the apps under `build/` so the recorder saves to the ignored `recordings/` directory and Lens can use local Git history. The recorder build also produces `build/index-review`. Run `build/index-review recordings/<filename>.mp4 0.5 --ocr` with a finalized video filename to extract changed frames, timestamps and any recognized text beside the video. Omit `--ocr` for frames and timestamps only. An existing review directory stays intact. Use `--output path/to/new-folder` for a fresh review. If AVFoundation cannot decode a silent movie, add `--ffmpeg /absolute/path/to/ffmpeg` to use a local FFmpeg executable. A visual index can still be created if Vision is unavailable. Check for the OCR warning before relying on the JSON files.
+Keep the recorder under `build/` so it saves to the ignored `recordings/` directory. A full Git checkout lets the Lens build package the league archive for offline use. The recorder build also produces `build/index-review`. Run `build/index-review recordings/<filename>.mp4 0.5 --ocr` with a finalized video filename to extract changed frames, timestamps and any recognized text beside the video. Omit `--ocr` for frames and timestamps only. An existing review directory stays intact. Use `--output path/to/new-folder` for a fresh review. If AVFoundation cannot decode a silent movie, add `--ffmpeg /absolute/path/to/ffmpeg` to use a local FFmpeg executable. A visual index can still be created if Vision is unavailable. Check for the OCR warning before relying on the JSON files.
 
 ### Verify a checkout
 
 Run `npm test` from a full checkout with Node 24+ and Python 3.9+. This rebuilds the offline database and Lens export, verifies the saved reports and any local playtest recordings, and runs the model checks. It does not download data. On macOS 15.2+, run `npm run test:mac` to compile both apps, verify signatures and test the sample pages and index command.
 
-For live integration tests, open `build/ChalkLensSelfTest.app` and press **Run check**. Then open `build/ChalkRecorderSelfTest.app`. Each test captures only its own window. Recorder writes a short test video and review index under `build/recorder-test/`. Results appear in the titles and in `build/lens-auto-check.log` and `build/recorder-check.log`. The full [audit notes](AUDIT.md) describe what each test verifies.
+For live integration tests, open `build/ChalkLensSelfTest.app` and press **Run check**. Then open `build/ChalkRecorderSelfTest.app`. Each test captures only its own window. Recorder writes a short test video and review index under `build/recorder-test/`. Results appear in the titles and in `$TMPDIR/lens-auto-check.log` and `build/recorder-check.log`. See the [Lens guide](overlay/README.md) for current checks and the [earlier audit](AUDIT.md) for the 1.5 baseline.
 
 ## Start here
 
@@ -84,7 +84,7 @@ Use the first year of the era. RS is the default. PO separates playoffs. Play-in
 [Chalkboard's published guide](https://helps.chalkboard.io/en/articles/18322281-rewind-reading-the-card) supplies [the five sets of thresholds](inputs/nba_bands.csv). A threshold belongs to the higher numeric band. The app's middle defense label Med maps to Avg. Each historical game gets all three labels, including games never seen on a board.
 
 - Pace averages the two [estimated possession counts](https://sportsdata.io/help/basketball-formula-reference-guide) using FGA + 0.44 × FTA − offensive rebounds + turnovers, then scales by 48 / game minutes including overtime. Different possession definitions may shift a game across a threshold.
-- Defense uses the opponent's NBA regular-season defensive rating for that season, including when reviewing a playoff matchup. Lower is stronger.
+- Defense uses the opponent’s regular-season points allowed per 100 estimated possessions, including for playoff matchups. Lower is stronger. The database retains the source rating for comparison. Run `python3 hint_audit.py` after building to reproduce the [season ratings](inputs/season_defense.json) from the full archive and check agreement with revealed cards.
 - Minutes use the reported individual clock. The source may round values. Scores are never inferred from hint labels.
 
 [SportsDataverse hoopR NBA Stats](https://github.com/sportsdataverse/hoopR-nba-stats-data) supplies schedules, player and team boxes, team advanced season data and lineups. See the [season audit](reports/audit.csv) and [source hashes](inputs/sources.json). The import checks player totals against both team scores and schedules. Three unscored schedule entries have no usable game, including the [canceled Boston–Indiana game](https://pr.nba.com/pacers-celtics-game-canceled/). The current snapshot stores only the tracked player lines and their game context. League-wide source files are processed transiently unless KEEP_CACHE is set. To reproduce them, use Node 24+, npm install and npm run refresh. The importer checks each source file against its Git blob ID.
@@ -101,6 +101,6 @@ A verified appearance below six minutes would contradict a strict six-minute sam
 
 - build/nba.sqlite includes only tracked players and the sample views.
 - build/players.csv reports per-player sample counts, PPG, median, sample and population standard deviations, range and line counts.
-- build/combinations.csv includes all 27 combinations for each tracked era on the research sample. Empty cells have no estimated rate.
+- build/combinations.csv includes all 27 combinations for each tracked era across all regular-season appearances. Empty cells have no estimated rate.
 - build/watchlist.csv includes game logs for the tracked roster.
 - build/reveal_checks.csv tracks submitted observations. The other CSVs mirror the reports directory.

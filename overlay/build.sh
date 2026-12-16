@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source ./mac-bundle.sh
+[[ -f build/Chalkboard.html ]] || python3 research.py
 python3 overlay/export.py
 app="build/ChalkLens.app"
 mkdir -p build/modules
@@ -11,8 +12,8 @@ build/fixture --pages
 # A local signature is specific to one build. Never replace a valid app
 # when only the self-test changed or the packaged inputs are identical.
 identity="${CHALK_LENS_SIGN_IDENTITY:--}"
-sources=(overlay/Reader.swift overlay/ChalkboardWindow.swift overlay/Overlay.swift overlay/Scoring.swift overlay/Lens.swift)
-resources=(build/ChalkLens.html build/overlay-data.json overlay/model.cjs build/history-index.json overlay/history.py)
+sources=(overlay/AreaCapture.swift overlay/DatabaseWindow.swift overlay/Reader.swift overlay/ChalkboardWindow.swift overlay/Overlay.swift overlay/Scoring.swift overlay/Lens.swift)
+resources=(build/league.zip build/Chalkboard.html build/ChalkLens.html build/overlay-data.json overlay/model.cjs build/history-index.json overlay/history.py)
 stamp=build/.chalklens-build
 binary="$app/Contents/MacOS/ChalkLens"
 fingerprint=$(
@@ -40,10 +41,19 @@ if [[ "${1:-}" == "--check" ]]; then
     check="build/ChalkLensSelfTest.app"
     mkdir -p "$check/Contents/MacOS" "$check/Contents/Resources"
     cp build/test-pages/page-*.png build/overlay-data.json overlay/model.cjs "$check/Contents/Resources/"
+    # Include a local replay only on explicit opt-in, never in the main app.
+    for ext in png matched.json; do
+        name="lens-replay-test.$ext"
+        if [[ "${CHALK_LENS_TEST_REPLAY:-0}" == 1 ]]; then
+            cp "build/$name" "$check/Contents/Resources/$name"
+        else
+            rm -f "$check/Contents/Resources/$name"
+        fi
+    done
     sed -e 's/design.minime.chalklens/design.minime.chalklens.selftest/' -e 's/Chalk Lens/Chalk Lens Self Test/g' \
         -e 's/14\.0/14.4/' -e 's/<string>ChalkLens<\//<string>ChalkLensSelfTest<\//' overlay/Info.plist > "$check/Contents/Info.plist"
     swiftc -D STREAM_CHECK -parse-as-library -module-cache-path build/modules -target "$(uname -m)-apple-macos14.4" \
-        overlay/Reader.swift overlay/ChalkboardWindow.swift overlay/Overlay.swift overlay/Scoring.swift overlay/StreamCheck.swift -o "$check/Contents/MacOS/ChalkLensSelfTest"
+        overlay/AreaCapture.swift overlay/Reader.swift overlay/ChalkboardWindow.swift overlay/Overlay.swift overlay/Scoring.swift overlay/StreamCheck.swift -o "$check/Contents/MacOS/ChalkLensSelfTest"
     codesign --force --sign - "$check"
     codesign --verify --strict "$check"
     echo "Built $check"

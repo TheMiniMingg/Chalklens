@@ -5,7 +5,7 @@ import ScreenCaptureKit
 
 @available(macOS 14.4, *)
 @MainActor final class Check: NSObject, NSApplicationDelegate, NSWindowDelegate {
-    private static let log=Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("lens-auto-check.log")
+    private static let log=FileManager.default.temporaryDirectory.appendingPathComponent("lens-auto-check.log")
     private static var status=""
     static func note(_ text:String) {
         status+="\(Date()) \(text)\n"
@@ -15,7 +15,7 @@ import ScreenCaptureKit
     private var window = NSWindow(contentRect: NSRect(x:0,y:0,width:340,height:384),
                                   styleMask:[.titled,.closable], backing:.buffered, defer:false)
     private let content = NSImageView()
-    private let expected = [[867,883],[741,767],[886,951],[786,723],[904,925]]
+    private let expected = [[895,882],[875,733],[944,897],[800,800],[875,903]]
     private var lastRead = ""
     private var reads = 0
     private var active = true
@@ -60,8 +60,23 @@ import ScreenCaptureKit
 
     private func runCheck() async throws {
         let resources=Bundle.main.resourceURL!
+        // Exercise the same result path as a crosshair capture, without
+        // requesting desktop access or sending input to the user's apps.
+        let first=resources.appendingPathComponent("page-1.png")
+        guard case .selected(let selected) = AreaCapture.result(first,status:0),
+              case .failed = AreaCapture.result(first,status:1),
+              case .noImage = AreaCapture.result(resources.appendingPathComponent("absent.png"),status:0),
+              let captured=selected.cgImage(forProposedRect:nil,context:nil,hints:nil) else {
+            window.title="Area result handling failed"; return
+        }
         let scorer=try Scoring(modelURL:resources.appendingPathComponent("model.cjs"),
                                dataURL:resources.appendingPathComponent("overlay-data.json"))
+        guard try await checkClippedName(scorer) else {return}
+        let areaMarks=try scorer.score(boxes:await Reader.read(captured),extra:[],sample:"rs").marks
+        guard areaMarks.map({$0.over}) == [34,30], areaMarks.map({$0.n}) == [38,34] else {
+            window.title="Area OCR counts failed";return
+        }
+        Self.note("Area image, no image, failure and matched counts passed")
         typealias Sample=ChalkboardWindow.Candidate
         let target=ChalkboardWindow.bundleID
         let testFrame=window.frame
@@ -92,18 +107,27 @@ import ScreenCaptureKit
         let frozen=try await ChalkboardWindow.capture(test)
         Self.note("Recognizing snapshot")
         let result=try await Reader.read(frozen)
-        let initial=try scorer.score(boxes:result,extra:[],sample:"research").marks
-        guard initial.compactMap({$0.rate.map{Int(($0*1000).rounded())}})==expected.first else {
+        let initial=try scorer.score(boxes:result,extra:[],sample:"rs").marks
+        guard initial.map({$0.n}) == [38,34], initial.map({$0.over}) == [34,30],
+              initial.allSatisfy({$0.line == 15.5}),
+              initial.compactMap({$0.rate.map{Int(($0*1000).rounded())}})==expected.first else {
             window.title="Initial scan did not match";return
         }
         Self.note("Initial scan passed")
         // Model a focus change without taking the user's focus during the test.
+        var delayNext=false, delaying=false, stalePublished=false
         let live=Overlay(isForeground:{ [weak self] pid in
             pid == ProcessInfo.processInfo.processIdentifier && self?.active == true
         },analyze:{[weak self] boxes in
             self?.reads += 1
             self?.lastRead=boxes.compactMap{$0["t"] as? String}.joined(separator:" ")
-            return try scorer.score(boxes:boxes,extra:[],sample:"research").marks
+            if delayNext {
+                delayNext=false
+                delaying=true
+                try await Task.sleep(for:.milliseconds(550))
+                delaying=false
+            }
+            return try scorer.score(boxes:boxes,extra:[],sample:"rs").marks
         },exit:{ [weak self] reason in self?.window.title=reason ?? "Stream ended" })
         overlay=live
         var attempts=0
@@ -121,6 +145,20 @@ import ScreenCaptureKit
         }
         for (index,target) in expected.enumerated() {
             let start=reads
+            if index==1 {
+                // Make a newer page arrive while an older score is pending.
+                // The intervening page must never reach the live list.
+                live.accepted={ marks,_ in
+                    if marks.contains(where:{$0.card.name=="Joel Embiid"}) {stalePublished=true}
+                }
+                delayNext=true
+                content.image=NSImage(contentsOf:resources.appendingPathComponent("page-5.png"))
+                for _ in 0..<150 {
+                    if delaying {break}
+                    try await Task.sleep(for:.milliseconds(40))
+                }
+                guard delaying,badges.marks.isEmpty else {window.title="Stale badges during read";return}
+            }
             if index==2 {
                 // Replace the actual window and ID while the watcher stays up.
                 let old=window
@@ -153,6 +191,21 @@ import ScreenCaptureKit
                 window.title="Page \(index+1) · \(live.diagnostic) · \(attempts) searches · \(seen.count) windows · \(reads) reads · \(badges.marks.count) marks · visible \(live.panel.isVisible) · aligned \(live.panel.frame.equalTo(window.frame)) · \(lastRead)"
                 return
             }
+            if index==1 {
+                guard !stalePublished else {window.title="Stale page published";return}
+                live.accepted=nil
+                Self.note("Interrupted page discarded before drawing and publishing")
+                live.resetBoard()
+                guard badges.marks.isEmpty else {window.title="Reset retained marks";return}
+                for _ in 0..<60 {
+                    if !badges.marks.isEmpty {break}
+                    try await Task.sleep(for:.milliseconds(100))
+                }
+                guard badges.marks.compactMap({$0.rate.map{Int(($0*1000).rounded())}})==target else {
+                    window.title="Static board reset failed";return
+                }
+                Self.note("Static board reread after reset")
+            }
         }
         guard seen.count==2 else {window.title="Missing replacement window";return}
         // The board's one-shot scan must find the same two cards as the live stream.
@@ -161,7 +214,7 @@ import ScreenCaptureKit
               Int(source.windowID)==window.windowNumber else {window.title="Scan target missing";return}
         let snapshot=try await ChalkboardWindow.capture(source)
         let boxes=try await Reader.read(snapshot)
-        let once=try scorer.score(boxes:boxes,extra:[],sample:"research").marks
+        let once=try scorer.score(boxes:boxes,extra:[],sample:"rs").marks
         guard once.compactMap({$0.rate.map{Int(($0*1000).rounded())}})==expected.last else {
             window.title="Scan did not match live results";return
         }
@@ -198,6 +251,69 @@ import ScreenCaptureKit
         window.title="Passed · 10 rates, scan, reconnect, stop"
     }
 
+    // Recreate the reported text, without shipping screenshots. The line is
+    // a test input for Giannis. Only Kobe's original line was documented.
+    private func checkClippedName(_ scorer:Scoring) async throws -> Bool {
+        let canvas=NSImage(size:NSSize(width:576,height:650))
+        canvas.lockFocus()
+        NSColor.black.setFill()
+        NSRect(x:0,y:0,width:576,height:650).fill()
+        func label(_ s:String,_ x:Int,_ y:Int,_ size:CGFloat=19) {
+            (s as NSString).draw(at:NSPoint(x:x,y:650-y),withAttributes:[
+                .font:NSFont.systemFont(ofSize:size,weight:.semibold),.foregroundColor:NSColor.white])
+        }
+        label("Line to beat",228,115,21)
+        label("15.5 pts",224,175,30)
+        for (i,name) in ["Kobe Bryant","Giannis Antetokou..."].enumerated() {
+            let x=35+274*i
+            label(name,x,381,21)
+            label(i==0 ? "2005 - 2010" : "2015 - 2020",x,412)
+            label("Pace",x,456)
+            label(i==0 ? "Med" : "Slow",x+151,456)
+            label("Opp Def",x,498)
+            label("Elite",x+151,498)
+            label("Minutes",x,540)
+            label(i==0 ? "Med" : "High",x+151,540)
+        }
+        canvas.unlockFocus()
+        guard let image=canvas.cgImage(forProposedRect:nil,context:nil,hints:nil) else {return false}
+        let boxes=try await Reader.read(image)
+        let scored=try scorer.score(boxes:boxes,extra:[],sample:"rs").marks
+        guard scored.map({$0.card.pid}) == [977,203507], scored.map({$0.n}) == [13,37],
+              scored.map({$0.over}) == [13,29], scored[0].right<0.5, scored[1].left>0.5 else {
+            Self.note("Case OCR: " + boxes.compactMap{$0["t"] as? String}.joined(separator:" "))
+            window.title="Clipped name or case counts failed";return false
+        }
+        func frame(_ round:Int) -> [[String:Any]] { [["t":"Round \(round) for 5.5x"]] }
+        func target(_ line:Double) -> Mark {
+            let m=scored[0]
+            return Mark(card:m.card, reason:nil,left:m.left,right:m.right,y:m.y,height:m.height,
+                        rate:m.rate,line:line,over:m.over,n:m.n)
+        }
+        var board=LiveBoard()
+        guard board.accept([target(27.5)],boxes:frame(7)).count==1,
+              board.accept([target(21.5)],boxes:frame(7)).isEmpty,board.warning != nil,
+              board.accept([target(27.5)],boxes:frame(7)).count==1,
+              board.accept([target(21.5)],boxes:frame(8)).count==1,
+              board.accept(scored,boxes:[["t":"GAME OVER"]]).isEmpty,
+              board.accept(scored,boxes:frame(1)).count==2 else {
+            window.title="Line or round reset failed";return false
+        }
+        let misread=boxes.map { b -> [String:Any] in
+            var b=b
+            if b["t"] as? String == "Elite" && (b["x"] as? CGFloat ?? 1)<0.5 {b["t"]="Weak"}
+            return b
+        }
+        let conflict=try scorer.score(boxes:misread,extra:[],sample:"rs").marks
+        let safe=board.accept(conflict,boxes:frame(1))
+        guard safe.count==2,safe[0].rate==nil,safe[0].reason=="Check hints",safe[1].n==37,
+              board.accept(scored,boxes:frame(1)).first?.n==13 else {
+            window.title="Hint conflict check failed";return false
+        }
+        Self.note("Clipped Giannis, Kobe, line and hint conflicts passed")
+        return true
+    }
+
     // Use a filter for our own window to test the selected-window path
     // without opening the OS picker or capturing another application's UI.
     @available(macOS 15.2, *)
@@ -206,16 +322,16 @@ import ScreenCaptureKit
         var status=""
         let selected=Overlay(isForeground:{ $0 == ProcessInfo.processInfo.processIdentifier },
             status:{ message,read in if read {status=message} },
-            analyze:{boxes in try scorer.score(boxes:boxes,extra:[],sample:"research").marks},
+            analyze:{boxes in try scorer.score(boxes:boxes,extra:[],sample:"rs").marks},
             exit:{reason in status=reason ?? "Stopped"})
         overlay=selected
         defer {selected.stop()}
-        let folder=Bundle.main.bundleURL.deletingLastPathComponent()
+        let folder=Bundle.main.resourceURL!
         let fixture=folder.appendingPathComponent("lens-replay-test.png")
-        let useReplay=FileManager.default.fileExists(atPath:fixture.path)
+        let useReplay=FileManager.default.fileExists(atPath:fixture.path) && FileManager.default.fileExists(atPath:fixture.deletingPathExtension().appendingPathExtension("matched.json").path)
         var rates=expected[0]
         if useReplay {
-            let json=fixture.deletingPathExtension().appendingPathExtension("json")
+            let json=fixture.deletingPathExtension().appendingPathExtension("matched.json")
             rates=try JSONDecoder().decode([Int].self,from:Data(contentsOf:json))
             content.image=NSImage(contentsOf:fixture)
             guard let image=content.image,!rates.isEmpty else {window.title="Invalid replay test";return false}
