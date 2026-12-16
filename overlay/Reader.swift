@@ -2,16 +2,24 @@ import Vision
 import ImageIO
 
 enum Reader {
-    static func round(in boxes:[[String:Any]]) -> Int? {
-        let text=boxes.compactMap { $0["t"] as? String }.joined(separator:" ")
-        guard let range=text.range(of:#"\bround\s*([1-8])\b"#,options:[.regularExpression,.caseInsensitive]) else {return nil}
-        return Int(text[range].suffix(1))
+    enum Round: Equatable {
+        case missing, ambiguous, known(Int)
+    }
+
+    static func round(in boxes:[[String:Any]]) -> Round {
+        let text=boxes.compactMap { $0["t"] as? String }.joined(separator:" ").lowercased()
+        let matches=text.matches(of:#/\bround\s*([1-8])\b/#)
+        let labels=text.matches(of:#/\bround(?=\b|\d)/#)
+        guard !labels.isEmpty else {return .missing}
+        let numbers=Set(matches.compactMap {Int($0.1)})
+        guard matches.count==labels.count,numbers.count==1,let n=numbers.first else {return .ambiguous}
+        return .known(n)
     }
 
     static func hint(for boxes:[[String:Any]]) -> String {
         let text=boxes.compactMap { $0["t"] as? String }.joined(separator:" ").lowercased()
         if text.isEmpty {return "No text detected"}
-        if text.range(of:#"round\s*\d+\s*(cleared|winners)|current payout|players cleared|just missed|game over|play again|game in progress|skip to 4th quarter"#,
+        if text.range(of:#"round\s*\d+\s*(cleared|winners)|\b(results|winners)\b|current payout|players cleared|just missed|game over|play again|game in progress|skip to 4th quarter"#,
                       options:.regularExpression) != nil {
             return "Results · waiting for next board"
         }

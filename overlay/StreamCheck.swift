@@ -226,7 +226,7 @@ import ScreenCaptureKit
         guard live.panel.isVisible else {window.title="Failed to restore";return}
         // Vision reads the window title too. Test a results screen with
         // text but no cards, followed by a genuinely empty window.
-        for (title,hint) in [("Results","Waiting for line and cards"),("","No text detected")] {
+        for (title,hint) in [("Results","Results · waiting for next board"),("","No text detected")] {
             window.title=title
             content.image=nil
             var cleared=false
@@ -310,6 +310,26 @@ import ScreenCaptureKit
               board.accept(scored,boxes:frame(1)).first?.n==13 else {
             window.title="Hint conflict check failed";return false
         }
+        // Feed the same recognized cards through the production parser and
+        // round state, changing only the OCR fragments under test.
+        let body=boxes.filter { (($0["y"] as? CGFloat) ?? 0)>0.4 }
+        let payout=body+[["t":"Line to beat 2X","x":0.39,"y":0.1,"w":0.22,"h":0.04]]
+        let falseLine=try scorer.score(boxes:payout,extra:[],sample:"rs").marks
+        var scroll=LiveBoard()
+        let missingHeader=[[String:Any]]()
+        guard falseLine.isEmpty, scroll.accept(falseLine,boxes:frame(1)).isEmpty,
+              scroll.accept(scored,boxes:frame(1)).count==2,
+              scroll.accept([conflict[0]],boxes:missingHeader).first?.rate != nil,
+              scroll.accept([scored[0]],boxes:missingHeader).first?.rate != nil,
+              scroll.accept([conflict[0]],boxes:frame(2)).first?.rate != nil,
+              scroll.accept(scored,boxes:frame(2)+frame(3)).isEmpty,
+              scroll.accept(scored,boxes:[["t":"Round ?"]]).isEmpty,
+              scroll.accept(scored,boxes:frame(3)).count==2,
+              scroll.accept(scored,boxes:[["t":"Results"]]).isEmpty,
+              scroll.accept(conflict,boxes:frame(3)).first?.rate != nil else {
+            window.title="Payout or missing round carried stale state"; return false
+        }
+        Self.note("Rejected payout and mixed headers, isolated same-line rounds")
         Self.note("Clipped Giannis, Kobe, line and hint conflicts passed")
         return true
     }

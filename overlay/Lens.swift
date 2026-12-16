@@ -16,7 +16,6 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
     private var pinned = true
     private var pickerSession: AnyObject?
     private var scorer: Scoring?
-    private var sample="rs"
     private var session = UUID()
     private var showingDetails=false
     private var pending: UUID?
@@ -216,7 +215,6 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
             setDetails(body["value"] as? Bool == true)
         case "preview":
             guard overlay == nil && pickerSession == nil else {return}
-            sample = body["sample"] as? String ?? "rs"
             let pages=(1...5).compactMap { index -> Overlay.PreviewPage? in
                 guard let url=Bundle.main.url(forResource:"Preview-\(index)",withExtension:"png"),
                       let image=NSImage(contentsOf:url),
@@ -241,7 +239,6 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
             focusChalkboard()
         case "attach","choose":
             guard overlay == nil && pickerSession == nil && !scanning else {return}
-            sample=body["sample"] as? String ?? "rs"
             if action == "choose", #available(macOS 15.2, *) {
                 chooseWindow()
             } else {showLive()}
@@ -324,14 +321,15 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
             scorer=try Scoring(modelURL:model,dataURL:data)
         }
         guard let scorer else {throw CocoaError(.fileReadUnknown)}
-        var result=try scorer.score(boxes:boxes,extra:[],sample:sample)
+        // The editable board's sample belongs to manual review only.
+        var result=try scorer.score(boxes:boxes,extra:[],sample:"rs")
         let keys=result.missing
         if (1...10).contains(keys.count),keys.allSatisfy({$0.count==2}),
            let helper=Bundle.main.url(forResource:"history",withExtension:"py") {
             let argument=String(decoding:try JSONEncoder().encode(keys),as:UTF8.self)
             let extra=await Self.history(helper,argument)
             if !extra.isEmpty && !Task.isCancelled {
-                result=try scorer.score(boxes:boxes,extra:extra,sample:sample)
+                result=try scorer.score(boxes:boxes,extra:extra,sample:"rs")
             }
         }
         return result.marks
@@ -358,12 +356,13 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
 
     private func publish(_ marks:[Mark], boxes:[[String:Any]]) {
         // No raw OCR text, pixels or history are copied to the live list.
-        let round=Reader.round(in:boxes)
+        let round:Int
+        if case .known(let number)=Reader.round(in:boxes) {round=number} else {round=0}
         let reset=Reader.hint(for:boxes).hasPrefix("Results")
         guard let data=try? JSONEncoder().encode(marks),
               let rows=try? JSONSerialization.jsonObject(with:data) else {return}
         web.callAsyncJavaScript("window.liveFrame(rows,number,reset)",
-            arguments:["rows":rows,"number":round ?? 0,"reset":reset],
+            arguments:["rows":rows,"number":round,"reset":reset],
             in:nil,in:.page,completionHandler:nil)
     }
 

@@ -21,7 +21,7 @@ Build from the repository root with Xcode command line tools and Python 3.9 or n
 | [Chalk Lens](overlay/README.md) | `./overlay/build.sh` | `open build/ChalkLens.app` | 14+ |
 | Chalk Recorder | `./recorder/build.sh` | `open build/ChalkRecorder.app` | 15.2+ |
 
-**Chalk Lens** displays the share of matching historical games above the line. Open [Launch-Chalk-Lens.command](Launch-Chalk-Lens.command) from this checkout. Look for **Lens 1.9**. Use **Capture area** for one snapshot, **Live overlay** to follow visible cards or **Database** to browse tracked games. The [Lens guide](overlay/README.md) explains how to verify a revealed game and why even a perfect historical record can miss.
+**Chalk Lens** displays the share of matching historical games above the line. Open [Launch-Chalk-Lens.command](Launch-Chalk-Lens.command) from this checkout. Look for **Lens 1.9.1**. Use **Capture area** for one snapshot, **Live overlay** to follow visible cards or **Database** to browse tracked games. The [Lens guide](overlay/README.md) explains how to verify a revealed game and why even a perfect historical record can miss.
 
 **Chalk Recorder** saves a silent video of the selected window for later review. Choose the Chalkboard window and wait for the timer. Click **Stop & save** or let the 30-minute limit end the session. Start a new session to continue. The recorder does not add rounds to the database automatically.
 

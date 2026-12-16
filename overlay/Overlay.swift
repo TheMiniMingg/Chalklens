@@ -32,9 +32,18 @@ struct LiveBoard {
             self=LiveBoard()
             return []
         }
-        if let number=Reader.round(in:boxes) {
-            if let round, number != round {self=LiveBoard()}
+        // Only a positively identified round can carry state across frames.
+        // A missing header still permits independent scoring of the visible cards.
+        switch Reader.round(in:boxes) {
+        case .known(let number):
+            if round != number {self=LiveBoard()}
             round=number
+        case .missing:
+            self=LiveBoard()
+        case .ambiguous:
+            self=LiveBoard()
+            warning="Conflicting round labels"
+            return []
         }
         warning=nil
         guard let target=marks.first?.line else {return []}

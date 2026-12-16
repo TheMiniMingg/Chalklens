@@ -1,4 +1,4 @@
-# Chalk Lens 1.9
+# Chalk Lens 1.9.1
 
 Open [Launch-Chalk-Lens.command](../Launch-Chalk-Lens.command) from the main checkout. If an earlier version is running, quit it between rounds and reopen. Check the version in the launcher. **Preview** uses sample text and positions, so it works before Vision is ready and cannot verify screen access.
 
@@ -8,7 +8,11 @@ Open [Launch-Chalk-Lens.command](../Launch-Chalk-Lens.command) from the main che
 - **Live overlay** follows the native Chalkboard window. Keep it in front and pause after scrolling. On macOS 15.2 or later, **Choose window** lets you share one window for the session. Use **◼ Lens** in the menu bar to stop. Lens processes images locally. It removes the temporary area selection after reading it and does not record audio or keep live frames.
 - **Open board** lets you add or edit cards and import screenshots with ⌘O. **Details** exposes the sample and sorting controls. **Database** (⌘D) opens the tracked game explorer.
 
-The live list keeps up to ten recognized cards in first-seen order. Badges use only the current frame. **Last read** means the list is paused. A conflicting line pauses new scores for that round. Conflicting hints flag that player and exclude the row from **Stop & review cards**. Use **Reset** with the line visible if the first read was wrong or a board transition was missed. Reset rereads a stationary window too.
+**Live and Preview use all regular-season appearances.** Finishers and other sample filters apply only while reviewing a board. **Stop & review cards** opens the live sample so the counts agree.
+
+Lens combines up to ten players across scrolls only while it can read the same round number and line. A missing round limits the list to the current frame. A changed round, conflicting round labels or a results screen clears the previous list. If a new run has the same round number and line and you skipped the results screen, press **Reset** to reread the board.
+
+Keep the points line and each named hint visible. Lens rejects payout text, broken numbers, duplicate labels and missing hints. A conflicting line pauses scoring. **Last read** marks a paused list, and review stays disabled until a usable frame arrives. Use **Reset** if the first read was wrong. A clearly formatted OCR error can still look like a valid line or hint.
 
 Lens accepts a clipped name only when the first name and a sufficiently long prefix identify one player in that era. Check unresolved names manually. A dash can also mean missing hints, unavailable history or zero matching games. It never means a 0% rate.
 

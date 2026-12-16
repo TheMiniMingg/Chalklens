@@ -136,26 +136,57 @@ const Chalk = (() => {
     return m && +m[1]+5===(m[2].length===2 ? 2000 : 0)+Number(m[2]) ? Number(m[1]) : null;
   }
   const lineLabel=/\b(?:go\s+over|over|(?:points?|pts?|line)(?:\s+to\s+beat)|line|target(?:\s+line)?)\b/i;
-  function lineValues(s) {
-    const pattern=new RegExp(lineLabel.source+String.raw`\s*[:=–]?\s*(\d{1,3}(?:[.,]\d+)?)(?![\d.]|\s*[-–—/]\s*\d)`, 'gi');
-    return [...s.matchAll(pattern)].map(m=>Number(m[1].replace(',','.'))).filter(validLine);
+  // Match the entire value, never a numeric prefix of a payout or broken decimal.
+  function points(text) {
+    const m=text.trim().match(/^(\d{1,3}(?:[.,][05])?)(?:\s*(?:pts?\.?|points?))?$/i);
+    const n=m ? Number(m[1].replace(',','.')) : null;
+    return validLine(n) ? n : null;
   }
   function resolveLines(values) {
     const lines=new Set(values);
-    return {line:lines.size===1 ? [...lines][0] : null,conflict:lines.size>1};
+    const conflict=lines.has(null) || lines.size>1;
+    return {line:!conflict && lines.size===1 ? [...lines][0] : null,conflict};
+  }
+  function lineReading(text, below) {
+    const match=lineLabel.exec(text);
+    if(!match)return [];
+    const tail=text.slice(match.index+match[0].length).replace(/^\s*[:=–]?\s*/,'');
+    if(!tail && below)return [below()];
+    return [points(tail)];
+  }
+  function lineBelow(label,items) {
+    // A bare numeric box and another nearby fragment ("2" + "X", "15" +
+    // ".5", or two different values) are not an unambiguous points label.
+    const nearby=items.filter(v=>v.cy>label.cy && v.cy-label.cy<5*label.h &&
+      Math.abs(v.cx-label.cx)<Math.max(label.w*.9,.05) &&
+      /^(?:[.,]?\d|[x×]|[.,]$)/i.test(v.t)).sort((a,b)=>a.cy-b.cy);
+    if(!nearby.length || (nearby[1] && nearby[1].cy-nearby[0].cy<=label.h))return null;
+    const value=nearby[0];
+    if(items.some(b=>/ppg/i.test(b.t) && Math.abs(b.cx-value.cx)<label.w*.6 &&
+        Math.abs(b.cy-value.cy)<2.5*label.h))return null;
+    return points(value.t);
   }
   function grade(s,key) {
     const word=norm(s);
     if (['medium','med','avg','average'].includes(word)) return bands[key][1];
     return bands[key].find(v=>norm(v)===word) || null;
   }
-  function hints(s) {
+  function hints(s,fromImage=false) {
+    const empty={pace:null,defense:null,minutes:null};
     const hits=s.match(/\b(slow|medium|med|fast|weak|elite|avg|average|low|high)\b/gi)||[];
-    const fields=[/\bpace\W+(\w+)/i,/\bdef(?:ense)?\W+(\w+)/i,/\bmin(?:utes|s)?\W+(\w+)/i];
-    const labeled=Object.fromEntries(Object.keys(bands).map((k,i)=>[k,grade(s.match(fields[i])?.[1],k)]));
-    if (hits.length>3) return {pace:null,defense:null,minutes:null};
-    if (hits.length<3 || Object.values(labeled).every(Boolean)) return labeled;
-    return Object.fromEntries(Object.keys(bands).map((k,i)=>[k,grade(hits[i],k)]));
+    const labels=[...s.matchAll(/\b(pace|def(?:ense)?|min(?:utes|s)?)\b/gi)];
+    // Only explicitly pasted shorthand can use a positional triple.
+    if(!labels.length && !fromImage && hits.length===3)
+      return Object.fromEntries(Object.keys(bands).map((k,i)=>[k,grade(hits[i],k)]));
+    if(labels.length!==3 || hits.length!==3)return empty;
+    const result={};
+    for(const m of labels) {
+      const key=/^p/i.test(m[0])?'pace':/^d/i.test(m[0])?'defense':'minutes';
+      const value=s.slice(m.index+m[0].length).match(/^\W+(\w+)/)?.[1];
+      if(key in result || !grade(value,key))return empty;
+      result[key]=grade(value,key);
+    }
+    return result;
   }
   function ppgValue(s) {
     const values=[...s.matchAll(/\b(\d{1,2}[.,]\d)\b/g)].map(m=>Number(m[1].replace(',','.'))).filter(n=>n>=0 && n<60);
@@ -175,7 +206,8 @@ const Chalk = (() => {
       const rest=row.slice(m.index+m[0].length);
       cards.push(makeCard(roster,name,readEra(row),ppgValue(rest)??(/ppg/i.test(prefix)?ppgValue(prefix):null),hints(rest.replace(/avg\.?\s*ppg/gi,''))));
     }
-    return {cards,...resolveLines(lineValues(text))};
+    const rows=text.split(/\r?\n/);
+    return {cards,...resolveLines(rows.flatMap((row,i)=>lineReading(row,()=>points(rows[i+1]||''))))};
   }
 
   // Vision boxes use top-left coordinates normalized to image size. Anchor on each
@@ -191,21 +223,14 @@ const Chalk = (() => {
       }
       row.push(b);
     }
-    const lines=new Set();
-    for (const b of items) {
-      const direct=lineValues(b.t);
-      for (const n of direct) lines.add(n);
-      if (/^(?:(?:line|points?|pts?)\s+to\s+beat|target(?: line)?|go over)[: ]*$/i.test(b.t) && !direct.length) {
-        const value=items.filter(v=>/^\s*\d{1,2}(?:[.,]\d)?(?:\s*(?:pts?|points))?$/i.test(v.t)
-          && v.cy>b.cy && v.cy-b.cy<5*b.h && Math.abs(v.cx-b.cx)<Math.max(b.w*.9,.05))
-          .sort((a,c)=>a.cy-c.cy);
-        // Never silently choose the leftmost of two competing amounts.
-        for (const candidate of value) {
-          if (candidate.cy-value[0].cy>b.h) break;
-          lines.add(Number(candidate.t.match(/\d+(?:[.,]\d)?/)[0].replace(',','.')));
-        }
-      }
-    }
+    const lines=items.flatMap(b=>{
+      const reading=lineReading(b.t,()=>lineBelow(b,items));
+      if(!reading.length)return [];
+      // Vision may separate a multiplier suffix or a decimal from a merged label.
+      if(items.some(v=>v!==b && Math.abs(v.cy-b.cy)<b.h*.75 &&
+          Math.abs(v.x-(b.x+b.w))<b.h*2 && /^(?:[x×]$|[.,]?\d)/i.test(v.t)))return [null];
+      return reading;
+    });
     const cards=[], anchors=[];
     // A pinned line can cover the top half of a card as it scrolls in.
     const headerBottom=Math.max(0,...items.filter(x=>/line to beat|next payout|make [12] picks?/i.test(x.t))
@@ -252,7 +277,7 @@ const Chalk = (() => {
         // Keep them separate from saved/imported cards and ignore cropped rows.
         const edge=phone ? (seam===.5 ? (column===0 ? .455 : .93) : Math.min(right-.015,b.x+.83*spacing)) : Math.min(right-.015,b.cx+.31);
         anchors.push({left:b.x+b.w+.012,right:edge,y:b.cy,height:b.h});
-        cards.push(makeCard(roster,name,readEra(b.t),ppg ? ppgValue(ppg.t) : null,hints(text),true));
+        cards.push(makeCard(roster,name,readEra(b.t),ppg ? ppgValue(ppg.t) : null,hints(text,true),true));
       }
     }
     return {cards,anchors,...resolveLines(lines)};
@@ -263,7 +288,7 @@ const Chalk = (() => {
     const empty={marks:[],missing:[]};
     if(conflict || !validLine(line) || !cards.length || cards.length>10) return empty;
     // A result sheet can leave a previous line and card text visible underneath.
-    if(/\b(?:round\s*\d+\s*(?:cleared|winners)|players cleared|just missed|current payout|game over|play again|game in progress|skip to 4th quarter)\b/i.test(boxes.map(b=>b.t).join(' ')))return empty;
+    if(/\b(?:round\s*\d+\s*(?:cleared|winners)|results|winners|players cleared|just missed|current payout|game over|play again|game in progress|skip to 4th quarter)\b/i.test(boxes.map(b=>b.t).join(' ')))return empty;
     if(merge([],cards).conflicts)return empty;
     const marks=[], complete=[];
     for(const [i,c] of cards.entries()) {

@@ -324,7 +324,7 @@ function edit(i) {
 }
 function how() {
   startSheet('How it works',
-    (bridge?'<h3>Capture one board</h3><p>Use Capture area or press Control + Shift + Command + 4, drag around the cards and line, then click Paste. Open saved images with ⌘O. Scroll and repeat for the same round. Choose New board before the next round.</p><p>Live overlay follows the shared Chalkboard window. Scroll and pause to collect cards. Each frame needs a line and complete cards. A missing or doubtful average is marked Check PPG. It does not affect the rate. Reset the list between boards if the line repeats. It never clicks, selects players, records video or saves rounds.</p>':'')+
+    (bridge?'<h3>Capture one board</h3><p>Use Capture area or press Control + Shift + Command + 4, drag around the cards and line, then click Paste. Open saved images with ⌘O. Scroll and repeat for the same round. Choose New board before the next round.</p><p>Live overlay follows the shared Chalkboard window. Scroll and pause to collect cards. Each frame needs a line and complete cards. A missing or doubtful average is marked Check PPG. It does not affect the rate. Live uses all regular-season games. The sample filter applies only in review. An unreadable round limits the list to this frame. Reset between boards if the line and round repeat. It never clicks, selects players, records video or saves rounds.</p>':'')+
     '<h3>Matched rate</h3><p>Count games strictly over the line and divide by all games matching the player, era, pace, opponent defense and minutes. Ties stay in the denominator. All regular-season appearances are included by default. Overall ignores the three hints. Orange flags fewer than 10 matches or all or no clears. A dash means no rate.</p>'+
     '<h3>What the hints mean</h3><p>We interpret 2015–2020 as the 2015–16 through 2019–20 seasons. Pace uses estimated possessions per 48 minutes. Defense uses the opponent’s regular-season defensive rating. Med defense maps to Avg. Minutes are actual playing time. PPG is context only.</p>'+
     '<div class="warning">The app’s eligible games and draw weights are unknown. Of 279 revealed cards, minutes agreed on 279, pace on 203, reconstructed defense on 255 and all three on 184. The board guarantees winners. Historical frequencies can differ from draw odds.</div>'+
@@ -523,29 +523,32 @@ $('clearLive').onclick=()=>{
 };
 const reviewable=()=>liveCards.filter(r=>r.reason!=='Check hints');
 $('reviewLive').onclick=()=>{
-  if(mode!=='live'||!reviewable().length)return;
+  if(mode!=='live'||$('reviewLive').disabled||!reviewable().length)return;
   reviewing=true;
   bridge.postMessage({action:'stopOverlay'});
 };
 window.liveFrame=(rows,round,reset)=>{
   if(mode!=='live'||reviewing)return;
-  if(reset || (round && liveRound && round!==liveRound))clearLive();
+  // Never bridge an unidentified frame, even when the next line is identical.
+  if(reset || !round || round!==liveRound)clearLive();
   // Unknown labels (including payout text) never consume a slot. A
   // recognized card can legitimately have zero matches or missing history.
   const original=rows.length;
   rows=rows.filter(r=>r.card?.pid && C.findPlayer(directory,r.card.name,r.card.era)?.id===r.card.pid);
   const skipped=original-rows.length;
   if(reset || !rows.length){
-    // A partial scroll or single OCR miss must not hide an entire board.
-    // The overlay itself has already removed every previous badge.
-    $('liveRows').hidden=!liveCards.length;
-    $('reviewLive').disabled=!reviewable().length;
+    // Keep verified history in memory through a same-round scroll, but
+    // never display or export old rates while the current read is invalid.
+    $('liveRows').hidden=true;
+    $('reviewLive').disabled=true;
     $('liveTitle').textContent=liveCards.length?
       'Last read · '+liveCards.length+' / 10 · >'+liveLine+' · paused':skipped?'Check name or years · no verified player':'Show the line, name, years and all hints';
     return;
   }
   const target=rows[0].line;
   if(!C.validLine(target)||rows.some(r=>r.line!==target)||(liveLine!=null && liveLine!==target)){
+    $('liveRows').hidden=true;
+    $('reviewLive').disabled=true;
     $('liveTitle').textContent='Line changed · last read >'+liveLine+' · check or reset';
     return;
   }
@@ -574,7 +577,7 @@ window.liveFrame=(rows,round,reset)=>{
   $('reviewLive').disabled=!reviewable().length;
   const ready=liveCards.filter(r=>r.n>0).length;
   $('liveTitle').textContent=liveCards.length+' / 10 seen · >'+target+' · '+ready+' rated'+
-    (overflow?' · check board':reviewable().length<liveCards.length?' · check hints':skipped?' · check name':liveRound?' · R'+liveRound:'');
+    (overflow?' · check board':reviewable().length<liveCards.length?' · check hints':skipped?' · check name':liveRound?' · R'+liveRound:' · current frame only');
   $('liveRows').innerHTML=liveCards.map(({card:c,over,n,rate,reason})=>
     '<div class="liveRow"><div><b>'+esc(c.name)+'</b><small>'+C.eraLabel(c.era)+' · '+(c.ppg==null?'Check PPG':num(c.ppg)+' PPG')+' · '+
     [c.pace,c.defense,c.minutes].map(esc).join('/')+'</small></div>'+
@@ -598,12 +601,12 @@ window.overlayEnded=(notice='',needsAccess=false,choose=false)=>{
   $('summary').classList.remove('active');
   $('attach').textContent=manual?'Live overlay · Choose window…':'Live overlay';
   $('preview').textContent='Preview';
-  $('notice').textContent=notice || ($('sample').value==='rs'?'':'Sample · '+C.samples[$('sample').value]);
+  $('notice').textContent=notice || ($('sample').value==='rs'?'':'Review only · '+C.samples[$('sample').value]);
   $('access').hidden=!needsAccess;
   $('autoHint').hidden=needsAccess || !!$('notice').textContent;
   for(const id of ['attach','preview','dashboard','pasteHome','area','database'])$(id).disabled=false;
   if(review){
-    snapshot();showBoard(review);details(true);
+    snapshot();$('sample').value='rs';showBoard(review);details(true);
     message('Snapshot from live view. Verify names, years, line and hints.',false,true);
     loadHistory();
   }
@@ -617,7 +620,7 @@ function sessionControls(text,choosing){
   $('choose').hidden=true;
   $('summary').textContent=text;
   $('summary').classList.toggle('active',text.startsWith('Connected'));
-  $('notice').textContent='';
+  $('notice').textContent='Live · '+C.samples.rs;
   $('access').hidden=true;
   $('autoHint').hidden=false;
   $('attach').disabled=false;
@@ -640,7 +643,7 @@ for(const action of ['attach','preview','choose'])$(action).onclick=()=>{
   $('choose').hidden=true;
   $('notice').textContent=action==='preview'?'Reading a sample board…':'Finding Chalkboard…';
   for(const id of ['attach','preview','dashboard','pasteHome','area','database'])$(id).disabled=true;
-  bridge.postMessage({action:command,sample:$('sample').value});
+  bridge.postMessage({action:command,sample:'rs'});
 };
 function details(open){
   document.body.classList.toggle('launching',!open);

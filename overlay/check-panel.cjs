@@ -171,10 +171,67 @@ test('a clipped PPG, payout text or a brief OCR gap cannot erase or inflate the 
   assert.doesNotMatch(el('liveRows').innerHTML,/2X|14\.3 PPG/);
   assert.match(el('liveRows').innerHTML,/Check PPG/);
   window.liveFrame([],1,false);
-  assert.equal(el('liveRows').hidden,false);
+  assert.equal(el('liveRows').hidden,true);
+  assert.equal(el('reviewLive').disabled,true);
   assert.match(el('liveTitle').textContent,/10 \/ 10.*paused/);
   window.liveFrame(rows.slice(0,2),1,false);
+  assert.equal(el('liveRows').hidden,false);
+  assert.equal(el('reviewLive').disabled,false);
   assert.match(el('liveTitle').textContent,/10 \/ 10.*10 rated/);
   window.liveFrame([],1,true);
   assert.equal(el('liveRows').innerHTML,'');
+});
+
+test('same-line scroll keeps verified overlap but cannot bridge a missed header or result',()=>{
+  const {window,el}=panel(true);
+  const {roster,boards}=Chalk.prepare(require('../build/overlay-data.json'));
+  const rows=boards[3].cards.map(card=>({card,line:15.5,...Chalk.analyze(roster,card,15.5).exact}));
+  el('attach').onclick();
+  window.overlayStatus('Connected · Reading Chalkboard…');
+  const read=(round,page,expected)=>{
+    window.liveFrame(page,round,false);
+    const html=el('liveRows').innerHTML;
+    for(const row of rows)assert.equal(html.includes(row.card.name),expected.includes(row),row.card.name);
+  };
+  read(1,rows.slice(0,2),rows.slice(0,2));
+  read(1,rows.slice(1,4),rows.slice(0,4));
+  // An unseen results screen and a clipped Round 2 header, same 15.5.
+  read(0,rows.slice(4,6),rows.slice(4,6));
+  assert.match(el('liveTitle').textContent,/current frame only/);
+  read(0,rows.slice(6,8),rows.slice(6,8));
+  read(2,rows.slice(8),rows.slice(8));
+  read(0,[],[]);
+  assert.ok(el('reviewLive').disabled);
+  read(0,rows.slice(0,2),rows.slice(0,2));
+  read(3,rows.slice(4,6),rows.slice(4,6));
+  el('reviewLive').onclick();window.overlayEnded();
+  assert.match(el('count').innerHTML,/2 \/ 10/);
+  assert.doesNotMatch(el('rows').innerHTML,/LaMarcus Aldridge/);
+});
+
+test('Finishers is review-only and never silently changes live or imported rates',()=>{
+  for(const granted of [true,false]){
+    const {window,el,messages}=panel(granted);
+    const {roster}=Chalk.prepare(require('../build/overlay-data.json'));
+    const [card]=Chalk.readText('Giannis Antetokou… 2015-20 Fast Med Low',roster).cards;
+    el('dashboard').onclick();
+    el('view').onclick();
+    el('sample').value='finishers';el('sample').onchange();
+    assert.equal(Chalk.analyze(roster,card,16.5,'finishers').exact.n,0);
+    el('return').onclick();
+    assert.match(el('notice').textContent,/Review only.*Finishers/);
+    el('attach').onclick();
+    const attach=messages.at(-1);
+    assert.equal(attach.action,granted?'attach':'choose');
+    assert.equal(attach.sample,'rs');
+    window.overlayStatus('Connected · Reading Chalkboard…');
+    const reading=Chalk.analyze(roster,card,16.5,attach.sample).exact;
+    window.liveFrame([{card,line:16.5,...reading}],3,false);
+    window.overlayStatus('Connected · 1 rate over 16.5');
+    assert.match(el('notice').textContent,/Live.*All regular season/);
+    assert.match(el('liveRows').innerHTML,/9\/12/);
+    el('reviewLive').onclick();window.overlayEnded();
+    assert.equal(el('sample').value,'rs');
+    assert.match(el('rows').innerHTML,/9 \/ 12/);
+  }
 });

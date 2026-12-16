@@ -398,3 +398,48 @@ test('Aldridge 2010–15: the 22-point Kings game is the one miss in 11/12',()=>
   assert.deepEqual(r.games.filter(g=>g.points<=22.5).map(g=>[g.date,g.opp,g.points,g.secs]),
     [['2014-04-09','SAC',22,2225]]);
 });
+
+test('payouts, broken digits and conflicting line boxes cannot seed a board',()=>{
+  const b=(t,y,x=.4,w=.2)=>({t,x,y,w,h:.025});
+  const header=b('Line to beat',.1);
+  const player=[b('Kobe Bryant',.31,.07),b('2005 - 2010',.35,.07),
+    b('Pace Med',.41,.07),b('Opp Def Elite',.45,.07),b('Minutes Med',.49,.07)];
+  for(const text of ['2X','2 x','2×','5.5X','1 5.5 pts','15 .5 pts','15,7 pts','15.5 PPG','15.5 pts 17.5 pts']){
+    const direct=b('Line to beat '+text,.1);
+    for(const labels of [[direct],[header,b(text,.14)],[direct,b('Over 15.5',.19)]]){
+      assert.equal(C.readImage([...labels,...player],roster).line,null,text);
+      assert.deepEqual(C.overlayFrame([...labels,...player],roster,roster).marks,[],text);
+    }
+    assert.equal(C.readText(direct.t,roster).line,null,text);
+  }
+  for(const [a,z] of [['2','X'],['2','×'],['15','.5 pts'],['1','5.5 pts']]){
+    const boxes=[header,b(a,.14,.42,.07),b(z,.14,.5,.08),...player];
+    assert.equal(C.readImage(boxes,roster).line,null);
+    assert.equal(C.readBatch([boxes],roster).conflict,true);
+  }
+  assert.equal(C.readImage([b('Line to beat 2',.1),b('X',.1,.6,.02)],roster).line,null);
+  assert.equal(C.readText('Line to beat\n15.5 pts',roster).line,15.5);
+  const ok=[header,b('15.5 pts',.14),b('Next payout',.1,.75),b('2X',.14,.75),...player];
+  assert.equal(C.overlayFrame(ok,roster,roster).marks[0].line,15.5);
+  assert.equal(C.readImage([header,b('20',.14)],roster).line,20);
+  assert.deepEqual(C.overlayFrame([...ok,b('Results',.02)],roster,roster).marks,[]);
+});
+
+test('duplicated or missing hint labels cannot be reinterpreted as positional OCR',()=>{
+  const b=(t,y)=>({t,x:.07,y,w:.21,h:.02});
+  const base=[b('Line to beat 15.5',.1),b('Kobe Bryant',.31),b('2005 - 2010',.35)];
+  for(const labels of [['Pace Med','Opp Def Elite','Opp Def Med'],['Pace Slow','Pace Med','Minutes High'],
+    ['Pace Med','Opp Def Elite','Med'],['Pace Med','Opp Def Elite','Minutes'],
+    ['Pace Med','Opp Def Elite','Minutes Med','Minutes'],['Med','Elite','Med']]){
+    const frame=[...base,...labels.map((t,i)=>b(t,.41+.035*i))];
+    assert.deepEqual(C.overlayFrame(frame,roster,roster).marks,[],labels.join(' '));
+    const [card]=C.readBatch([frame],roster).cards;
+    assert.equal(C.analyze(roster,card,15.5).error,'Check hints');
+    if(labels[0].startsWith('Pace')){
+      const [textCard]=C.readText('Kobe Bryant 2005-10 '+labels.join(' '),roster).cards;
+      assert.equal(C.analyze(roster,textCard,15.5).error,'Check hints');
+    }
+  }
+  const good=[...base,b('Minutes Med',.41),b('Opp Def Elite',.45),b('Pace Med',.49)];
+  assert.equal(C.overlayFrame(good,roster,roster).marks[0].n,13);
+});
