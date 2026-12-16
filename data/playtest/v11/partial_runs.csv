@@ -1,0 +1,8 @@
+run_id,card_details_source,version_reported,build_reported,frame_order_verified,cards_reported,cards_expected,observed_rounds,observed_clears,observed_selected_points,observation_note
+free-manual-02c1ea62830977e6,v9/evidence/raw-manifest.json,1.9.1,10,0,40,40,4,3,119,"Manual, no-value. Picks before reveal as reported. No independent timestamps or runtime capture. Separate percentage follow-up."
+free-manual-251ebc81e3409961,v11/evidence/observations.json,1.9.1,10,0,80,80,8,7,220,"Reported pre-reveal choices. R1 list follows board order, result text starts with Martin. Tap order unknown."
+free-manual-3cb9cc7445d7f2a9,v10/evidence/raw-manifest.json,1.9.1,10,0,10,10,1,0,39,Manual report. Selection list follows board order. Separate manual visible states. Tap order unknown.
+free-manual-48120d76a821913c,raw/free-1.9.1-build10-third.txt,1.9.1,10,0,30,30,3,2,99,Manual record with reported Game Over. Winner panel entries unknown.
+free-manual-607b5b5f98eec059,raw/free-1.9.1-build10-second-r1.txt,1.9.1,10,0,10,10,1,0,38,Initial partial R1 retained. Later Game Over reported separately in manual_summary_events.
+free-manual-760a09f9ae73de1d,raw/free-1.9.1-build10-tenth.txt,1.9.1,10,0,10,10,1,0,42,Completed at R1. Manual transcription with Game Over.
+free-manual-b74e52974c777dee,playtest/raw/free-1.9.1-build10-r1-cards.txt,1.9.1,10,0,10,10,1,1,37,Only R1 observed. List order is transcription order. Card hints and badges unverified.

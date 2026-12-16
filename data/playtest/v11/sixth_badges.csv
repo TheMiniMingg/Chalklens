@@ -1,0 +1,4 @@
+run_id,round,reported_position,name_as_logged,badge,badge_status,history_games,history_fraction,observed_percent,displayed_pct,reported_outcome,source
+free-manual-251ebc81e3409961,2,3,Jonas Valanciunas,zero games,zero_games,0,,,,unknown,v11/evidence/observations.json#/rounds/1/board/2
+free-manual-251ebc81e3409961,5,1,Montrezl Harrell,Name?,name_unresolved,,,,,unknown,v11/evidence/observations.json#/rounds/4/board/0
+free-manual-251ebc81e3409961,6,6,Jaylen Brown,2/2,history_only,2,2/2,,,unknown,v11/evidence/observations.json#/rounds/5/board/5

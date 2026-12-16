@@ -1,0 +1,128 @@
+run_id,round,line,board,winner_count,source,source_note
+board-1,1,15.5,1,,inputs/cards.csv,
+board-2,1,16.5,2,,inputs/cards.csv,
+board-3,1,15.5,3,,inputs/cards.csv,
+free-20261215-run12,7,27.5,,,playtest/raw/chalkboard-free-run12-r7-partial.txt,Temporary 21.5 excluded. Final four entries recovered at 27.5. No alternate results.
+free-20261215-run12,8,21.5,,,playtest/raw/chalkboard-free-run12-r8-partial.txt,"Previous board reset before readings. Winners not opened. Summary 7/8, $0."
+free-manual-02c1ea62830977e6,1,16.5,,,v9/evidence/raw-manifest.json#/rounds/0,"{""round"":1,""line"":16.5,""picks_required"":2,""selection_in_reported_order"":[""R1-09"",""R1-08""]}"
+free-manual-02c1ea62830977e6,2,19.5,,,v9/evidence/raw-manifest.json#/rounds/1,"{""round"":2,""line"":19.5,""picks_required"":1,""selection_in_reported_order"":[""R2-03""]}"
+free-manual-02c1ea62830977e6,3,22.5,,,v9/evidence/raw-manifest.json#/rounds/2,"{""round"":3,""line"":22.5,""picks_required"":1,""selection_in_reported_order"":[""R3-03""],""interim_observations"":[{""card_id"":""R3-03"",""player"":""DeMar DeRozan"",""initial"":{""visibility"":""clipped"",""flags"":[""Check PPG""],""displayed_ppg"":null,""fraction_text"":""25/37""},""after_re_exposure"":{""visibility"":""re-exposed"",""displayed_ppg"":""24.1"",""fraction_text"":""25/37"",""check_ppg_resolved"":true},""fraction_unchanged"":true},{""card_id"":""R3-04"",""player"":""Karl-Anthony Towns"",""initial"":{""visibility"":""clipped"",""flags"":[""Check PPG""],""displayed_ppg"":null,""fraction_text"":""20/36""},""after_re_exposure"":{""visibility"":""re-exposed"",""displayed_ppg"":""22.6"",""fraction_text"":""20/36"",""check_ppg_resolved"":true},""fraction_unchanged"":true}]}"
+free-manual-02c1ea62830977e6,4,20.5,,,v9/evidence/raw-manifest.json#/rounds/3,"{""round"":4,""line"":20.5,""picks_required"":1,""selection_in_reported_order"":[""R4-03""]}"
+free-manual-251ebc81e3409961,1,15.5,,,v11/evidence/observations.json#/rounds/0,"{""round"":1,""line"":15.5,""picks_required"":2,""virtual_milestone"":""1.25x"",""milestone_status"":""cleared"",""pre_reveal_decision"":{""reported"":""Griffin and Martin selected pre-reveal; Martin won board-order tie with Finley."",""positions_in_board_order"":[3,7],""tie"":{""chosen_position"":7,""other_position"":9,""rule"":""board order""}},""reported_result_order"":[7,3]}"
+free-manual-251ebc81e3409961,2,20.5,,,v11/evidence/observations.json#/rounds/1,"{""round"":2,""line"":20.5,""picks_required"":1,""virtual_milestone"":""2x"",""milestone_status"":""cleared"",""pre_reveal_decision"":{""reported"":""Bosh selected pre-reveal as highest available numeric fraction."",""positions_in_board_order"":[4]},""reported_result_order"":[4]}"
+free-manual-251ebc81e3409961,3,23.5,,,v11/evidence/observations.json#/rounds/2,"{""round"":3,""line"":23.5,""picks_required"":1,""virtual_milestone"":""3.25x"",""milestone_status"":""cleared"",""pre_reveal_decision"":{""reported"":""LeBron selected pre-reveal as highest numeric fraction."",""positions_in_board_order"":[6]},""reported_result_order"":[6]}"
+free-manual-251ebc81e3409961,4,22.5,,,v11/evidence/observations.json#/rounds/3,"{""round"":4,""line"":22.5,""picks_required"":1,""virtual_milestone"":""5.5x"",""milestone_status"":""cleared"",""pre_reveal_decision"":{""reported"":""Luka selected pre-reveal as highest numeric fraction."",""positions_in_board_order"":[8]},""reported_result_order"":[8]}"
+free-manual-251ebc81e3409961,5,21.5,,,v11/evidence/observations.json#/rounds/4,"{""round"":5,""line"":21.5,""picks_required"":1,""virtual_milestone"":""10x"",""milestone_status"":""cleared"",""pre_reveal_decision"":{""reported"":""Paul selected pre-reveal as highest available numeric fraction; Harrell badge not treated as zero."",""positions_in_board_order"":[9]},""reported_result_order"":[9]}"
+free-manual-251ebc81e3409961,6,26.5,,,v11/evidence/observations.json#/rounds/5,"{""round"":6,""line"":26.5,""picks_required"":1,""virtual_milestone"":""20x"",""milestone_status"":""cleared"",""pre_reveal_decision"":{""reported"":""Booker selected pre-reveal as highest available numeric fraction; Brown badge not treated as zero or calibrated 100%."",""positions_in_board_order"":[9]},""reported_result_order"":[9]}"
+free-manual-251ebc81e3409961,7,25.5,,,v11/evidence/observations.json#/rounds/6,"{""round"":7,""line"":25.5,""picks_required"":1,""virtual_milestone"":""50x"",""milestone_status"":""cleared"",""pre_reveal_decision"":{""reported"":""Jackson selected pre-reveal as highest numeric fraction."",""positions_in_board_order"":[10]},""reported_result_order"":[10]}"
+free-manual-251ebc81e3409961,8,24.5,,,v11/evidence/observations.json#/rounds/7,"{""round"":8,""line"":24.5,""picks_required"":1,""virtual_milestone"":""100x"",""milestone_status"":""attempted_missed"",""pre_reveal_decision"":{""reported"":""Thomas selected pre-reveal as highest numeric fraction."",""positions_in_board_order"":[9]},""reported_result_order"":[9],""delayed_winner_panel_opened"":false}"
+free-manual-3cb9cc7445d7f2a9,1,13.5,,,v10/evidence/raw-manifest.json#/round_1,Two picks required. Delayed panel after loss. Total winner count unknown.
+free-manual-4623bbdd5b078d75,1,18.5,,,playtest/raw/twenty-second-free.txt#R1,"Selected Brown and Davis; Brown cleared with 27 points, 39 min, 9/21 FG, 3/12 3PT, 6/9 FT, PHX 106-BOS 94 Feb 3 2023 at TD Garden; Davis cleared with 22 points, 42 min, 11/17 FG, 0/0 3PT, 0/0 FT, LAL 113-PHX 123 Feb 25 2024 at Footprint Center."
+free-manual-4623bbdd5b078d75,2,20.5,,,playtest/raw/twenty-second-free.txt#R2,"Selected Joe Johnson; cleared with 40 points, 47 min, 16/24 FG, 5/5 3PT, 3/3 FT, ATL 117-IND 112 Feb 24 2006 at Conseco Fieldhouse."
+free-manual-4623bbdd5b078d75,3,21.5,,,playtest/raw/twenty-second-free.txt#R3,"Selected Shaq; cleared with 22 points, 32 min, 8/10 FG, 0/0 3PT, 6/15 FT, OKC 99-CLE 100 Jan 23 2010 at Quicken Loans Arena."
+free-manual-4623bbdd5b078d75,4,23.5,,,playtest/raw/twenty-second-free.txt#R4,"Selected Al Jefferson; cleared with 29 points, 32 min, 12/20 FG, 0/0 3PT, 5/8 FT, DET 98-CHA 116 Feb 19 2014 at Time Warner Cable Arena."
+free-manual-4623bbdd5b078d75,5,24.5,,,playtest/raw/twenty-second-free.txt#R5,"Selected Sexton; missed with 17 points, 36 min, 7/11 FG, 1/2 3PT, 2/2 FT, CHI 114-UTA 107 Nov 28 2022 at Vivint Arena. Winners panel was inadvertently skipped; all unselected outcomes remain unknown, not losses."
+free-manual-48120d76a821913c,1,17.5,,,raw/free-1.9.1-build10-third.txt#R1,"Selected Durant and LaVine, highest fractions with board-order tie break. Durant: Dec 23 2016 GSW at DET, 32 points, 32 min, 13/18 FG, 3/4 3PT, 3/4 FT, GSW 119-113 DET, clear. LaVine: Mar 17 2021 SAS at CHI, 29 points, 38 min, 12/21 FG, 3/7 3PT, 2/3 FT, SAS 106-99 CHI, clear. R1 cleared."
+free-manual-48120d76a821913c,2,22.5,,,raw/free-1.9.1-build10-third.txt#R2,"Selected Cousins: Feb 26 2016 LAC at SAC, 26 points, 37 min, 7/20 FG, 2/5 3PT, 10/14 FT, LAC 117-107 SAC, clear. R2 cleared."
+free-manual-48120d76a821913c,3,18.5,,,raw/free-1.9.1-build10-third.txt#R3,"Selected Thompson: Oct 19 2018 GSW at UTA, 12 points, 36 min, 4/9 FG, 0/2 3PT, 4/4 FT, GSW 124-123 UTA, missed. R3 missed. The delayed loss-triggered winner list appeared after Continue was already in flight; its entries were not captured and must remain unknown."
+free-manual-607b5b5f98eec059,1,16.5,,,raw/free-1.9.1-build10-second-r1.txt#R1,Both picks were required. Unselected successes are outcome-dependent panel observations.
+free-manual-760a09f9ae73de1d,1,17.5,,,raw/free-1.9.1-build10-tenth.txt#R1,Two required. Five panel entries exclude Curry. Total board winners unknown.
+free-manual-abeeca25272abfc0,1,15.5,,,playtest/raw/eighteenth-free.txt#R1,"The winners panel explicitly listed all eight unselected clearers: Irving 28 Dec 31 2017; Banchero 26 Mar 5 2023; Jefferson 20 Feb 2 2011; White 19 Apr 1 2024; Fournier 18 Nov 14 2015; Miller 17 Apr 4 2010; Hardaway 17 Feb 26 2020; McGrady 16 Nov 19 2008. These panel records are outcome-dependent, not an unbiased sample."
+free-manual-b74e52974c777dee,1,15.5,,,playtest/raw/free-1.9.1-build10-r1-partial.txt,"Manual R1 clear. Follow-up supplied era, PPG and card labels. No final screen."
+free-manual-dcc97c7d4a5e35eb,1,18.5,,,playtest/raw/twenty-first-free.txt#R1,"Selected Jokić and LeBron; LeBron chosen by board order in a tie with Tatum. LeBron cleared with 31 points, 38 min, 13/14 FG, 0/0 3PT, 5/6 FT, CHA 94-MIA 99, Feb 4 2013, Bobcats vs Heat at American Airlines Arena. Jokić cleared with 24, 36 min, 8/13 FG, 2/2 3PT, 6/6 FT, DEN 115-CLE 109, Feb 23 2023, Nuggets vs Cavaliers at Rocket Mortgage FieldHouse."
+free-manual-dcc97c7d4a5e35eb,2,19.5,,,playtest/raw/twenty-first-free.txt#R2,"Love selected, cleared with 31, 41 min, 10/23 FG, 2/8 3PT, 9/10 FT, NOH 95-MIN 89, Mar 10 2012, Hornets vs Timberwolves at Target Center. Earlier stale badges for Love/Oubre were discarded in favor of these settled values."
+free-manual-dcc97c7d4a5e35eb,3,20.5,,,playtest/raw/twenty-first-free.txt#R3,"Griffin selected, cleared with 26, 36 min, 11/17 FG, 0/0 3PT, 4/4 FT, LAC 96-MIN 90, Jan 30 2013, Clippers vs Timberwolves at Target Center."
+free-manual-dcc97c7d4a5e35eb,4,22.5,,,playtest/raw/twenty-first-free.txt#R4,"McCollum selected, cleared with 36, 39 min, 13/22 FG, 2/7 3PT, 8/10 FT, POR 121-SAC 126, Dec 20 2016, Trail Blazers vs Kings at Golden 1 Center."
+free-manual-dcc97c7d4a5e35eb,5,24.5,,,playtest/raw/twenty-first-free.txt#R5,"Cousins selected, cleared with 26, 35 min, 11/23 FG, 0/0 3PT, 4/6 FT, CLE 84-SAC 103, Jan 11 2015, Cavaliers vs Kings at Sleep Train Arena."
+free-manual-dcc97c7d4a5e35eb,6,26.5,,,playtest/raw/twenty-first-free.txt#R6,"Stackhouse selected, missed with 21, 37 min, 8/21 FG, 2/6 3PT, 3/4 FT, DET 94-LAC 101, Mar 27 2001, Pistons vs Clippers at Staples Center. I inadvertently continued before opening the R6 winners list; it could not be reopened from the final row. Do not infer those winners."
+live-20261215-0646,3,22.5,5,,inputs/sessions/live-20261215-0646.csv,
+live-20261215-0720,1,16.5,6,,inputs/sessions/live-20261215-0720.csv,
+live-20261215-0720,2,22.5,,,inputs/sessions/live-20261215-0720.csv,
+live-20261215-0720,3,23.5,8,,inputs/sessions/live-20261215-0720.csv,
+live-20261215-0720,4,19.5,9,5,inputs/sessions/live-20261215-0720.csv,
+live-20261215-0730,1,13.5,,,inputs/sessions/live-20261215-0730.csv,
+live-20261215-0730,2,21.5,11,,inputs/sessions/live-20261215-0730.csv,
+live-20261215-0730,3,19.5,12,,inputs/sessions/live-20261215-0730.csv,
+live-20261215-0730,4,24.5,13,,inputs/sessions/live-20261215-0730.csv,
+live-20261215-0730,5,23.5,14,2,inputs/sessions/live-20261215-0730.csv,
+live-20261215-0747,1,16.5,15,,inputs/sessions/live-20261215-0747.csv,
+live-20261215-0747,2,21.5,,,inputs/sessions/live-20261215-0747.csv,
+live-20261215-0747,3,22.5,,,inputs/sessions/live-20261215-0747.csv,
+live-20261215-0747,4,24.5,18,,inputs/sessions/live-20261215-0747.csv,
+live-20261215-0747,5,20.5,,,inputs/sessions/live-20261215-0747.csv,
+live-20261215-0747,6,26.5,,5,inputs/sessions/live-20261215-0747.csv,
+live-20261215-0751,1,16.5,21,,inputs/sessions/live-20261215-0751.csv,
+live-20261215-0751,2,17.5,,,inputs/sessions/live-20261215-0751.csv,
+live-20261215-0751,3,19.5,,,inputs/sessions/live-20261215-0751.csv,
+live-20261215-0754,2,22.5,,,inputs/sessions/live-20261215-0754.csv,
+live-20261215-0755,1,17.5,,,inputs/sessions/live-20261215-0755.csv,
+live-20261215-0803,1,17.5,26,,inputs/sessions/live-20261215-0803.csv,
+live-20261215-0803,2,21.5,27,7,inputs/sessions/live-20261215-0803.csv,
+live-20261215-0804,1,14.5,28,6,inputs/sessions/live-20261215-0804.csv,
+live-20261215-0805,1,14.5,29,,inputs/sessions/live-20261215-0805.csv,
+live-20261215-0805,2,20.5,30,3,inputs/sessions/live-20261215-0805.csv,
+live-20261215-0807,1,16.5,31,,inputs/sessions/live-20261215-0807.csv,
+live-20261215-0808,1,15.5,32,9,inputs/sessions/live-20261215-0808.csv,
+live-20261215-0809,1,18.5,33,7,inputs/sessions/live-20261215-0809.csv,
+live-20261215-0809b,1,18.5,34,,inputs/sessions/live-20261215-0809b.csv,
+live-20261215-0809b,2,20.5,35,4,inputs/sessions/live-20261215-0809b.csv,
+live-20261215-0811,1,14.5,36,,inputs/sessions/live-20261215-0811.csv,
+live-20261215-0811,2,18.5,37,,inputs/sessions/live-20261215-0811.csv,
+live-20261215-0811,3,20.5,38,6,inputs/sessions/live-20261215-0811.csv,
+live-20261215-0813,1,17.5,39,,inputs/sessions/live-20261215-0813.csv,
+live-20261215-0813,2,19.5,40,,inputs/sessions/live-20261215-0813.csv,
+live-20261215-0813,3,20.5,41,,inputs/sessions/live-20261215-0813.csv,
+live-20261215-0813,4,23.5,42,,inputs/sessions/live-20261215-0813.csv,
+live-20261215-0813,5,21.5,43,,inputs/sessions/live-20261215-0813.csv,
+live-20261215-0813,6,24.5,44,4,inputs/sessions/live-20261215-0813.csv,
+live-20261215-0817,1,15.5,45,,inputs/sessions/live-20261215-0817.csv,
+live-20261215-0817,2,17.5,46,4,inputs/sessions/live-20261215-0817.csv,
+live-20261215-0819,1,13.5,47,,inputs/sessions/live-20261215-0819.csv,
+live-20261215-0820,1,18.5,48,7,inputs/sessions/live-20261215-0820.csv,
+live-20261215-0821,1,15.5,49,,inputs/sessions/live-20261215-0821.csv,
+live-20261215-0821,2,19.5,50,,inputs/sessions/live-20261215-0821.csv,
+live-20261215-0821,3,22.5,51,,inputs/sessions/live-20261215-0821.csv,
+live-20261215-0821,4,20.5,52,6,inputs/sessions/live-20261215-0821.csv,
+live-20261215-0823,1,14.5,53,,inputs/sessions/live-20261215-0823.csv,
+live-20261215-0823,2,20.5,54,,inputs/sessions/live-20261215-0823.csv,
+live-20261215-0823,3,22.5,55,,inputs/sessions/live-20261215-0823.csv,
+live-20261215-0823,4,19.5,56,,inputs/sessions/live-20261215-0823.csv,
+live-20261215-0823,5,24.5,57,,inputs/sessions/live-20261215-0823.csv,
+live-20261215-0823,6,26.5,58,3,inputs/sessions/live-20261215-0823.csv,
+live-20261215-0831,1,13.5,59,,inputs/sessions/live-20261215-0831.csv,
+live-20261215-0832,1,15.5,60,,inputs/sessions/live-20261215-0832.csv,
+live-20261215-0832,2,22.5,61,,inputs/sessions/live-20261215-0832.csv,
+live-20261215-0832,3,21.5,62,5,inputs/sessions/live-20261215-0832.csv,
+live-20261215-0834,1,16.5,63,,inputs/sessions/live-20261215-0834.csv,
+live-20261215-0835,1,18.5,64,,inputs/sessions/live-20261215-0835.csv,
+live-20261215-0835,2,22.5,65,,inputs/sessions/live-20261215-0835.csv,
+live-20261215-0835,3,19.5,66,,inputs/sessions/live-20261215-0835.csv,
+live-20261215-0835,4,24.5,67,6,inputs/sessions/live-20261215-0835.csv,
+live-20261215-0837,1,14.5,68,,inputs/sessions/live-20261215-0837.csv,
+live-20261215-0838,1,14.5,69,,inputs/sessions/live-20261215-0838.csv,
+live-20261215-0838,2,18.5,70,,inputs/sessions/live-20261215-0838.csv,
+live-20261215-0838,3,19.5,71,6,inputs/sessions/live-20261215-0838.csv,
+live-20261215-0840,1,16.5,72,5,inputs/sessions/live-20261215-0840.csv,
+live-20261215-0844,1,17.5,73,,inputs/sessions/live-20261215-0844.csv,
+live-20261215-0844,2,21.5,74,7,inputs/sessions/live-20261215-0844.csv,
+live-20261215-0845,1,17.5,75,8,inputs/sessions/live-20261215-0845.csv,
+live-20261215-0846,1,14.5,76,,inputs/sessions/live-20261215-0846.csv,
+live-20261215-0846,2,18.5,77,,inputs/sessions/live-20261215-0846.csv,
+live-20261215-0846,3,20.5,78,5,inputs/sessions/live-20261215-0846.csv,
+live-20261215-0848,1,17.5,79,,inputs/sessions/live-20261215-0848.csv,
+live-20261215-0848,2,21.5,80,,inputs/sessions/live-20261215-0848.csv,
+live-20261215-0848,3,23.5,81,,inputs/sessions/live-20261215-0848.csv,
+live-20261215-0848,4,19.5,82,,inputs/sessions/live-20261215-0848.csv,
+live-20261215-0848,5,20.5,83,,inputs/sessions/live-20261215-0848.csv,
+live-20261215-0848,6,26.5,84,,inputs/sessions/live-20261215-0848.csv,
+live-20261215-0848,7,24.5,85,,inputs/sessions/live-20261215-0848.csv,
+live-20261215-0848,8,22.5,86,4,inputs/sessions/live-20261215-0848.csv,
+live-20261215-0853,1,17.5,87,7,inputs/sessions/live-20261215-0853.csv,
+live-20261215-0854,1,14.5,88,,inputs/sessions/live-20261215-0854.csv,
+live-20261215-0854,2,21.5,89,,inputs/sessions/live-20261215-0854.csv,
+live-20261215-0854,3,22.5,90,5,inputs/sessions/live-20261215-0854.csv,
+live-20261215-0856,1,18.5,91,,inputs/sessions/live-20261215-0856.csv,
+practice-001,2,17.5,4,6,practice-2026-12-15T062934Z-A175D8.mp4#03:25,
+review-001,2,22.5,,5,image.png,
+review-002,1,18.5,,7,image(1).png,
+review-003,2,22.5,,4,image(2).png,

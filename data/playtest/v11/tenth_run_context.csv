@@ -1,0 +1,2 @@
+run_id,round,local_ordinal,order_basis,required_picks,selection_before_reveal_reported,tie_note,selected_match_top_fractions,panel_state,panel_listed,selected_clear_absent_from_panel,report_note
+free-manual-760a09f9ae73de1d,1,10,manual board order in log_order,2,1,Banchero won the 90% tie with Wade by board order.,1,delayed_after_loss,5,1,"Manual no-value Free test. Precise rate timing, tap order and scorer revision unverified."

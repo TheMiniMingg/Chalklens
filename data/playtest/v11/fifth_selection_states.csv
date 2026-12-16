@@ -1,0 +1,4 @@
+run_id,round,state_number,player_id,source_path,source_kind,before_reveal_reported,independently_timestamped,runtime_verified,observed_utc,board_position,player,tap_order,state_description
+free-manual-3cb9cc7445d7f2a9,1,1,979,v10/followup/selection-clarification.txt,manual_user_clarification,1,0,0,,8,Jermaine O'Neal,,first visibly selected
+free-manual-3cb9cc7445d7f2a9,1,2,202711,v10/followup/selection-clarification.txt,manual_user_clarification,1,0,0,,2,Bojan Bogdanović,,both visibly selected before reveal
+free-manual-3cb9cc7445d7f2a9,1,2,979,v10/followup/selection-clarification.txt,manual_user_clarification,1,0,0,,8,Jermaine O'Neal,,both visibly selected before reveal

@@ -1,0 +1,2 @@
+run_id,policy_as_reported,policy_fraction_check,panel_trigger,final_summary_seen,run_descriptor,verification_basis
+free-manual-607b5b5f98eec059,highest displayed fraction,1,R1 loss,1,second no-payout 1.9.1 build 10 Free run,Original manual R1 in v6. Separate later Game Over in v7. Historical checks linked separately.

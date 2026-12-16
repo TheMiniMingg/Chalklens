@@ -1,0 +1,3 @@
+run_id,display_sequence,display_state,points,settled,rounds_cleared,rounds_total,payout,source
+free-manual-251ebc81e3409961,1,animation_only,106,0,,,,v11/evidence/observations.json#/animation_only
+free-manual-251ebc81e3409961,2,Game Over,220,1,7,8,$0,v11/evidence/observations.json#/settlement

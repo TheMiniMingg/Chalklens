@@ -1,0 +1,7 @@
+run_id,source_path,previous_observation,source_context,rounds_won,rounds_available,points_scored,payout_dollars,last_attempt,raw_summary,independently_timestamped
+free-manual-607b5b5f98eec059,raw/free-1.9.1-build10-second-game-over.txt,raw/free-1.9.1-build10-second-r1.txt,Game Over observed after v6 R1 import,0,8,38,0.0,1,"0/8 rounds won, $0 payout, 38 points; R1 missed, later rounds not attempted.",0
+free-manual-760a09f9ae73de1d,raw/free-1.9.1-build10-tenth.txt,,Game Over reported with tenth test,0,8,42,0.0,1,"Game Over settled 0/8 rounds, 1/2 selected picks, 42 points, $0 payout.",0
+free-manual-3cb9cc7445d7f2a9,v10/evidence/raw-manifest.json,,Manual Game Over with Run 5,0,8,39,0.0,1,"{""source"":""manual observation"",""rounds_won_display"":""0/8"",""payout_display"":""$0"",""points"":39}",0
+free-manual-48120d76a821913c,raw/free-1.9.1-build10-third.txt,,Game Over transcribed with third run,2,8,99,0.0,3,"Game Over: 2/8 rounds won, $0 payout, 99 points; later rounds unattempted.",0
+free-manual-02c1ea62830977e6,v9/evidence/manual/observations.txt,,Game Over reported with fourth test,3,8,119,0.0,4,"Game Over settled 3/8 rounds won, 119 points, $0 payout.",0
+free-manual-251ebc81e3409961,v11/evidence/observations.json,,"Game Over as reported, excludes animation",7,8,220,0.0,8,"{""screen"":""Game Over"",""rounds_cleared"":7,""rounds_total"":8,""points"":220,""payout"":""$0""}",0

@@ -1,0 +1,4 @@
+run_id,round,required_picks,policy_as_reported,selected_match_top_fractions,tie_note,panel_state,outcome_capture
+free-manual-48120d76a821913c,1,2,"highest raw fractions, board-order tiebreak",1,"LaVine and Bryant 24/26, Gilgeous-Alexander 12/13. LaVine first among ties in supplied order.",not_reported,selected reveals only
+free-manual-48120d76a821913c,2,1,,1,,not_reported,selected reveals only
+free-manual-48120d76a821913c,3,1,,1,,delayed_after_continue_no_entries_captured,selected reveals only
