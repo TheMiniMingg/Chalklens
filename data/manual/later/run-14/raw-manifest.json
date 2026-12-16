@@ -1,0 +1,426 @@
+{
+  "record_type": "manual_observation",
+  "source_file": "raw-observation.txt",
+  "run": {
+    "ordinal": 14,
+    "value_context": "no-value",
+    "mode": "Free",
+    "entry": "Play Again – Free",
+    "runtime": null,
+    "revision": null,
+    "version": null,
+    "build": null
+  },
+  "provenance": {
+    "observation_time_as_reported": "~04:19 UTC 2026-12-16",
+    "observation_time_approximate": true,
+    "independent_tap_timing": null,
+    "pre_reveal_proof": null,
+    "unknown_fields": "Runtime, revision, independent tap timing and pre-reveal proof are unknown. No verified runtime capture or independently timestamped prospective evidence is supplied.",
+    "board_values": "Manually reported settled displays, in board order. The scroll notes preserve earlier readings separately.",
+    "selection": "Predeclared exploratory sample-aware rule, per observer. Lens percentages and fractions are displayed history. No calibrated probabilities are supplied.",
+    "unselected_outcomes": "All unknown. No results inferred."
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "line": 14.5,
+      "picks_required": 2,
+      "board": [
+        {
+          "position": 1,
+          "name": "Ben Gordon",
+          "era": "2005-10",
+          "ppg_display": "18.5",
+          "pace": "Med",
+          "defense": "Med",
+          "minutes": "Med",
+          "lens_percentage_display": "82.8%",
+          "lens_fraction_display": "24/29",
+          "selected": false,
+          "outcome": "unknown",
+          "reveal": null
+        },
+        {
+          "position": 2,
+          "name": "John Wall",
+          "era": "2015-20",
+          "ppg_display": "21.0",
+          "pace": "Med",
+          "defense": "Med",
+          "minutes": "High",
+          "lens_percentage_display": "93.9%",
+          "lens_fraction_display": "31/33",
+          "selected": true,
+          "reveal_ref": "John Wall"
+        },
+        {
+          "position": 3,
+          "name": "Khris Middleton",
+          "era": "2015-20",
+          "ppg_display": "18.9",
+          "pace": "Med",
+          "defense": "Weak",
+          "minutes": "High",
+          "lens_percentage_display": "92.9%",
+          "lens_fraction_display": "13/14",
+          "selected": false,
+          "outcome": "unknown",
+          "reveal": null
+        },
+        {
+          "position": 4,
+          "name": "Andre Miller",
+          "era": "2005-10",
+          "ppg_display": "14.9",
+          "pace": "Med",
+          "defense": "Med",
+          "minutes": "High",
+          "lens_percentage_display": "76.2%",
+          "lens_fraction_display": "16/21",
+          "selected": false,
+          "outcome": "unknown",
+          "reveal": null
+        },
+        {
+          "position": 5,
+          "name": "Klay Thompson",
+          "era": "2010-15",
+          "ppg_display": "17.4",
+          "pace": "Fast",
+          "defense": "Elite",
+          "minutes": "High",
+          "lens_percentage_display": "88.9%",
+          "lens_fraction_display": "16/18",
+          "selected": false,
+          "outcome": "unknown",
+          "reveal": null
+        },
+        {
+          "position": 6,
+          "name": "Devin Booker",
+          "era": "2020-25",
+          "ppg_display": "26.6",
+          "pace": "Slow",
+          "defense": "Elite",
+          "minutes": "Med",
+          "lens_percentage_display": "60.0%",
+          "lens_fraction_display": "3/5",
+          "selected": false,
+          "outcome": "unknown",
+          "reveal": null
+        },
+        {
+          "position": 7,
+          "name": "Stephen Curry",
+          "era": "2010-15",
+          "ppg_display": "21.9",
+          "pace": "Fast",
+          "defense": "Weak",
+          "minutes": "Med",
+          "lens_percentage_display": "90.0%",
+          "lens_fraction_display": "18/20",
+          "selected": false,
+          "outcome": "unknown",
+          "reveal": null
+        },
+        {
+          "position": 8,
+          "name": "Chandler Parsons",
+          "era": "2010-15",
+          "ppg_display": "14.5",
+          "pace": "Med",
+          "defense": "Elite",
+          "minutes": "High",
+          "lens_percentage_display": "85.0%",
+          "lens_fraction_display": "17/20",
+          "selected": false,
+          "outcome": "unknown",
+          "reveal": null
+        },
+        {
+          "position": 9,
+          "name": "Damian Lillard",
+          "era": "2020-25",
+          "ppg_display": "27.0",
+          "pace": "Med",
+          "defense": "Weak",
+          "minutes": "High",
+          "lens_percentage_display": "94.4%",
+          "lens_fraction_display": "34/36",
+          "selected": true,
+          "reveal_ref": "Damian Lillard"
+        },
+        {
+          "position": 10,
+          "name": "Spencer Dinwiddie",
+          "era": "2015-20",
+          "ppg_display": "14.3",
+          "pace": "Fast",
+          "defense": "Weak",
+          "minutes": "Med",
+          "lens_percentage_display": "84.2%",
+          "lens_fraction_display": "16/19",
+          "selected": false,
+          "outcome": "unknown",
+          "reveal": null
+        }
+      ],
+      "scroll_notes": [
+        {
+          "row": 4,
+          "source": "the initial R1 row 4 manual reading had Curry Fast/Elite/Med and Parsons Med/Weak/High. After the scroll settled, these were corrected to Curry Fast/Weak/Med and Parsons Med/Elite/High as above.",
+          "chip_order": [
+            "pace",
+            "defense",
+            "minutes"
+          ],
+          "readings": [
+            {
+              "position": 7,
+              "name": "Stephen Curry",
+              "initial": "Fast/Elite/Med",
+              "settled": "Fast/Weak/Med"
+            },
+            {
+              "position": 8,
+              "name": "Chandler Parsons",
+              "initial": "Med/Weak/High",
+              "settled": "Med/Elite/High"
+            }
+          ]
+        }
+      ],
+      "selection": {
+        "positions_as_reported": [
+          9,
+          2
+        ],
+        "report": "Selected Lillard and Wall, top two displays and both n>15."
+      },
+      "selected_reveals": [
+        {
+          "position": 9,
+          "name": "Damian Lillard",
+          "date": "2021-03-04",
+          "away": "SAC",
+          "home": "POR",
+          "points": 44,
+          "minutes": 38,
+          "fg": "13/26",
+          "three_pt": "8/15",
+          "ft": "10/10",
+          "away_score": 119,
+          "home_score": 123,
+          "final_display": "SAC 119–123 POR",
+          "result": "cleared"
+        },
+        {
+          "position": 2,
+          "name": "John Wall",
+          "date": "2017-11-07",
+          "away": "DAL",
+          "home": "WAS",
+          "points": 23,
+          "minutes": 37,
+          "fg": "5/10",
+          "three_pt": "0/1",
+          "ft": "13/18",
+          "away_score": 113,
+          "home_score": 99,
+          "final_display": "DAL 113–99 WAS",
+          "result": "cleared"
+        }
+      ],
+      "result": "cleared",
+      "multiplier_display": "1.25x"
+    },
+    {
+      "round": 2,
+      "line": 20.5,
+      "picks_required": 1,
+      "board": [
+        {
+          "position": 1,
+          "name": "Ricky Davis",
+          "era": "2000-05",
+          "ppg_display": "15.5",
+          "pace": "Fast",
+          "defense": "Med",
+          "minutes": "Med",
+          "lens_percentage_display": "43.8%",
+          "lens_fraction_display": "7/16",
+          "selected": false,
+          "outcome": "unknown",
+          "reveal": null
+        },
+        {
+          "position": 2,
+          "name": "Karl Malone",
+          "era": "2000-05",
+          "ppg_display": "20.8",
+          "pace": "Fast",
+          "defense": "Elite",
+          "minutes": "Med",
+          "lens_percentage_display": "30.0%",
+          "lens_fraction_display": "3/10",
+          "selected": false,
+          "outcome": "unknown",
+          "reveal": null
+        },
+        {
+          "position": 3,
+          "name": "Peja Stojaković",
+          "era": "2000-05",
+          "ppg_display": "21.2",
+          "pace": "Fast",
+          "defense": "Med",
+          "minutes": "Med",
+          "lens_percentage_display": "55.0%",
+          "lens_fraction_display": "11/20",
+          "selected": false,
+          "outcome": "unknown",
+          "reveal": null
+        },
+        {
+          "position": 4,
+          "name": "Antawn Jamison",
+          "era": "2005-10",
+          "ppg_display": "20.6",
+          "pace": "Med",
+          "defense": "Elite",
+          "minutes": "High",
+          "lens_percentage_display": "54.8%",
+          "lens_fraction_display": "17/31",
+          "selected": false,
+          "outcome": "unknown",
+          "reveal": null
+        },
+        {
+          "position": 5,
+          "name": "Jaren Jackson Jr.",
+          "era": "2020-25",
+          "ppg_display": "19.7",
+          "pace": "Med",
+          "defense": "Weak",
+          "minutes": "Med",
+          "lens_percentage_display": "52.0%",
+          "lens_fraction_display": "13/25",
+          "selected": false,
+          "outcome": "unknown",
+          "reveal": null
+        },
+        {
+          "position": 6,
+          "name": "Malcolm Brogdon",
+          "era": "2015-20",
+          "ppg_display": "17.1",
+          "pace": "Fast",
+          "defense": "Elite",
+          "minutes": "High",
+          "lens_percentage_display": "60.0%",
+          "lens_fraction_display": "6/10",
+          "selected": false,
+          "outcome": "unknown",
+          "reveal": null
+        },
+        {
+          "position": 7,
+          "name": "Dirk Nowitzki",
+          "era": "2000-05",
+          "ppg_display": "23.6",
+          "pace": "Fast",
+          "defense": "Med",
+          "minutes": "Med",
+          "lens_percentage_display": "54.5%",
+          "lens_fraction_display": "12/22",
+          "selected": false,
+          "outcome": "unknown",
+          "reveal": null
+        },
+        {
+          "position": 8,
+          "name": "Mikal Bridges",
+          "era": "2020-25",
+          "ppg_display": "17.2",
+          "pace": "Med",
+          "defense": "Weak",
+          "minutes": "High",
+          "lens_percentage_display": "48.8%",
+          "lens_fraction_display": "20/41",
+          "selected": false,
+          "outcome": "unknown",
+          "reveal": null
+        },
+        {
+          "position": 9,
+          "name": "CJ McCollum",
+          "era": "2020-25",
+          "ppg_display": "21.3",
+          "pace": "Med",
+          "defense": "Elite",
+          "minutes": "Med",
+          "lens_percentage_display": "55.6%",
+          "lens_fraction_display": "10/18",
+          "selected": false,
+          "outcome": "unknown",
+          "reveal": null
+        },
+        {
+          "position": 10,
+          "name": "Ray Allen",
+          "era": "2000-05",
+          "ppg_display": "22.6",
+          "pace": "Slow",
+          "defense": "Weak",
+          "minutes": "Med",
+          "lens_percentage_display": "64.3%",
+          "lens_fraction_display": "9/14",
+          "selected": true,
+          "reveal_ref": "Ray Allen"
+        }
+      ],
+      "scroll_notes": [
+        {
+          "positions": [
+            5,
+            6
+          ],
+          "source": "The prior row’s chips briefly persisted during scroll before Jaren/Brogdon settled; recorded values are settled.",
+          "transient_chip_values": null
+        }
+      ],
+      "selection": {
+        "positions_as_reported": [
+          10
+        ],
+        "report": "Selected Allen, highest display; no >15 sample within five points."
+      },
+      "selected_reveals": [
+        {
+          "position": 10,
+          "name": "Ray Allen",
+          "date": "2004-11-03",
+          "away": "SEA",
+          "home": "LAC",
+          "points": 20,
+          "minutes": 38,
+          "fg": "7/18",
+          "three_pt": "2/4",
+          "ft": "4/4",
+          "away_score": 84,
+          "home_score": 114,
+          "final_display": "SEA 84–114 LAC",
+          "result": "missed",
+          "missed_by": 0.5
+        }
+      ],
+      "result": "missed"
+    }
+  ],
+  "game_over": {
+    "rounds_display": "1/8",
+    "payout_display": "$0",
+    "points": 87
+  }
+}

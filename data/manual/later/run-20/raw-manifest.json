@@ -1,0 +1,270 @@
+{
+  "record_type": "manual_observation",
+  "source_file": "raw-observation.txt",
+  "source_sha256": "fcc4319961755546b4822e151a493157a63f7b29a368141f454b15331bb2e667",
+  "run": {
+    "ordinal": 20,
+    "mode": "Free",
+    "value_context": "no-value",
+    "runtime": null,
+    "revision": null,
+    "version": null,
+    "build": null,
+    "draw_pool": null,
+    "draw_weights": null
+  },
+  "provenance": {
+    "source": "User-supplied manual account",
+    "observation_date": "2026-12-16",
+    "observation_time_as_reported": "around 05:48 UTC",
+    "observation_time_approximate": true,
+    "timing_report": "Manually observed around 2026-12-16 05:48 UTC; Lens runtime/revision and independently authenticated pre-reveal timing unknown, draw pool/weights unknown.",
+    "independent_tap_timing": null,
+    "pre_reveal_proof": null,
+    "independent_pre_reveal_proof_supplied": false,
+    "board_values": "Reported row order and settled display values.",
+    "interpretation": "Historical fractions are not validated draw probabilities.",
+    "unknown_fields": "Null means unknown or unsupplied. Revealed refers to a separate player reveal in the account."
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "line": 18.5,
+      "picks_required": 2,
+      "board": [
+        {
+          "position": 1,
+          "name": "Devin Booker",
+          "era": "2015-2020",
+          "ppg_display": "22.8",
+          "pace": "Med",
+          "defense": "Weak",
+          "minutes": "High",
+          "lens_percentage_display": "80.0%",
+          "lens_fraction_display": "24/30",
+          "selected": false,
+          "revealed": false,
+          "outcome": "unknown",
+          "reveal": null,
+          "game_identity": null,
+          "points": null
+        },
+        {
+          "position": 2,
+          "name": "Anthony Davis",
+          "era": "2020-2025",
+          "ppg_display": "24.3",
+          "pace": "Med",
+          "defense": "Med",
+          "minutes": "High",
+          "lens_percentage_display": "95.5%",
+          "lens_fraction_display": "21/22",
+          "selected": true,
+          "revealed": false,
+          "outcome": "unknown",
+          "reveal": null,
+          "game_identity": null,
+          "points": null
+        },
+        {
+          "position": 3,
+          "name": "Michael Redd",
+          "era": "2005-2010",
+          "ppg_display": "23.4",
+          "pace": "Slow",
+          "defense": "Weak",
+          "minutes": "High",
+          "lens_percentage_display": "93.3%",
+          "lens_fraction_display": "14/15",
+          "selected": false,
+          "revealed": false,
+          "outcome": "unknown",
+          "reveal": null,
+          "game_identity": null,
+          "points": null
+        },
+        {
+          "position": 4,
+          "name": "Nikola Jokic",
+          "era": "2020-2025",
+          "ppg_display": "26.8",
+          "pace": "Slow",
+          "defense": "Elite",
+          "minutes": "Med",
+          "lens_percentage_display": "84.2%",
+          "lens_fraction_display": "16/19",
+          "selected": false,
+          "revealed": false,
+          "outcome": "unknown",
+          "reveal": null,
+          "game_identity": null,
+          "points": null
+        },
+        {
+          "position": 5,
+          "name": "Gilbert Arenas",
+          "era": "2000-2005",
+          "ppg_display": "19.8",
+          "pace": "Fast",
+          "defense": "Med",
+          "minutes": "High",
+          "lens_percentage_display": "90.5%",
+          "lens_fraction_display": "19/21",
+          "selected": false,
+          "revealed": false,
+          "outcome": "unknown",
+          "reveal": null,
+          "game_identity": null,
+          "points": null
+        },
+        {
+          "position": 6,
+          "name": "De'Aaron Fox",
+          "era": "2020-2025",
+          "ppg_display": "24.8",
+          "pace": "Fast",
+          "defense": "Weak",
+          "minutes": "High",
+          "lens_percentage_display": "89.3%",
+          "lens_fraction_display": "25/28",
+          "selected": false,
+          "revealed": false,
+          "outcome": "unknown",
+          "reveal": null,
+          "game_identity": null,
+          "points": null
+        },
+        {
+          "position": 7,
+          "name": "Rashard Lewis",
+          "era": "2005-2010",
+          "ppg_display": "18.5",
+          "pace": "Fast",
+          "defense": "Weak",
+          "minutes": "High",
+          "lens_percentage_display": "83.3%",
+          "lens_fraction_display": "15/18",
+          "selected": false,
+          "revealed": false,
+          "outcome": "unknown",
+          "reveal": null,
+          "game_identity": null,
+          "points": null
+        },
+        {
+          "position": 8,
+          "name": "Stephen Curry",
+          "era": "2010-2015",
+          "ppg_display": "21.9",
+          "pace": "Med",
+          "defense": "Med",
+          "minutes": "High",
+          "lens_percentage_display": "94.4%",
+          "lens_fraction_display": "17/18",
+          "selected": true,
+          "revealed": true,
+          "outcome": "miss",
+          "reveal_ref": "Stephen Curry"
+        },
+        {
+          "position": 9,
+          "name": "Luka Doncic",
+          "era": "2015-2020",
+          "ppg_display": "24.9",
+          "pace": "Med",
+          "defense": "Weak",
+          "minutes": "Med",
+          "lens_percentage_display": "88.2%",
+          "lens_fraction_display": "15/17",
+          "selected": false,
+          "revealed": false,
+          "outcome": "unknown",
+          "reveal": null,
+          "game_identity": null,
+          "points": null
+        },
+        {
+          "position": 10,
+          "name": "Tim Duncan",
+          "era": "2000-2005",
+          "ppg_display": "22.9",
+          "pace": "Slow",
+          "defense": "Med",
+          "minutes": "High",
+          "lens_percentage_display": "83.8%",
+          "lens_fraction_display": "31/37",
+          "selected": false,
+          "revealed": false,
+          "outcome": "unknown",
+          "reveal": null,
+          "game_identity": null,
+          "points": null
+        }
+      ],
+      "capture_note": {
+        "report": "Initial partial capture flagged Check PPG for Arenas and Fox; scrolling back settled and confirmed 19.8 and 24.8, with the flag gone.",
+        "initial_capture": "partial",
+        "initial_flag": "Check PPG",
+        "affected_rows": [
+          {
+            "position": 5,
+            "name": "Gilbert Arenas",
+            "settled_ppg_display": "19.8"
+          },
+          {
+            "position": 6,
+            "name": "De'Aaron Fox",
+            "settled_ppg_display": "24.8"
+          }
+        ],
+        "flag_present_after_scroll_back": false
+      },
+      "selection": {
+        "names": [
+          "Anthony Davis",
+          "Stephen Curry"
+        ],
+        "rationale_as_reported": "Exploratory choice Davis and Curry as highest displayed fractions, with small samples and no validated probability interpretation.",
+        "rule_status": "exploratory, unvalidated"
+      },
+      "selected_reveals": [
+        {
+          "position": 8,
+          "name": "Stephen Curry",
+          "date": "2011-01-24",
+          "date_display": "Jan 24 2011",
+          "away": "SAS",
+          "home": "GSW",
+          "away_score": 113,
+          "home_score": 102,
+          "points": 14,
+          "minutes": 36,
+          "fg": "6/15",
+          "three_pt": "2/5",
+          "ft": "0/0",
+          "result": "miss",
+          "report": "Curry revealed Jan 24 2011 SAS at GSW, SAS 113-102 GSW, 14 under 18.5, 36 min, 6/15 FG, 2/5 3PT, 0/0 FT; missed."
+        }
+      ],
+      "selected_without_separate_reveal": [
+        "Anthony Davis"
+      ],
+      "unselected_count_as_reported": 8,
+      "unselected_outcomes": "unknown",
+      "missing_outcomes_report": "Davis was selected but not separately revealed; its individual game and result and the eight unselected outcomes are unknown."
+    }
+  ],
+  "game_over": {
+    "rounds_display": "0/8",
+    "payout_display": "$0",
+    "points": 40,
+    "points_label": "settled screen total",
+    "counter_values_as_reported": [
+      14,
+      34,
+      40
+    ],
+    "report": "Game Over settled 0/8 rounds, $0 payout, 40 points; the counter animated 14 through 34 to 40.",
+    "interpretation_limit": "Do not infer Davis' score from that total."
+  }
+}

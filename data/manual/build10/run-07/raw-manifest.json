@@ -1,0 +1,489 @@
+{
+  "run": {
+    "ordinal": 7,
+    "mode": "Free",
+    "value_status": "no-value",
+    "version": "1.9.1",
+    "build": 10
+  },
+  "provenance": {
+    "source": "user_reported_manual_observations",
+    "verified_runtime_capture": false,
+    "independently_timestamped": false,
+    "prospective_evidence": false,
+    "calibrated_probability_claim": false,
+    "selection_timing": "Pre-reveal visibility is reported by the observer only.",
+    "notes": "Board positions are one-based within each round. Reveal order follows the report. Unknown outcomes have no game or result assigned."
+  },
+  "reported_corrections": [
+    {
+      "round": 1,
+      "position": 4,
+      "name": "Andrea Bargnani",
+      "field": "era",
+      "superseded": "2005-10",
+      "corrected": "2010-15"
+    }
+  ],
+  "rounds": [
+    {
+      "round": 1,
+      "line": 15.5,
+      "picks_required": 2,
+      "selection_report": "Bargnani and George visibly selected pre-reveal as tied top numeric fractions. Young's history badge was not treated as zero.",
+      "board": [
+        {
+          "position": 1,
+          "name": "Kevin Garnett",
+          "era": "2005-10",
+          "displayed_ppg": "18.9",
+          "pace": "Slow",
+          "defense": "Weak",
+          "minutes": "High",
+          "lens": {
+            "displayed_percentage": "72.7%",
+            "displayed_fraction": "8/11",
+            "badge": null
+          },
+          "selected_pre_reveal": false,
+          "outcome_source": "unknown"
+        },
+        {
+          "position": 2,
+          "name": "Trae Young",
+          "era": "2020-25",
+          "displayed_ppg": "26.0",
+          "pace": "Med",
+          "defense": "Elite",
+          "minutes": "High",
+          "lens": {
+            "displayed_percentage": null,
+            "displayed_fraction": null,
+            "badge": {
+              "description": "14/14 history",
+              "history_fraction": "14/14"
+            }
+          },
+          "selected_pre_reveal": false,
+          "outcome_source": "unknown"
+        },
+        {
+          "position": 3,
+          "name": "LaMarcus Aldridge",
+          "era": "2005-10",
+          "displayed_ppg": "16.3",
+          "pace": "Slow",
+          "defense": "Weak",
+          "minutes": "High",
+          "lens": {
+            "displayed_percentage": "80.6%",
+            "displayed_fraction": "25/31",
+            "badge": null
+          },
+          "selected_pre_reveal": false,
+          "outcome_source": "unknown"
+        },
+        {
+          "position": 4,
+          "name": "Andrea Bargnani",
+          "era": "2010-15",
+          "displayed_ppg": "17.1",
+          "pace": "Slow",
+          "defense": "Med",
+          "minutes": "High",
+          "lens": {
+            "displayed_percentage": "90.9%",
+            "displayed_fraction": "10/11",
+            "badge": null
+          },
+          "selected_pre_reveal": true,
+          "outcome_source": "selected_reveal"
+        },
+        {
+          "position": 5,
+          "name": "Paul George",
+          "era": "2015-20",
+          "displayed_ppg": "23.8",
+          "pace": "Fast",
+          "defense": "Weak",
+          "minutes": "High",
+          "lens": {
+            "displayed_percentage": "90.9%",
+            "displayed_fraction": "30/33",
+            "badge": null
+          },
+          "selected_pre_reveal": true,
+          "outcome_source": "selected_reveal"
+        },
+        {
+          "position": 6,
+          "name": "Austin Reaves",
+          "era": "2020-25",
+          "displayed_ppg": "14.6",
+          "pace": "Med",
+          "defense": "Elite",
+          "minutes": "High",
+          "lens": {
+            "displayed_percentage": "50.0%",
+            "displayed_fraction": "3/6",
+            "badge": null
+          },
+          "selected_pre_reveal": false,
+          "outcome_source": "unknown"
+        },
+        {
+          "position": 7,
+          "name": "Wesley Matthews",
+          "era": "2010-15",
+          "displayed_ppg": "15.5",
+          "pace": "Med",
+          "defense": "Weak",
+          "minutes": "High",
+          "lens": {
+            "displayed_percentage": "86.7%",
+            "displayed_fraction": "13/15",
+            "badge": null
+          },
+          "selected_pre_reveal": false,
+          "outcome_source": "unknown"
+        },
+        {
+          "position": 8,
+          "name": "Dirk Nowitzki",
+          "era": "2010-15",
+          "displayed_ppg": "20.3",
+          "pace": "Slow",
+          "defense": "Med",
+          "minutes": "Med",
+          "lens": {
+            "displayed_percentage": "76.9%",
+            "displayed_fraction": "10/13",
+            "badge": null
+          },
+          "selected_pre_reveal": false,
+          "outcome_source": "unknown"
+        },
+        {
+          "position": 9,
+          "name": "Brandon Ingram",
+          "era": "2020-25",
+          "displayed_ppg": "22.8",
+          "pace": "Slow",
+          "defense": "Elite",
+          "minutes": "High",
+          "lens": {
+            "displayed_percentage": "81.8%",
+            "displayed_fraction": "9/11",
+            "badge": null
+          },
+          "selected_pre_reveal": false,
+          "outcome_source": "unknown"
+        },
+        {
+          "position": 10,
+          "name": "Alperen Sengun",
+          "era": "2020-25",
+          "displayed_ppg": "16.1",
+          "pace": "Fast",
+          "defense": "Weak",
+          "minutes": "Med",
+          "lens": {
+            "displayed_percentage": "60.0%",
+            "displayed_fraction": "3/5",
+            "badge": null
+          },
+          "selected_pre_reveal": false,
+          "outcome_source": "unknown"
+        }
+      ],
+      "selected_reveals": [
+        {
+          "position": 5,
+          "name": "Paul George",
+          "result": "WIN",
+          "game_date": "2019-03-07",
+          "points": 32,
+          "minutes": 43,
+          "fg": "7/23",
+          "three_pt": "1/9",
+          "ft": "17/20",
+          "away": "OKC",
+          "home": "POR",
+          "away_score": 129,
+          "home_score": 121
+        },
+        {
+          "position": 4,
+          "name": "Andrea Bargnani",
+          "result": "WIN",
+          "game_date": "2011-03-20",
+          "points": 23,
+          "minutes": 39,
+          "fg": "7/18",
+          "three_pt": "2/4",
+          "ft": "7/10",
+          "away": "TOR",
+          "home": "OKC",
+          "away_score": 95,
+          "home_score": 93
+        }
+      ]
+    },
+    {
+      "round": 2,
+      "line": 22.5,
+      "picks_required": 1,
+      "selection_report": "Cousins visibly selected pre-reveal.",
+      "board": [
+        {
+          "position": 1,
+          "name": "Kemba Walker",
+          "era": "2015-20",
+          "displayed_ppg": "22.6",
+          "pace": "Slow",
+          "defense": "Elite",
+          "minutes": "High",
+          "lens": {
+            "displayed_percentage": "57.1%",
+            "displayed_fraction": "12/21",
+            "badge": null
+          },
+          "selected_pre_reveal": false,
+          "outcome_source": "delayed_winners_panel"
+        },
+        {
+          "position": 2,
+          "name": "Derrick Rose",
+          "era": "2010-15",
+          "displayed_ppg": "21.8",
+          "pace": "Med",
+          "defense": "Med",
+          "minutes": "High",
+          "lens": {
+            "displayed_percentage": "70.0%",
+            "displayed_fraction": "7/10",
+            "badge": null
+          },
+          "selected_pre_reveal": false,
+          "outcome_source": "delayed_winners_panel"
+        },
+        {
+          "position": 3,
+          "name": "DeMarcus Cousins",
+          "era": "2015-20",
+          "displayed_ppg": "25.1",
+          "pace": "Med",
+          "defense": "Elite",
+          "minutes": "High",
+          "lens": {
+            "displayed_percentage": "78.6%",
+            "displayed_fraction": "11/14",
+            "badge": null
+          },
+          "selected_pre_reveal": true,
+          "outcome_source": "selected_reveal"
+        },
+        {
+          "position": 4,
+          "name": "Jerami Grant",
+          "era": "2020-25",
+          "displayed_ppg": "19.7",
+          "pace": "Slow",
+          "defense": "Elite",
+          "minutes": "High",
+          "lens": {
+            "displayed_percentage": "46.7%",
+            "displayed_fraction": "7/15",
+            "badge": null
+          },
+          "selected_pre_reveal": false,
+          "outcome_source": "unknown"
+        },
+        {
+          "position": 5,
+          "name": "Dwight Howard",
+          "era": "2010-15",
+          "displayed_ppg": "19.2",
+          "pace": "Med",
+          "defense": "Elite",
+          "minutes": "High",
+          "lens": {
+            "displayed_percentage": "38.1%",
+            "displayed_fraction": "8/21",
+            "badge": null
+          },
+          "selected_pre_reveal": false,
+          "outcome_source": "delayed_winners_panel"
+        },
+        {
+          "position": 6,
+          "name": "DeMar DeRozan",
+          "era": "2015-20",
+          "displayed_ppg": "23.4",
+          "pace": "Slow",
+          "defense": "Weak",
+          "minutes": "High",
+          "lens": {
+            "displayed_percentage": "63.0%",
+            "displayed_fraction": "17/27",
+            "badge": null
+          },
+          "selected_pre_reveal": false,
+          "outcome_source": "delayed_winners_panel"
+        },
+        {
+          "position": 7,
+          "name": "Larry Hughes",
+          "era": "2000-05",
+          "displayed_ppg": "16.3",
+          "pace": "Fast",
+          "defense": "Weak",
+          "minutes": "High",
+          "lens": {
+            "displayed_percentage": "57.9%",
+            "displayed_fraction": "11/19",
+            "badge": null
+          },
+          "selected_pre_reveal": false,
+          "outcome_source": "unknown"
+        },
+        {
+          "position": 8,
+          "name": "Jamal Crawford",
+          "era": "2005-10",
+          "displayed_ppg": "18.1",
+          "pace": "Slow",
+          "defense": "Weak",
+          "minutes": "High",
+          "lens": {
+            "displayed_percentage": "53.3%",
+            "displayed_fraction": "8/15",
+            "badge": null
+          },
+          "selected_pre_reveal": false,
+          "outcome_source": "delayed_winners_panel"
+        },
+        {
+          "position": 9,
+          "name": "Kobe Bryant",
+          "era": "2010-15",
+          "displayed_ppg": "25.8",
+          "pace": "Slow",
+          "defense": "Weak",
+          "minutes": "Med",
+          "lens": {
+            "displayed_percentage": "66.7%",
+            "displayed_fraction": "8/12",
+            "badge": null
+          },
+          "selected_pre_reveal": false,
+          "outcome_source": "delayed_winners_panel"
+        },
+        {
+          "position": 10,
+          "name": "David Lee",
+          "era": "2010-15",
+          "displayed_ppg": "16.8",
+          "pace": "Slow",
+          "defense": "Med",
+          "minutes": "High",
+          "lens": {
+            "displayed_percentage": "43.8%",
+            "displayed_fraction": "7/16",
+            "badge": null
+          },
+          "selected_pre_reveal": false,
+          "outcome_source": "delayed_winners_panel"
+        }
+      ],
+      "selected_reveals": [
+        {
+          "position": 3,
+          "name": "DeMarcus Cousins",
+          "result": "MISS",
+          "game_date": "2016-03-21",
+          "points": 19,
+          "minutes": 35,
+          "fg": "6/14",
+          "three_pt": "0/1",
+          "ft": "7/7",
+          "away": "SAC",
+          "home": "CHI",
+          "away_score": 102,
+          "home_score": 109
+        }
+      ],
+      "delayed_winners_panel": {
+        "outcome_dependent": true,
+        "entries": [
+          {
+            "panel_order": 1,
+            "position": 2,
+            "name": "Derrick Rose",
+            "points": 35,
+            "game_date": "2012-01-30"
+          },
+          {
+            "panel_order": 2,
+            "position": 6,
+            "name": "DeMar DeRozan",
+            "points": 33,
+            "game_date": "2019-03-12"
+          },
+          {
+            "panel_order": 3,
+            "position": 5,
+            "name": "Dwight Howard",
+            "points": 30,
+            "game_date": "2012-03-11"
+          },
+          {
+            "panel_order": 4,
+            "position": 8,
+            "name": "Jamal Crawford",
+            "points": 30,
+            "game_date": "2008-02-09"
+          },
+          {
+            "panel_order": 5,
+            "position": 10,
+            "name": "David Lee",
+            "points": 28,
+            "game_date": "2014-02-20"
+          },
+          {
+            "panel_order": 6,
+            "position": 1,
+            "name": "Kemba Walker",
+            "points": 26,
+            "game_date": "2016-01-23"
+          },
+          {
+            "panel_order": 7,
+            "position": 9,
+            "name": "Kobe Bryant",
+            "points": 24,
+            "game_date": "2011-01-05"
+          }
+        ],
+        "unlisted_alternative_outcomes": "unknown"
+      }
+    }
+  ],
+  "settlement": {
+    "screen": "Game Over",
+    "rounds_displayed": "1/8",
+    "rounds_cleared": 1,
+    "total_rounds": 8,
+    "points": 74,
+    "payout_displayed": "$0",
+    "unattempted_rounds": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ]
+  }
+}

@@ -1,0 +1,273 @@
+{
+  "record_type": "manual_observations",
+  "run": {
+    "ordinal": 8,
+    "version": "1.9.1",
+    "build": 10,
+    "mode": "Free",
+    "value_context": "no-value"
+  },
+  "provenance": {
+    "source": "User's manual account of this run",
+    "observed_at": null,
+    "verified_runtime_capture": false,
+    "independently_timestamped_prospective_evidence": false,
+    "date_scope": "Game dates refer to historical NBA games. The observation time is unknown.",
+    "display_scope": "Board fields, Lens match counts, percentages and the history badge were reported by the observer. Numeric percentage strings are transcriptions, not calculated values or calibrated probabilities."
+  },
+  "round_1": {
+    "line": 15.5,
+    "picks_required": 2,
+    "board": [
+      {
+        "position": 1,
+        "name": "Dirk Nowitzki",
+        "era": "2005-10",
+        "ppg_display": "25.1",
+        "pace": "Med",
+        "defense": "Elite",
+        "minutes": "Med",
+        "lens_matches": "15/15",
+        "badge_kind": "history",
+        "percentage_display": null,
+        "selected": false
+      },
+      {
+        "position": 2,
+        "name": "Danilo Gallinari",
+        "era": "2015-20",
+        "ppg_display": "18.8",
+        "pace": "Med",
+        "defense": "Med",
+        "minutes": "Med",
+        "lens_matches": "14/17",
+        "badge_kind": "numeric_percentage",
+        "percentage_display": "82.4%",
+        "selected": false
+      },
+      {
+        "position": 3,
+        "name": "Jamal Murray",
+        "era": "2020-25",
+        "ppg_display": "21.0",
+        "pace": "Slow",
+        "defense": "Med",
+        "minutes": "High",
+        "lens_matches": "17/22",
+        "badge_kind": "numeric_percentage",
+        "percentage_display": "77.3%",
+        "selected": false
+      },
+      {
+        "position": 4,
+        "name": "Nikola Jokic",
+        "era": "2020-25",
+        "ppg_display": "26.8",
+        "pace": "Med",
+        "defense": "Med",
+        "minutes": "High",
+        "lens_matches": "24/26",
+        "badge_kind": "numeric_percentage",
+        "percentage_display": "92.3%",
+        "selected": true
+      },
+      {
+        "position": 5,
+        "name": "Vince Carter",
+        "era": "2000-05",
+        "ppg_display": "24.4",
+        "pace": "Med",
+        "defense": "Med",
+        "minutes": "High",
+        "lens_matches": "21/23",
+        "badge_kind": "numeric_percentage",
+        "percentage_display": "91.3%",
+        "selected": true
+      },
+      {
+        "position": 6,
+        "name": "Chris Bosh",
+        "era": "2005-10",
+        "ppg_display": "22.9",
+        "pace": "Med",
+        "defense": "Elite",
+        "minutes": "High",
+        "lens_matches": "28/31",
+        "badge_kind": "numeric_percentage",
+        "percentage_display": "90.3%",
+        "selected": false
+      },
+      {
+        "position": 7,
+        "name": "Chris Webber",
+        "era": "2000-05",
+        "ppg_display": "23.1",
+        "pace": "Med",
+        "defense": "Elite",
+        "minutes": "Med",
+        "lens_matches": "10/11",
+        "badge_kind": "numeric_percentage",
+        "percentage_display": "90.9%",
+        "selected": false
+      },
+      {
+        "position": 8,
+        "name": "Kyle Lowry",
+        "era": "2015-20",
+        "ppg_display": "18.6",
+        "pace": "Fast",
+        "defense": "Weak",
+        "minutes": "High",
+        "lens_matches": "16/19",
+        "badge_kind": "numeric_percentage",
+        "percentage_display": "84.2%",
+        "selected": false
+      },
+      {
+        "position": 9,
+        "name": "Zach LaVine",
+        "era": "2015-20",
+        "ppg_display": "19.8",
+        "pace": "Med",
+        "defense": "Weak",
+        "minutes": "High",
+        "lens_matches": "12/15",
+        "badge_kind": "numeric_percentage",
+        "percentage_display": "80.0%",
+        "selected": false
+      },
+      {
+        "position": 10,
+        "name": "Khris Middleton",
+        "era": "2020-25",
+        "ppg_display": "17.2",
+        "pace": "Fast",
+        "defense": "Weak",
+        "minutes": "Med",
+        "lens_matches": "14/19",
+        "badge_kind": "numeric_percentage",
+        "percentage_display": "73.7%",
+        "selected": false
+      }
+    ],
+    "selection": {
+      "observed": "Visibly selected before reveal, per manual account",
+      "positions_in_board_order": [
+        4,
+        5
+      ],
+      "policy": "highest available numeric fraction",
+      "history_badge_handling": "Dirk Nowitzki showed 15/15 history with no numeric percentage. Excluded from numeric ranking. Neither assigned zero nor converted to a probability."
+    },
+    "selected_results": {
+      "provenance": "Manually observed selected results, separate from the delayed winner panel. Carter's clear was observed here.",
+      "entries": [
+        {
+          "position": 5,
+          "name": "Vince Carter",
+          "result": "WIN",
+          "date": "2004-02-10",
+          "away": "TOR",
+          "home": "PHX",
+          "points": 29,
+          "minutes": 41,
+          "fg": "12/25",
+          "three_pt": "0/1",
+          "ft": "5/6",
+          "away_score": 101,
+          "home_score": 94
+        },
+        {
+          "position": 4,
+          "name": "Nikola Jokic",
+          "result": "MISS",
+          "date": "2022-11-03",
+          "away": "DEN",
+          "home": "OKC",
+          "points": 15,
+          "minutes": 36,
+          "fg": "6/9",
+          "three_pt": "0/0",
+          "ft": "3/3",
+          "away_score": 122,
+          "home_score": 110
+        }
+      ]
+    },
+    "winner_panel": {
+      "provenance": "Manually observed delayed panel triggered by the loss. Entries are unselected clearances in reported panel order.",
+      "outcome_dependent": true,
+      "independent_verification": false,
+      "complete_unbiased_alternate_outcomes": false,
+      "entries": [
+        {
+          "position": 8,
+          "name": "Kyle Lowry",
+          "points": 26,
+          "date": "2019-12-20"
+        },
+        {
+          "position": 6,
+          "name": "Chris Bosh",
+          "points": 25,
+          "date": "2007-02-13"
+        },
+        {
+          "position": 10,
+          "name": "Khris Middleton",
+          "points": 19,
+          "date": "2022-02-15"
+        },
+        {
+          "position": 1,
+          "name": "Dirk Nowitzki",
+          "points": 17,
+          "date": "2007-11-15"
+        },
+        {
+          "position": 3,
+          "name": "Jamal Murray",
+          "points": 17,
+          "date": "2024-10-28"
+        },
+        {
+          "position": 9,
+          "name": "Zach LaVine",
+          "points": 17,
+          "date": "2016-11-30"
+        },
+        {
+          "position": 7,
+          "name": "Chris Webber",
+          "points": 16,
+          "date": "2003-03-09"
+        }
+      ]
+    },
+    "unknown_outcomes": [
+      {
+        "position": 2,
+        "name": "Danilo Gallinari",
+        "date": null,
+        "points": null,
+        "result": null,
+        "reason": "Unselected and unlisted. Absence from this panel does not establish a miss."
+      }
+    ]
+  },
+  "game_over": {
+    "provenance": "Manually observed",
+    "rounds_won_display": "0/8",
+    "payout_display": "$0",
+    "points": 44
+  },
+  "unattempted_rounds": [
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+  ]
+}

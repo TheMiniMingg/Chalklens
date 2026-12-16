@@ -1,0 +1,273 @@
+{
+  "record_type": "manual_observation",
+  "source_file": "raw-observation.txt",
+  "run": {
+    "ordinal": 17,
+    "value_context": "no-value",
+    "mode": "Free",
+    "entry": null,
+    "runtime": null,
+    "revision": null,
+    "version": null,
+    "build": null
+  },
+  "provenance": {
+    "source": "User-supplied manual account",
+    "observation_time_as_reported": "approximately 05:01 UTC",
+    "observation_time_approximate": true,
+    "observation_date": null,
+    "independent_tap_timing": null,
+    "pre_reveal_proof": null,
+    "independent_pre_reveal_proof_supplied": false,
+    "timing_report": "Manual timing approximately 05:01 UTC; Lens runtime/revision unknown, with no independent proof of pre-reveal timing.",
+    "board_values": "Settled labels in reported order. Original PPG strings, percentage strings and fractions retained.",
+    "interpretation": "Fractions are not verified draw probabilities; make no performance claim.",
+    "unknown_fields": "Null indicates an unknown or unsupplied value. Time is approximate. The account gives no observation date or entry path."
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "line": 13.5,
+      "picks_required": 2,
+      "board": [
+        {
+          "position": 1,
+          "name": "Lamar Odom",
+          "era": "2000–2005",
+          "ppg_display": "16.0",
+          "pace": "Med",
+          "defense": "Weak",
+          "minutes": "High",
+          "lens_percentage_display": "89.5%",
+          "lens_fraction_display": "17/19",
+          "selected": true,
+          "revealed": true,
+          "reveal_ref": "Lamar Odom",
+          "outcome": "clear"
+        },
+        {
+          "position": 2,
+          "name": "Juwan Howard",
+          "era": "2000–2005",
+          "ppg_display": "15.8",
+          "pace": "Fast",
+          "defense": "Med",
+          "minutes": "Med",
+          "lens_percentage_display": "78.9%",
+          "lens_fraction_display": "15/19",
+          "selected": false,
+          "revealed": false,
+          "outcome": "unknown",
+          "reveal": null,
+          "game_identity": null
+        },
+        {
+          "position": 3,
+          "name": "Tyreke Evans",
+          "era": "2010–2015",
+          "ppg_display": "16.0",
+          "pace": "Fast",
+          "defense": "Weak",
+          "minutes": "High",
+          "lens_percentage_display": "87.5%",
+          "lens_fraction_display": "14/16",
+          "selected": false,
+          "revealed": false,
+          "outcome": "unknown",
+          "reveal": null,
+          "game_identity": null
+        },
+        {
+          "position": 4,
+          "name": "Kemba Walker",
+          "era": "2010–2015",
+          "ppg_display": "16.3",
+          "pace": "Med",
+          "defense": "Med",
+          "minutes": "High",
+          "lens_percentage_display": "87.5%",
+          "lens_fraction_display": "14/16",
+          "selected": false,
+          "revealed": false,
+          "outcome": "unknown",
+          "reveal": null,
+          "game_identity": null
+        },
+        {
+          "position": 5,
+          "name": "Donovan Mitchell",
+          "era": "2020–2025",
+          "ppg_display": "26.2",
+          "pace": "Med",
+          "defense": "Med",
+          "minutes": "Med",
+          "lens_percentage_display": "94.4%",
+          "lens_fraction_display": "17/18",
+          "selected": true,
+          "revealed": true,
+          "reveal_ref": "Donovan Mitchell",
+          "outcome": "miss"
+        },
+        {
+          "position": 6,
+          "name": "Antawn Jamison",
+          "era": "2000–2005",
+          "ppg_display": "20.3",
+          "pace": "Fast",
+          "defense": "Weak",
+          "minutes": "Med",
+          "lens_percentage_display": "86.4%",
+          "lens_fraction_display": "19/22",
+          "selected": false,
+          "revealed": false,
+          "outcome": "unknown",
+          "reveal": null,
+          "game_identity": null
+        },
+        {
+          "position": 7,
+          "name": "Rashard Lewis",
+          "era": "2005–2010",
+          "ppg_display": "18.5",
+          "pace": "Slow",
+          "defense": "Elite",
+          "minutes": "High",
+          "lens_percentage_display": "89.5%",
+          "lens_fraction_display": "17/19",
+          "selected": false,
+          "revealed": false,
+          "outcome": "unknown",
+          "reveal": null,
+          "game_identity": null
+        },
+        {
+          "position": 8,
+          "name": "Shawn Marion",
+          "era": "2005–2010",
+          "ppg_display": "16.2",
+          "pace": "Fast",
+          "defense": "Elite",
+          "minutes": "Med",
+          "lens_percentage_display": "80.0%",
+          "lens_fraction_display": "16/20",
+          "selected": false,
+          "revealed": false,
+          "outcome": "unknown",
+          "reveal": null,
+          "game_identity": null
+        },
+        {
+          "position": 9,
+          "name": "LaMarcus Aldridge",
+          "era": "2010–2015",
+          "ppg_display": "22.3",
+          "pace": "Fast",
+          "defense": "Elite",
+          "minutes": "Med",
+          "lens_percentage_display": "77.8%",
+          "lens_fraction_display": "7/9",
+          "selected": false,
+          "revealed": false,
+          "outcome": "unknown",
+          "reveal": null,
+          "game_identity": null
+        },
+        {
+          "position": 10,
+          "name": "Kristaps Porzingis",
+          "era": "2015–2020",
+          "ppg_display": "18.5",
+          "pace": "Slow",
+          "defense": "Elite",
+          "minutes": "High",
+          "lens_percentage_display": "87.5%",
+          "lens_fraction_display": "14/16",
+          "selected": false,
+          "revealed": false,
+          "outcome": "unknown",
+          "reveal": null,
+          "game_identity": null
+        }
+      ],
+      "scroll_notes": [
+        {
+          "report": "Transient prior-row chips after scrolling were ignored for settled labels.",
+          "transient_chip_values": null,
+          "affected_positions": null,
+          "recorded_labels": "settled"
+        }
+      ],
+      "selection": {
+        "positions_as_reported": [
+          5,
+          1
+        ],
+        "tap_order": null,
+        "report": "Selected Mitchell as top numeric display and Odom (tied Lewis on 17/19; Odom's hints were the discretionary tie-break). This rule is unvalidated.",
+        "top_numeric_display_position": 5,
+        "tied_positions": [
+          1,
+          7
+        ],
+        "tied_fraction_display": "17/19",
+        "tie_break": {
+          "method": "discretionary",
+          "chosen_position": 1,
+          "reason_as_reported": "Odom's hints were the discretionary tie-break",
+          "specific_hint_weights": null
+        },
+        "rule_status": "unvalidated"
+      },
+      "selected_reveals": [
+        {
+          "position": 1,
+          "name": "Lamar Odom",
+          "date": "2004-03-09",
+          "date_display": "Mar 9 2004",
+          "away": "ORL",
+          "home": "MIA",
+          "points": 16,
+          "minutes": 39,
+          "fg": "2/11",
+          "three_pt": "0/1",
+          "ft": "12/15",
+          "away_score": 89,
+          "home_score": 100,
+          "final_display": "89–100",
+          "result": "clear",
+          "report": "Odom revealed Mar 9 2004 ORL at MIA, 16 points, 39 min, 2/11 FG, 0/1 3PT, 12/15 FT, 89–100, clear."
+        },
+        {
+          "position": 5,
+          "name": "Donovan Mitchell",
+          "date": "2024-03-31",
+          "date_display": "Mar 31 2024",
+          "away": "CLE",
+          "home": "DEN",
+          "points": 13,
+          "minutes": 31,
+          "fg": "3/12",
+          "three_pt": "2/6",
+          "ft": "5/5",
+          "away_score": 101,
+          "home_score": 130,
+          "final_display": "101–130",
+          "result": "miss",
+          "report": "Mitchell revealed Mar 31 2024 CLE at DEN, 13 points, 31 min, 3/12 FG, 2/6 3PT, 5/5 FT, 101–130, miss."
+        }
+      ]
+    }
+  ],
+  "game_over": {
+    "rounds_display": "0/8",
+    "payout_display": "$0",
+    "points": 29,
+    "report": "Game Over 0/8, $0, 29 points.",
+    "see_who_won": {
+      "label": "See who won",
+      "appeared": true,
+      "opened": false
+    },
+    "post_game_report": "“See who won” appeared but was not opened; all eight unselected outcomes remain unknown."
+  }
+}

@@ -1,0 +1,267 @@
+{
+  "record_type": "manual_observation",
+  "source_file": "raw-observation.txt",
+  "run": {
+    "ordinal": 15,
+    "value_context": "no-value",
+    "mode": "Free",
+    "entry": "Play Again – Free",
+    "runtime": null,
+    "revision": null,
+    "version": null,
+    "build": null
+  },
+  "provenance": {
+    "source": "User-supplied manual account",
+    "observation_time_as_reported": "2026-12-16 \\~04:27 UTC",
+    "observation_time_approximate": true,
+    "manual_timing": null,
+    "independent_tap_timing": null,
+    "pre_reveal_proof": null,
+    "timing_report": "Observation 2026-12-16 \\~04:27 UTC via Play Again – Free; manual timing, Lens runtime/revision and independent pre-reveal proof unknown.",
+    "board_values": "Labels and display strings in supplied row order. Fractions are not calibrated probabilities.",
+    "unrevealed_report": "Tatum was selected but not revealed and all eight unselected outcomes remain unknown.",
+    "aggregate_constraint": "Do not infer Tatum's identity or outcome from the aggregate.",
+    "unknown_fields": "Null means unknown or undisclosed. The reported pre-reveal selection is unverified. Lens runtime and revision are unknown."
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "line": 18.5,
+      "picks_required": 2,
+      "board": [
+        {
+          "position": 1,
+          "name": "Tatum",
+          "era": "2020-2025",
+          "ppg_display": "27.4",
+          "pace": "Slow",
+          "defense": "Elite",
+          "minutes": "High",
+          "lens_percentage_display": "91.4%",
+          "lens_fraction_display": "32/35",
+          "selected": true,
+          "revealed": false,
+          "outcome": "unknown",
+          "reveal": null,
+          "game_identity": null
+        },
+        {
+          "position": 2,
+          "name": "Wall",
+          "era": "2015-2020",
+          "ppg_display": "21.0",
+          "pace": "Med",
+          "defense": "Weak",
+          "minutes": "High",
+          "lens_percentage_display": "76.9%",
+          "lens_fraction_display": "20/26",
+          "selected": false,
+          "revealed": false,
+          "outcome": "unknown",
+          "reveal": null,
+          "game_identity": null
+        },
+        {
+          "position": 3,
+          "name": "Randle",
+          "era": "2020-2025",
+          "ppg_display": "22.3",
+          "pace": "Slow",
+          "defense": "Med",
+          "minutes": "High",
+          "lens_percentage_display": "90.0%",
+          "lens_fraction_display": "36/40",
+          "selected": false,
+          "revealed": false,
+          "outcome": "unknown",
+          "reveal": null,
+          "game_identity": null
+        },
+        {
+          "position": 4,
+          "name": "Wade",
+          "era": "2010-2015",
+          "ppg_display": "22.2",
+          "pace": "Med",
+          "defense": "Weak",
+          "minutes": "High",
+          "lens_percentage_display": "90.0%",
+          "lens_fraction_display": "18/20",
+          "selected": false,
+          "revealed": false,
+          "outcome": "unknown",
+          "reveal": null,
+          "game_identity": null
+        },
+        {
+          "position": 5,
+          "name": "Trae Young",
+          "era": "2020-2025",
+          "ppg_display": "26.0",
+          "pace": "Med",
+          "defense": "Weak",
+          "minutes": "High",
+          "lens_percentage_display": "92.9%",
+          "lens_fraction_display": "13/14",
+          "selected": false,
+          "revealed": false,
+          "outcome": "unknown",
+          "reveal": null,
+          "game_identity": null
+        },
+        {
+          "position": 6,
+          "name": "De'Aaron Fox",
+          "era": "2020-2025",
+          "ppg_display": "24.8",
+          "pace": "Fast",
+          "defense": "Weak",
+          "minutes": "High",
+          "lens_percentage_display": "89.3%",
+          "lens_fraction_display": "25/28",
+          "selected": false,
+          "revealed": false,
+          "outcome": "unknown",
+          "reveal": null,
+          "game_identity": null
+        },
+        {
+          "position": 7,
+          "name": "Kobe Bryant",
+          "era": "2010-2015",
+          "ppg_display": "25.8",
+          "pace": "Slow",
+          "defense": "Med",
+          "minutes": "High",
+          "lens_percentage_display": "93.8%",
+          "lens_fraction_display": "15/16",
+          "selected": true,
+          "revealed": true,
+          "reveal_ref": "Kobe Bryant",
+          "outcome": "JUST MISSED"
+        },
+        {
+          "position": 8,
+          "name": "Carmelo Anthony",
+          "era": "2010-2015",
+          "ppg_display": "26.0",
+          "pace": "Slow",
+          "defense": "Weak",
+          "minutes": "High",
+          "lens_percentage_display": "87.5%",
+          "lens_fraction_display": "28/32",
+          "selected": false,
+          "revealed": false,
+          "outcome": "unknown",
+          "reveal": null,
+          "game_identity": null
+        },
+        {
+          "position": 9,
+          "name": "Jaren Jackson Jr.",
+          "era": "2020-2025",
+          "ppg_display": "19.7",
+          "pace": "Med",
+          "defense": "Med",
+          "minutes": "Med",
+          "lens_percentage_display": "64.3%",
+          "lens_fraction_display": "9/14",
+          "selected": false,
+          "revealed": false,
+          "outcome": "unknown",
+          "reveal": null,
+          "game_identity": null
+        },
+        {
+          "position": 10,
+          "name": "Harden",
+          "era": "2010-2015",
+          "ppg_display": "21.6",
+          "pace": "Fast",
+          "defense": "Med",
+          "minutes": "High",
+          "lens_percentage_display": "86.7%",
+          "lens_fraction_display": "39/45",
+          "selected": false,
+          "revealed": false,
+          "outcome": "unknown",
+          "reveal": null,
+          "game_identity": null
+        }
+      ],
+      "selection": {
+        "positions_as_reported": [
+          7,
+          1
+        ],
+        "report": "Kobe and Tatum were manually selected before reveal.",
+        "method": "manual",
+        "before_reveal_as_reported": true,
+        "tap_order": null,
+        "correction_history": [
+          {
+            "stage": "initial explanation",
+            "status": "incorrect",
+            "claim_as_reported": "Initial explanation incorrectly called them the top two displays",
+            "claimed_top_two_positions": [
+              7,
+              1
+            ]
+          },
+          {
+            "stage": "correction",
+            "display_order_as_reported": "Kobe was first, Trae second, Tatum third.",
+            "top_three_positions": [
+              7,
+              5,
+              1
+            ],
+            "rule_as_reported": "Under the sequential sample-aware rule, Tatum is the highest unused >15-sample alternative within five points of Trae."
+          }
+        ],
+        "correction_scope": "Explanation only. The reported picks are unchanged."
+      },
+      "selected_reveals": [
+        {
+          "position": 7,
+          "name": "Kobe Bryant",
+          "date": "2011-02-27",
+          "date_display": "Feb 27 2011",
+          "away": "LAL",
+          "home": "OKC",
+          "arena": "Oklahoma City Arena",
+          "result": "JUST MISSED",
+          "points": 17,
+          "line": 18.5,
+          "minutes": 37,
+          "fg": "8/22",
+          "three_pt": "1/6",
+          "ft": "0/0",
+          "away_score": 90,
+          "home_score": 87,
+          "final_display": "LAL 90-87 OKC",
+          "report": "Kobe revealed Feb 27 2011 LAL at OKC, Oklahoma City Arena: JUST MISSED, 17 vs 18.5, 37 min, 8/22 FG, 1/6 3PT, 0/0 FT, LAL 90-87 OKC."
+        }
+      ],
+      "selected_unrevealed": [
+        {
+          "position": 1,
+          "name": "Tatum",
+          "player_identity": null,
+          "game_identity": null,
+          "points": null,
+          "outcome": "unknown",
+          "reveal": null
+        }
+      ]
+    }
+  ],
+  "game_over": {
+    "rounds_display": "0/8",
+    "payout_display": "$0",
+    "aggregate_display": "51",
+    "aggregate_meaning": null,
+    "report": "Game Over 0/8, $0; displayed aggregate 51."
+  }
+}
