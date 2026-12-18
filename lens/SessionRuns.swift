@@ -1,0 +1,259 @@
+import Foundation
+
+// Owned by Lens for one process lifetime. The page receives only this projection,
+// never source text, a window identifier, images or the evaluation journal.
+struct SessionRuns {
+    enum Outcome: String, Encodable { case unknown, lost, cashed }
+    enum Basis: String, Encodable { case offer, played, cleared, result, manual }
+    struct Row: Encodable, Equatable {
+        var round: Int?
+        var basis: Basis
+        var outcome: Outcome = .unknown
+        var partial = false
+        var confirmed = false
+        var lastRound:Int?
+        var lastBasis:Basis?
+        mutating func keepContext(_ previous:Row) {
+            if ended && round == nil {
+                lastRound=previous.lastRound ?? previous.round
+                lastBasis=previous.lastBasis ?? previous.basis
+            }
+        }
+        var ended: Bool { basis == .result || outcome != .unknown }
+    }
+    enum Mode: String, Encodable { case ready, tracking, ended, review, waiting }
+    struct Snapshot: Encodable, Equatable {
+        var revision=0
+        var rows=[Row]()
+        var mode=Mode.ready
+        var pending: Row?
+        var reason=""
+    }
+    private(set) var state=Snapshot()
+    private var last: Int { state.rows.count-1 }
+
+    // Match whole messages, including adjacent split boxes. Reader.hint's broad
+    // results category also covers replays and ordinary between-round screens.
+    // It is NOT a result classifier. Unlabelled cash-out amounts, buttons,
+    // winner lists, a player's miss and an available next round settle nothing.
+    static func event(_ boxes:[[String:Any]], offer:Bool) -> Row? {
+        let parts=boxes.compactMap { ($0["t"] as? String)?.precomposedStringWithCompatibilityMapping.lowercased()
+            .trimmingCharacters(in:.whitespacesAndNewlines) }
+        let text=parts.joined(separator:" ").split(whereSeparator:\.isWhitespace).joined(separator:" ")
+        guard !text.isEmpty else {return nil}
+        // An enlarged retry can recover an offer. It cannot independently
+        // establish a result that was absent on the original board.
+        if !offer && boxes.last?["priorTerms"] != nil {return nil}
+        let label=Reader.round(in:[["t":text]])
+        guard label != .ambiguous,Reader.round(in:boxes) != .ambiguous else {return nil}
+        let number:Int?
+        if case .known(let n)=label {number=n} else {number=nil}
+
+        if offer {
+            guard let n=number,!Reader.hint(for:boxes).hasPrefix("Results"),
+                  !text.contains("cashed out"), !text.contains("you lost") else {return nil}
+            return Row(round:n,basis:.offer)
+        }
+
+        // Keep suffixes and prefixes in the grammar. A conditional, negation,
+        // old activity feed or a modal over a scorable board is ambiguous.
+        let loss=#/(?:(?:game over|results|round [1-8])[!.,: ]+)*(?:you lost(?: (?:in )?round [1-8])?|run lost|round [1-8] lost)(?:[!.,: ]+(?:play again|game over|results|round [1-8]))*[!. ]*/#
+        let cash=#/(?:(?:game over|results|round [1-8])[!.,: ]+)*(?:(?:you (?:have )?)?cashed out(?: (?:at|after|on) round [1-8])?(?: (?:for )?\$[0-9]+(?:\.[0-9]{2})?)?|cash[ -]?out (?:successful|complete|confirmed))(?:[!.,: ]+(?:play again|game over|results|round [1-8]))*[!. ]*/#
+        // On a sheet with extra UI, require both a standalone outcome
+        // heading and a separate end marker. Never mine an arbitrary
+        // sentence, a player result or the contents of a history list.
+        var receipt=text
+        if text.wholeMatch(of:loss)==nil && text.wholeMatch(of:cash)==nil {
+            let headings=parts.filter { $0.wholeMatch(of:loss) != nil || $0.wholeMatch(of:cash) != nil }
+            let end=parts.contains { $0.wholeMatch(of:#/(?:play again|game over)[!. ]*/#) != nil }
+            let extra=#/(?:game over|play again|results|share|close|round [1-8]|[0-9]+ pts|\$[0-9]+(?:\.[0-9]{2})?)[!. ]*/#
+            if headings.count==1,end,parts.allSatisfy({ $0==headings[0] || $0.wholeMatch(of:extra) != nil }) {
+                receipt=headings[0]
+            }
+        }
+        let lost=receipt.wholeMatch(of:loss) != nil
+        let cashed=receipt.wholeMatch(of:cash) != nil
+        if lost || cashed {
+            // A cash receipt must explicitly tie its rung to the payment.
+            // The offered round can be one ahead of the banked rung.
+            let tied=receipt.contains(#/cashed out (?:at|after|on) round [1-8]/#)
+            let n=(cashed && !tied) || !receipt.contains("round ") ? nil : number
+            return Row(round:n,basis:.result,outcome:lost ? .lost:.cashed,partial:n==nil)
+        }
+        if text.wholeMatch(of:#/(?:round [1-8] )?game over[!. ]*(?:play again[!. ]*)?/#) != nil {
+            return Row(round:number,basis:.result,partial:true)
+        }
+        guard let n=number else {return nil}
+        if text.wholeMatch(of:#/round [1-8] cleared[!. ]*/#) != nil {
+            return Row(round:n,basis:.cleared)
+        }
+        if text.wholeMatch(of:#/(?:round [1-8] game in progress|game in progress round [1-8])[!. ]*/#) != nil {
+            return Row(round:n,basis:.played)
+        }
+        return nil
+    }
+
+    mutating func observe(_ boxes:[[String:Any]], offer:Bool) {
+        guard let event=Self.event(boxes,offer:offer) else {return}
+        let before=state
+        accept(event)
+        if state != before {state.revision+=1}
+    }
+
+    private mutating func review(_ reason:String, _ pending:Row?) {
+        if state.mode == .tracking {state.rows[last].partial=true}
+        state.mode = .review
+        state.reason=reason
+        state.pending=pending
+        state.pending?.partial=true
+    }
+
+    mutating func interrupt() {
+        guard !state.rows.isEmpty || state.pending != nil else {return}
+        let before=state
+        review("Live connection interrupted. Check whether this is the same run.",state.pending)
+        if state != before {state.revision+=1}
+    }
+
+    private mutating func accept(_ seen:Row) {
+        var event=seen
+        switch state.mode {
+        case .waiting:
+            guard event.round==1,event.basis == .offer else {return}
+            state.reason=""
+            state.mode = .ready
+        case .review:
+            // A reconnect has no run identifier. Stage the latest observation
+            // separately. Even identical source pixels cannot re-link a run.
+            event.partial=true
+            state.pending=event
+            return
+        case .ended:
+            if event.ended {
+                let old=state.rows[last]
+                guard !old.confirmed,event.outcome != .unknown else {return}
+                if (old.outcome != .unknown && old.outcome != event.outcome) ||
+                    (old.round != nil && event.round != nil && old.round != event.round) {
+                    state.rows[last].outcome = .unknown
+                    state.rows[last].round=nil
+                    state.rows[last].partial=true
+                    review("Conflicting results. Check the last run.",nil)
+                } else if old.outcome == .unknown || old.round == nil && event.round != nil {
+                    event.keepContext(old)
+                    event.partial=true
+                    state.rows[last]=event
+                }
+                return
+            }
+            guard event.round==1 && event.basis == .offer else {
+                review("No new start seen. Check the run before counting it.",event)
+                return
+            }
+            state.mode = .ready
+        case .tracking:
+            let old=state.rows[last]
+            if let n=event.round,let prior=old.round {
+                // Only an explicitly labelled cash receipt can refer to the
+                // rung just before an offer. A rewind is not proof of a loss.
+                let banked=old.basis == .offer && event.outcome == .cashed && n==prior-1
+                if n<prior && !banked {
+                    review("Round went backwards. The previous result is unknown.",event)
+                    return
+                }
+                if n==prior && !event.ended && (old.basis == .cleared || event.basis == .offer) {return}
+                if n>prior+1 {event.partial=true}
+            }
+            event.keepContext(old)
+            event.partial = event.partial || old.partial
+            state.rows[last]=event
+            if event.ended {state.mode = .ended}
+            return
+        case .ready: break
+        }
+
+        if event.basis == .offer && event.round==1 {
+            state.pending=event
+            return
+        }
+        let prior=state.rows.last
+        let possibleRepeat=prior?.outcome==event.outcome &&
+            (prior?.round==nil || event.round==nil || prior?.round==event.round)
+        if event.ended && (state.pending==nil || event.outcome == .unknown || possibleRepeat) {
+            review("Result without a clear start. Confirm if played this launch.",event)
+            return
+        }
+        // Beyond R1 an offered board is evidence of a run, not evidence
+        // that this particular round was played.
+        event.partial = event.partial || state.pending==nil || (event.round ?? 0)>2
+        if let start=state.pending {event.keepContext(start)}
+        state.pending=nil
+        state.rows.append(event)
+        state.mode=event.ended ? .ended:.tracking
+    }
+
+    // Indexes are valid only for the exact snapshot the user reviewed.
+    // A late edit cannot change another row after a removal or live update.
+    mutating func apply(_ body:[String:Any]) -> Bool {
+        guard let revision=body["revision"] as? Int, revision==state.revision,
+              let op=body["op"] as? String else {return false}
+        let index=body["index"] as? Int ?? -1
+        switch op {
+        case "skip":
+            guard state.mode == .review else {return false}
+            state.mode = .waiting
+            state.reason="Waiting for the next R1 offer. Add missed runs by hand."
+            state.pending=nil
+        case "remove":
+            guard state.rows.indices.contains(index) else {return false}
+            let current=index==last
+            state.rows.remove(at:index)
+            if current && state.mode != .review && state.pending==nil {
+                state.mode = .review
+                state.reason="Run removed. Check the next live reading."
+            }
+        case "new","link":
+            guard var row=state.pending else {return false}
+            if op=="link" {
+                guard canLink,index==last else {return false}
+                row.partial=true
+                row.keepContext(state.rows.removeLast())
+            }
+            row.confirmed=row.ended
+            row.partial = row.partial || state.mode == .review
+            state.rows.append(row)
+            state.mode=row.ended ? .ended:.tracking
+            state.pending=nil
+            state.reason=""
+        case "add","edit":
+            guard let value=body["round"] as? Int, (0...8).contains(value),
+                  let raw=body["outcome"] as? String, let outcome=Outcome(rawValue:raw),
+                  let follow=body["follow"] as? Bool,
+                  !follow || outcome == .unknown && (op=="add" || index==last) else {return false}
+            var row=Row(round:value==0 ? nil:value,basis:.manual,outcome:outcome,
+                        partial:value==0 || outcome == .unknown,confirmed:true)
+            if op=="add" {
+                if state.mode == .tracking {state.rows[last].partial=true}
+                state.rows.append(row)
+            } else {
+                guard state.rows.indices.contains(index) else {return false}
+                if !state.rows[index].confirmed {row.keepContext(state.rows[index])}
+                state.rows[index]=row
+            }
+            if follow || op=="add" || index==last && state.pending==nil {
+                state.mode=follow ? .tracking:.ended
+                state.reason=""
+                state.pending=nil
+            }
+        default: return false
+        }
+        state.revision+=1
+        return true
+    }
+
+    var canLink:Bool {
+        guard state.mode == .review,let previous=state.rows.last,previous.outcome == .unknown,
+              let event=state.pending else {return false}
+        guard let n=event.round,let prior=previous.round else {return true}
+        return n>=prior || (event.outcome == .cashed && previous.basis == .offer && n==prior-1)
+    }
+}

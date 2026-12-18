@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>Chalk Lens</title>
+<style>%%panel.css%%</style>
+</head>
+<body class="compact">
+<section id="launcher" class="native">
+  <div class="top">      <div class="brand"><svg viewBox="0 0 32 32" width="27" height="27" aria-hidden="true"><rect width="32" height="32" rx="9" fill="currentColor"/><path d="M15 7 5 16l10 9V7Zm11 0-10 9 10 9V7Z" fill="#13241a"/></svg>
+        <strong>Chalk Lens</strong></div>
+
+    <span class="flex"></span><button class="link" id="database" title="Browse the database (⌘D)">Database</button>
+    <button class="link" id="dashboard">Open board</button>
+  </div>
+  <p class="caption">NBA.com · SportsDataverse (CC BY 4.0)</p>
+  <p id="summary" role="status">Capture one area for a snapshot or use the live overlay for changing cards.</p>
+  <div class="flexrow" id="captureTools">
+    <button class="primary" id="area">Capture area <span>⌘R</span></button>
+    <button class="secondary" id="pasteHome" title="Paste a screenshot">Paste</button>
+  </div>
+  <div class="flexrow" id="liveTools">
+    <button class="link" id="attach">Live overlay</button>
+    <button class="link" id="choose" hidden>Choose window…</button>
+    <button class="runCount" id="liveRuns" disabled>Runs 0</button>
+    <button class="link" id="preview">Preview</button>
+  </div>
+  <section id="liveList" hidden>
+    <div class="flexrow"><b id="liveTitle" class="flex"></b><button class="link" id="clearLive">Reset</button></div>
+    <section class="scenario" id="liveScenario" hidden>
+      <div class="guideLine"><b id="liveMove"></b>
+        <select id="livePlan" aria-label="Gross payout schedule"><option value="guide">If guide</option><option value="other">Unknown</option></select>
+        <span id="liveKey"></span><button class="info" id="liveMath" aria-label="Ladder math and limitations">ⓘ</button>
+      </div>
+      <div class="scenarioText" role="status"><b id="liveStep"></b><span id="liveBasis"></span><span id="liveCondition"></span></div>
+      <label class="verifyOffers" id="confirmLiveLabel" hidden><input type="checkbox" autocomplete="off" id="confirmLive">All 10 are current and eligible for this board</label>
+    </section>
+    <div id="liveRows"></div>
+    <p id="liveCoverage" class="coverage" hidden></p>
+    <label class="experiment"><input type="checkbox" id="liveEst"> Compare experimental Est <span id="estCount"></span></label>
+    <p class="caption">H = matched history. Draw odds unknown. A live stream can show a frozen board. Verify the source.</p>
+    <button id="reviewLive" class="secondary">Stop &amp; review cards</button>
+  </section>
+  <div class="connection">
+    <span class="flex"></span><span id="version"></span><button class="runCount" id="homeRuns" disabled>Runs 0</button><button class="link" id="homeHistory">History</button>
+  </div>
+  <p class="caption" id="autoHint">H = matched history. May include the hidden game and later games. Orange flags small or extreme samples.</p>
+  <div role="status" id="notice"></div>
+  <button class="link" id="access" hidden>Open Screen Recording settings</button>
+</section>
+<main>
+  <header>
+    <div class="top">
+      <div class="brand"><svg viewBox="0 0 32 32" width="27" height="27" aria-hidden="true"><rect width="32" height="32" rx="9" fill="currentColor"/><path d="M15 7 5 16l10 9V7Zm11 0-10 9 10 9V7Z" fill="#13241a"/></svg>
+        <strong>Chalk Lens</strong></div>
+      <span class="sport">NBA</span>
+      <div class="flex"></div>
+      <button id="return" class="link native" title="Return to the launcher">Home</button>
+      <button id="view" class="view" title="Show game counts, card details and sample controls">Details</button>
+      <button id="open" class="icon native" aria-label="Open screenshots" title="Open screenshots (⌘O)"></button>
+      <button id="help" class="icon" aria-label="How it works" title="How it works"></button>
+      <button id="pin" class="icon native" aria-label="Always on top" title="Always on top" aria-pressed="true"></button>
+    </div>
+    <nav id="views" aria-label="Evaluations">
+      <button id="activeView" aria-pressed="true">Board</button>
+      <button id="pastView" aria-pressed="false">History</button>
+      <button class="runCount native" id="boardRuns" disabled>Runs 0</button>
+      <span class="flex"></span><span id="savedState" role="status"></span>
+    </nav>
+    <div class="toolbar">
+      <div class="linebox"><label for="line">LINE TO BEAT</label>
+        <div class="stepper"><button id="minus" aria-label="Lower line">−</button>
+          <input id="line" inputmode="decimal" placeholder="—" autocomplete="off" maxlength="5" aria-label="Points to beat">
+          <button id="plus" aria-label="Raise line">+</button></div>
+      </div>
+      <div class="actions">
+        <div class="flexrow">
+          <button class="primary native" id="scan" title="Capture another area of this round (⌘R)">Capture area</button>
+          <button class="secondary" id="paste">Paste</button>
+          <button class="secondary" id="add">Add</button>
+        </div>
+        <div class="flexrow controls">
+          <select id="board" aria-label="Board"><option value="">My board</option></select>
+          <select id="sample" aria-label="Historical sample"></select>
+        </div>
+      </div>
+    </div>
+    <div id="message" role="status" hidden></div>
+  </header>
+  <section id="past" hidden>
+    <div class="historyControls">
+      <div class="flexrow">
+        <select aria-label="History source" id="scope"><option>Local</option></select>
+        <input type="search" id="searchHistory" placeholder="Player or game" aria-label="Find player or game">
+      </div>
+      <div class="flexrow"><button id="older" class="icon" aria-label="Previous board">‹</button>
+        <select id="pastBoard" aria-label="Game and round"></select>
+        <button id="newer" class="icon" aria-label="Next board">›</button></div>
+      <div id="pastSummary" aria-live="polite"></div>
+    </div>
+    <div id="pastRows"></div>
+    <div id="historyOptions">
+      <p id="storageWarning" class="gold" role="status" hidden></p>
+      <div class="flexrow"><label class="experiment"><input type="checkbox" id="autoSave" checked> Save evaluations locally</label>
+        <span class="flex"></span><button id="deleteBoard" class="link danger" hidden>Delete snapshot</button></div>
+    </div>
+  </section>
+  <section id="listHeader">
+    <div id="count"></div><span id="sampleNote"></span><div class="flex"></div>
+    <label for="sort">Sort</label>
+    <select id="sort" aria-label="Sort cards">
+      <option value="rate">History</option>
+      <option value="n">Games</option><option value="slot" selected>Board order</option>
+      <option value="estimate">Est</option>
+    </select>
+  </section>
+  <section id="boardContext" hidden>
+    <section class="scenario" id="scenario" hidden>
+      <div class="guideLine"><select id="offerRound" aria-label="Banked rung to offered board"><option value="">Rung?</option></select>
+        <select id="plan" aria-label="Gross payout schedule"><option value="guide">If guide</option><option value="other">Unknown</option></select>
+        <span id="rankKey"></span><button class="info" id="ladderMath" aria-label="Ladder math and limitations">ⓘ</button>
+      </div>
+      <div class="scenarioText" role="status"><b id="step"></b><span id="basis"></span><span id="condition"></span></div>
+      <label class="verifyOffers" id="confirmOffersLabel" hidden><input type="checkbox" autocomplete="off" id="confirmOffers">All 10 are current and eligible for this board</label>
+    </section>
+    <div id="coverage" class="coverage"></div>
+    <div id="poolNote">History may include the hidden game and later games.</div>
+  </section>
+  <section id="scroller">
+    <div id="rows"></div>
+  </section>
+  <footer>
+    <button id="reset" class="link">New board</button>
+    <span class="flex"></span><span class="dot"></span> Small or extreme
+    <button id="method" class="link">How it works</button>
+  </footer>
+</main>
+<dialog id="sheet" aria-labelledby="sheetTitle"></dialog>
+<div id="drop" hidden>Drop screenshots from one board</div>
+<script type="application/json" id="data">%%DATA%%</script>
+<script>%%model.cjs%%</script>
+<script type="application/json" id="evaluations">%%EVALUATIONS%%</script>
+<script>%%ladder.cjs%%</script>
+<script>%%journal.cjs%%</script>
+<script>%%panel.js%%</script>
+<script>%%scenario.js%%</script>
+<script>%%review.js%%</script>
+<script>%%runs.js%%</script>
+</body>
+</html>

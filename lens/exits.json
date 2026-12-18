@@ -1,0 +1,52 @@
+[
+  {
+    "player_id": "1629630",
+    "date": "2020-12-28",
+    "status": "injury_exit"
+  },
+  {
+    "player_id": "1629630",
+    "date": "2021-11-26",
+    "status": "injury_exit"
+  },
+  {
+    "player_id": "202330",
+    "date": "2021-02-22",
+    "status": "injury_exit"
+  },
+  {
+    "player_id": "202330",
+    "date": "2021-04-02",
+    "status": "injury_exit"
+  },
+  {
+    "player_id": "202330",
+    "date": "2022-02-07",
+    "status": "injury_exit"
+  },
+  {
+    "player_id": "1628983",
+    "date": "2022-01-28",
+    "status": "injury_exit"
+  },
+  {
+    "player_id": "977",
+    "date": "2001-04-01",
+    "status": "injury_exit"
+  },
+  {
+    "player_id": "977",
+    "date": "2004-01-12",
+    "status": "injury_exit"
+  },
+  {
+    "player_id": "977",
+    "date": "2004-03-05",
+    "status": "injury_exit"
+  },
+  {
+    "player_id": "977",
+    "date": "2005-01-13",
+    "status": "injury_exit"
+  }
+]

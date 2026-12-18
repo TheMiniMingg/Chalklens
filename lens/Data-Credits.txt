@@ -1,0 +1,10 @@
+NBA statistics provided by NBA.com | https://www.nba.com/stats/
+Data compiled by SportsDataverse, hoopR NBA Stats
+Copyright (c) 2026 hoopR.nba.stats authors
+https://github.com/sportsdataverse/hoopR-nba-stats-data
+Source revision 1a1c543ec7270ddf8965ccb2e63cb50f776a29a4
+SportsDataverse contributions are credited under CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Chalk Lens filters, joins and aggregates seasons ending 2001–2025 and calculates historical rates.
+No affiliation with or endorsement by the NBA or SportsDataverse.
+Offline staging review only.
