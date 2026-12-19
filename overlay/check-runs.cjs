@@ -72,7 +72,8 @@ test('launch count, numbered outcomes, live controls, gaps and last offer are di
   const {window:w,el,messages}=panel();
   w.sessionRuns(example,false,null);
   for(const id of ['homeRuns','liveRuns','boardRuns']){
-    assert.equal(el(id).textContent,'Runs 2');
+    assert.equal(el(id).textContent,'WR 50% · 1W 1L');
+    assert.match(el(id)['aria-label'],/^2 runs this launch, win rate 50 percent, 1 won or cashed out, 1 lost$/);
     assert.equal(el(id)['aria-haspopup'],'dialog');
     el(id).onclick();
     assert.match(el('runLog').innerHTML,/Run 1.*R3.*Lost.*Run 2.*R7.*Cashed out/);
@@ -85,7 +86,7 @@ test('launch count, numbered outcomes, live controls, gaps and last offer are di
     mode:'review',pending:row(2,'unknown','offer'),reason:'Interrupted'},true,null);
   assert.match(el('runLog').innerHTML,/Not counted.*R2 offered.*Same as Run 1.*Round unknown.*Cashed out.*Partial.*Last offer R8/);
   w.sessionRuns(example,false,null);
-  assert.match(el('homeRuns').textContent,/Runs 1.*Check/);
+  assert.equal(el('homeRuns').textContent,'WR 100% · Check');
   el('linkRun').onclick();el('linkRun').onclick();
   assert.deepEqual(messages,[{action:'runs',op:'link',index:0,revision:3}]);
 });
@@ -127,7 +128,7 @@ test('actual journal survives panel reconstruction and fresh launch without a ru
     w.sessionRuns(state,false,null);
     el('boardRuns').onclick();el('addRun').onclick();el('cancelRun').onclick();
     assert.equal(run('journal.records.length'),1);
-    assert.equal(el('boardRuns').textContent,'Runs '+state.rows.length);
+    assert.equal(el('boardRuns').textContent,state.rows.length?'WR 50% · 1W 1L':'Runs 0');
     assert.deepEqual(writes,[]);
     assert.deepEqual([...storage.entries()],original);
   }
@@ -153,4 +154,36 @@ test('real import and live handlers show the R1 entry and retain a conflict acro
   live.window.liveFrame(cards,1,false,L.context(header).terms,1);
   assert.ok(live.el('liveScenario').hidden);
   assert.ok(![...manual.messages,...live.messages].some(m=>m.action==='runs'));
+});
+test('win rate adds earlier launches, leaves open and reset rows out and asks twice before a reset',()=>{
+  const {window:w,el,messages}=panel();
+  w.sessionRuns({revision:0,rows:[],mode:'ready'},false,null);
+  assert.equal(el('homeRuns').textContent,'Runs 0');
+  w.sessionRuns({revision:0,rows:[],mode:'ready',pending:row(1,'unknown','offer')},false,null,{won:3,lost:1,since:Date.UTC(2026,11,19,12),saved:true});
+  assert.equal(el('liveRuns').textContent,'WR 75% · 3W 1L');
+  assert.match(el('liveRuns')['aria-label'],/uncounted reading$/);
+  const rows=[{...row(3,'lost'),won:2},{...row(8,'cashed'),won:8},{...row(2,'lost'),excluded:true},row(5,'unknown','offer')];
+  w.sessionRuns({revision:1,rows,mode:'tracking'},false,null);
+  // 3+1 won, 1+1 lost: the reset row and the open run stay out.
+  assert.equal(el('homeRuns').textContent,'WR 67% · 4W 2L');
+  el('homeRuns').onclick();
+  const html=el('runLog').innerHTML;
+  assert.match(html,/<b id="recordRate">67%<\/b> win rate<\/p><p class="recordCounts"><span class="won">4 won or cashed out<\/span> · <span class="lost">2 lost<\/span>/);
+  assert.match(html,/All launches since Dec 19\. This launch: 1 won · 1 lost · 1 run open, not counted/);
+  assert.match(html,/R3<\/strong> · Lost.*Game summary 2 of 8 won.*R8<\/strong> · Won all 8.*R2<\/strong> · Lost.*Before reset/);
+  assert.doesNotMatch(html,/could not save/);
+  el('resetRecord').onclick();
+  assert.equal(messages.length,0);
+  assert.match(el('runLog').innerHTML,/Reset to 0 won · 0 lost.*Keep/);
+  el('keepRecord').onclick();
+  assert.match(el('runLog').innerHTML,/Reset record…/);
+  el('resetRecord').onclick();el('resetRecord').onclick();el('resetRecord').onclick();
+  assert.deepEqual(messages,[{action:'runs',op:'reset',index:-1,revision:1}]);
+  const after=rows.map(r=>r.outcome==='unknown'?r:{...r,excluded:true});
+  w.sessionRuns({revision:2,rows:after,mode:'tracking'},false,true,{won:0,lost:0,since:Date.UTC(2026,11,20,12),saved:true});
+  assert.equal(el('homeRuns').textContent,'Runs 4');
+  assert.match(el('runLog').innerHTML,/–<\/b> win rate.*0 won or cashed out.*0 lost.*since Dec 20/);
+  w.sessionRuns({revision:3,rows:[...after,{...row(1,'lost'),won:0}],mode:'ended'},false,null,{won:0,lost:0,since:null,saved:false});
+  assert.equal(el('homeRuns').textContent,'WR 0% · 0W 1L');
+  assert.match(el('runLog').innerHTML,/could not save the record/);
 });

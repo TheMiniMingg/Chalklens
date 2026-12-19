@@ -32,6 +32,7 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
     private var scorer: Scoring?
     private var session = UUID()
     private var runs=SessionRuns()
+    private var record=RunRecord()
     private var showingDetails=false
     private var pending: UUID?
     private var queue: ArraySlice<URL> = []
@@ -134,7 +135,7 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
         let current=web
         let alert=NSAlert()
         alert.messageText="Reload the Lens window?"
-        alert.informativeText="Saved evaluations stay in History. Runs stay until you quit Lens. Reloading stops any overlay or import and clears unsaved edits, session-only boards and open details."
+        alert.informativeText="Saved evaluations stay in History. Runs stay until you quit Lens and the win-rate record stays after that. Reloading stops any overlay or import and clears unsaved edits, session-only boards and open details."
         alert.addButton(withTitle:"Cancel")
         alert.addButton(withTitle:"Reload")
         alert.beginSheetModal(for:window) { [weak self] answer in
@@ -350,7 +351,9 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
               let action = body["action"] as? String else {return}
         switch action {
         case "runs":
-            sendRuns(accepted:runs.apply(body))
+            let accepted=runs.apply(body)
+            if accepted,body["op"] as? String == "reset" {_=record.reset()}
+            sendRuns(accepted:accepted)
         case "bookmark":
             bookmark=body["value"] as? [String:String]
         case "area": selectArea()
@@ -617,11 +620,14 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
     }
 
     private func sendRuns(accepted:Bool?=nil) {
+        // Saved on every change, with or without the panel, so a result
+        // counts even if Lens quits before the window shows it.
+        let saved=record.update(runs.state.rows)
         guard panelState == .ready,
               let data=try? JSONEncoder().encode(runs.state),
               let snapshot=try? JSONSerialization.jsonObject(with:data) else {return}
-        web.callAsyncJavaScript("window.sessionRuns(snapshot,link,accepted)", arguments:[
-            "snapshot":snapshot,"link":runs.canLink,"accepted":accepted as Any? ?? NSNull()
+        web.callAsyncJavaScript("window.sessionRuns(snapshot,link,accepted,record)", arguments:[
+            "snapshot":snapshot,"link":runs.canLink,"accepted":accepted as Any? ?? NSNull(),"record":saved
         ],in:nil,in:.page,completionHandler:nil)
     }
 

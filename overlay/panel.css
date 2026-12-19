@@ -544,6 +544,7 @@ th{color:var(--dim);font-weight:500}
 #launcher .runCount,#views .runCount{padding:4px 8px;font-size:12px;background:#1c302e;color:var(--teal);min-height:24px}
 #launcher .runCount[data-check],#views .runCount[data-check]{background:#372b1d;color:var(--warn)}
 #homeRuns{margin-left:auto}
+@media(max-width:350px){#launcher #liveTools #liveRuns{padding-inline:5px;font-size:11.5px}}
 #launcher .connection{gap:9px;flex-wrap:wrap}
 #launcher #homeHistory{margin-left:0}
 #views{flex-wrap:wrap}
@@ -562,6 +563,14 @@ th{color:var(--dim);font-weight:500}
 #runLog select{display:block;width:100%;padding:7px;margin:4px 0 10px;background:var(--soft);color:var(--fg);border:1px solid #465258}
 #runLog #followLabel{display:flex;align-items:center;gap:5px;margin-bottom:12px}
 #runLog input{accent-color:var(--teal)}
+#runLog .runRecord{padding:10px;margin:0 0 12px;background:#172421;border:1px solid var(--border);border-radius:9px}
+#runLog .runRecord p{margin:0 0 6px}
+#runLog .runRecord .runActions{justify-content:flex-end}
+#runLog .recordHead{font-size:12.5px;color:var(--fg);margin-bottom:2px}
+#runLog .recordHead b{font-size:24px;font-weight:680;color:var(--accent);margin-right:3px}
+#runLog .recordCounts{font-size:13px;font-weight:600;color:var(--fg)}
+#runLog .recordCounts .won{color:var(--teal)}
+#runLog .recordCounts .lost{color:var(--warn)}
 
 #eraDisclosure summary{font-size:14px;font-weight:600}
 #eraDisclosure .stats{grid-template-columns:repeat(3,minmax(0,1fr))}

@@ -4,15 +4,45 @@
   if(!bridge)return;
   const buttons=['homeRuns','liveRuns','boardRuns'].map($);
   const names={unknown:'Unknown',lost:'Lost',cashed:'Cashed out'};
-  let snapshot,canLink=false,editing=false,waiting=false;
+  // earlier: the other launches' results, from the record file Lens keeps.
+  let snapshot,canLink=false,editing=false,waiting=false,earlier={won:0,lost:0,since:null,saved:true},resetting=false;
+  const outcome=row=>row.outcome==='cashed'&&row.round===8?'Won all 8':names[row.outcome];
+  function tally(){
+    const counted=snapshot.rows.filter(r=>!r.excluded);
+    const mine={won:counted.filter(r=>r.outcome==='cashed').length,lost:counted.filter(r=>r.outcome==='lost').length,
+      open:snapshot.rows.filter(r=>r.outcome==='unknown').length};
+    const won=mine.won+(earlier.won||0),lost=mine.lost+(earlier.lost||0);
+    return {mine,won,lost,rate:won+lost?Math.round(100*won/(won+lost)):null};
+  }
+  const plural=(n,one,many)=>n+' '+(n===1?one:many);
+  function record(){
+    const t=tally(),since=earlier.since?new Date(earlier.since).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'';
+    return '<section class="runRecord" aria-label="Win rate">'+
+      '<p class="recordHead"><b id="recordRate">'+(t.rate==null?'–':t.rate+'%')+'</b> win rate</p>'+
+      '<p class="recordCounts"><span class="won">'+t.won+' won or cashed out</span> · <span class="lost">'+t.lost+' lost</span></p>'+
+      '<p>'+(since?'All launches since '+esc(since)+'. ':'All launches. ')+'This launch: '+t.mine.won+' won · '+t.mine.lost+' lost'+
+      (t.mine.open?' · '+plural(t.mine.open,'run open','runs open')+', not counted until it has a result':'')+'.</p>'+
+      (earlier.saved===false?'<p class="runNotice">Lens could not save the record on this Mac. This launch still counts until you quit.</p>':'')+
+      '<div class="runActions"><button class="link danger" id="resetRecord">'+(resetting?'Reset to 0 won · 0 lost':'Reset record…')+'</button>'+
+      (resetting?'<button class="link" id="keepRecord">Keep</button>':'')+'</div></section>';
+  }
+  function label(){
+    const t=tally(),count=snapshot.rows.length,review=snapshot.mode==='review';
+    if(t.rate==null)return 'Runs '+count+(review?' · Check':snapshot.pending?' · R1?':'');
+    // Keep the live controls on one line: Check replaces the counts, and so
+    // does a pair of numbers too long for the narrowest window.
+    const rate='WR '+t.rate+'%',counts=' · '+t.won+'W '+t.lost+'L';
+    return rate+(review?' · Check':(rate+counts).length<=16?counts:'');
+  }
   const visible=()=>sheet.open && !!$('runLog');
 
   function summary(row,tracking=false){
     const round=row.round?'R'+row.round:'Round unknown';
     const basis={offer:' offered',played:' played',cleared:' cleared',result:'',manual:''}[row.basis];
     const notes=[tracking?'Following live':'',row.partial?'Partial':'',row.confirmed?'Confirmed':'',
+      row.won!=null?'Game summary '+row.won+' of 8 won':'',row.excluded?'Before reset':'',
       row.lastRound?'Last '+row.lastBasis+' R'+row.lastRound:''].filter(Boolean);
-    return '<strong>'+round+basis+'</strong> · '+names[row.outcome]+
+    return '<strong>'+round+basis+'</strong> · '+outcome(row)+
       (notes.length?'<small>'+esc(notes.join(' · '))+'</small>':'');
   }
   function command(op,index,fields={}){
@@ -32,15 +62,21 @@
     }
     const items=rows.map((row,i)=>'<li><div><b>Run '+(i+1)+'</b> · '+summary(row,i===count-1&&mode==='tracking')+
       '</div><button class="secondary" id="runEdit'+i+'" aria-label="Edit Run '+(i+1)+'">Edit</button></li>').join('');
-    $('runLog').innerHTML='<p>Clears when you quit Lens. Evaluation History stays separate.</p>'+
+    $('runLog').innerHTML=record()+'<p>The list clears when you quit Lens. The win rate keeps every launch. Evaluation History stays separate.</p>'+
       '<div class="runActions"><b class="flex" role="status">'+count+(count===1?' run':' runs')+' this launch</b>'+
       '<button id="addRun" class="primary">Add run</button></div>'+
       '<p class="runNotice" role="status">'+esc(note)+'</p>'+
       (reason?'<p class="runNotice">'+esc(reason)+'</p>':'')+reading+
       (mode==='review'?'<button class="link" id="skipReading">Skip and wait for R1</button>':'')+
       '<ol aria-label="Runs this launch">'+items+'</ol>'+
-      '<p>Live tracks visible rounds. Offered means the board was shown. Only a clear result or your entry sets the outcome. Use Edit for missed results.</p>';
+      '<p>Live tracks visible rounds. Offered means the board was shown. The game\'s Game Over summary sets the outcome: $0 payout is Lost, any payout is Cashed out. Use Edit for missed results.</p>';
     $('addRun').onclick=()=>edit(-1);
+    $('resetRecord').onclick=()=>{
+      if(!resetting){resetting=true;list();$('resetRecord').focus();return;}
+      resetting=false;
+      command('reset',-1);
+    };
+    if(resetting)$('keepRecord').onclick=()=>{resetting=false;list();$('resetRecord').focus();};
     if(mode==='review')$('skipReading').onclick=()=>command('skip',-1);
     rows.forEach((_,i)=>{$('runEdit'+i).onclick=()=>edit(i);});
     if(pending){
@@ -82,19 +118,24 @@
     $('runRound').focus();
   }
   for(const b of buttons)b.onclick=()=>{
-    startSheet('Session runs','<div id="runLog"></div>');
+    resetting=false;
+    startSheet('Runs and win rate','<div id="runLog"></div>');
     list();
   };
-  window.sessionRuns=(next,link,accepted)=>{
-    if(accepted!=null)waiting=false;
+  window.sessionRuns=(next,link,accepted,saved)=>{
+    if(accepted!=null)waiting=resetting=false;
     if(snapshot && next.revision<snapshot.revision)return;
     snapshot=next;
     canLink=link;
+    if(saved)earlier=saved;
+    const t=tally();
     for(const b of buttons){
       b.disabled=false;
-      b.textContent='Runs '+next.rows.length+(next.mode==='review'?' · Check':next.pending?' · R1?':'');
+      b.textContent=label();
       b.toggleAttribute('data-check',next.mode==='review');
-      b.setAttribute('aria-label',b.textContent+' this launch'+(next.pending?', uncounted reading':''));
+      b.setAttribute('aria-label',plural(next.rows.length,'run','runs')+' this launch'+
+        (t.rate==null?'':', win rate '+t.rate+' percent, '+t.won+' won or cashed out, '+t.lost+' lost')+
+        (next.mode==='review'?', check needed':'')+(next.pending?', uncounted reading':''));
       b.setAttribute('aria-haspopup','dialog');
     }
     if(!visible())return;

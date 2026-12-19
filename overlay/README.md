@@ -1,18 +1,28 @@
-# Chalk Lens 1.14.0
+# Chalk Lens 1.14.1
 
-Build 24.
+Build 25.
 
 [Matched shooting, data provenance, formula and holdout results](SHOOTING.md) explains the experimental estimate. The exact historical count remains primary.
 
 Open [Launch-Chalk-Lens.command](../Launch-Chalk-Lens.command) from this workspace. The separate bundle identifier lets older installations retain their own settings. A new permission prompt is possible. Check the version in the launcher. **Preview** uses sample text and positions, so it works before Vision is ready and cannot verify screen access.
 
+## Win rate and runs
+
+The runs button sits beside History on Home, between Stop overlay and Hide controls in Live, and next to History on the board. Once a run has a result it shows your win rate and record, such as **WR 40% · 2W 3L**: runs won or cashed out, and runs lost. Before the first result it shows **Runs 0**. **Check** takes the place of the counts when a reading needs you, and the counts drop out in the narrowest window. Open it for the full record: the win rate, how many runs you won or cashed out, how many you lost, and since when.
+
+The record keeps every launch. Lens saves the counts, and nothing else, in `~/Library/Application Support/Chalk Lens/run-record.json`, beside the ladder book, so every Lens build on this Mac adds to the same record. A run that is still open, or whose result is Unknown, counts for neither side. A cash-out at any rung and a run with all eight rounds won both count as won.
+
+**Reset record…** asks once more, then starts the record again at 0 won and 0 lost. The runs this launch stay in the list, marked **Before reset**, and no longer count. A run that is still going when you reset counts once it ends.
+
+Lens reads the result from the game's own **Game Over** summary: **Rounds won** (such as 2 OF 8) and **Payout**. A $0 payout is a loss in the round after the last one won. Any payout is a cash-out at the last round won, or **Won all 8**. The payout can count up on screen, so a $0 that turns into a payout on the same summary becomes a cash-out. Every Game Over in the Dec 15 recordings was a $0 loss. No recording shows a cash-out yet, so check your first cash-out in the list and use **Edit** if it is wrong.
+
 ## Runs this launch
 
-Choose **Runs** beside History on Home, between Stop overlay and Hide controls in Live, or next to History on the board. The number includes partial runs. A first-round offer waits for evidence of play. A later offer can establish a run in progress. **Offered** records what was visible. Only an explicit result or your correction records Lost or Cashed out. A cash-out amount alone cannot identify the rung. **Partial** marks gaps, incomplete results or a start already in progress.
+The number of runs in the list includes partial runs. A first-round offer waits for evidence of play. A later offer can establish a run in progress. **Offered** records what was visible. Only the Game Over summary, another explicit result or your correction records Lost or Cashed out. A cash-out amount alone cannot identify the rung. **Partial** marks gaps, incomplete results or a start already in progress.
 
-Open **Runs · Check** after a break or a possible new run. The latest unlinked reading stays outside the count. Choose **Same as Run** when the previous unknown run continued, **Count as new** for a different played run or **Skip and wait for R1** to leave it out. **Edit** corrects any run, including its round and outcome. **Remove…** asks again before renumbering. **Add run** records a missed run. Only enable **Follow this run** to keep updating an unknown entry. These controls only change the log.
+Open the runs button when it says **Check**, after a break or a possible new run. The latest unlinked reading stays outside the count. Choose **Same as Run** when the previous unknown run continued, **Count as new** for a different played run or **Skip and wait for R1** to leave it out. **Edit** corrects any run, including its round and outcome. **Remove…** asks again before renumbering. **Add run** records a missed run. Only enable **Follow this run** to keep updating an unknown entry. These controls only change the log.
 
-The list survives stopping Live, Reset and reloading the Lens window. Quitting Lens clears the list. Saved evaluations use their existing separate History store. Preview, opened images, pastes, area captures and History do not add runs. See [the candidate notes](../CANDIDATE.md) for coverage and limits.
+The list survives stopping Live, Reset and reloading the Lens window. Quitting Lens clears the list, but not the win rate. Saved evaluations use their existing separate History store. Preview, opened images, pastes, area captures and History do not add runs. See [the candidate notes](../CANDIDATE.md) for coverage and limits.
 
 ## Era points
 
