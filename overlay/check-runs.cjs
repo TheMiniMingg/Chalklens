@@ -54,8 +54,7 @@ test('bare R1 matches labelled headers, ambiguous suffixes and changed terms sta
         showScenario(${live},{metric:'H',best:1,rated:10},[])`);
       const message=el(live?'liveStep':'step').textContent;
       assert.equal(message.startsWith('No cash yet'),clean,text+' / '+message);
-      assert.doesNotMatch(message,/Favors|Break-even/);
-      assert.equal(el(live?'confirmLiveLabel':'confirmOffersLabel').hidden,true);
+      assert.doesNotMatch(message,/Favors|Break-even|Assessed only|top (H|Est|Typical) /);
     }
   }
   const good=L.context('Round 1 1.25X Make 2 picks');

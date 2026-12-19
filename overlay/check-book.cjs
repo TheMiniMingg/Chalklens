@@ -1381,6 +1381,24 @@ const asksR=(p,n)=>p.live().includes('Continue previous run?</b> · R'+n+' ');
 const lastRun=p=>p.live().match(/Last run's R(\d) result wasn't logged/)?.[1]??'';
 const saw=async(p,n,shift=(n-1)%3*50)=>{p.window.liveFrame(rows(cards(shift),16.5),n,false);await pump(p);};
 const aged=(p,minutes)=>execFileSync('python3',['-c','import sqlite3,sys;d=sqlite3.connect(sys.argv[1]);d.execute("UPDATE runs SET updated=updated-?",(int(sys.argv[2])*60000,));d.commit()',p.file,String(minutes)]);
+test('the Game Over summary ends the run, so the next game never passes a lost R1',async()=>{
+  // The audit's path: R1 recorded, lost but never logged, and the next game's R1
+  // never seen with its header. Without Game Over the next R2 would join on.
+  const between={'nothing':()=>{},'one frame of cards without a header':p=>p.window.liveFrame(rows(cards(100).slice(0,2),16.5),0,false),
+    'results':p=>p.window.liveFrame([],0,true)};
+  for(const [name,gap] of Object.entries(between)){
+    const p=await connected(panel);await saw(p,1);await save(p,'liveRecord',{picks:[2,3]});
+    p.window.Book.gameOver();
+    gap(p);
+    await saw(p,2,100);
+    assert.deepEqual([stats(p).runs,r1Now(p).answer,r1Now(p).history.map(h=>h.outcome)],[2,[],['unknown']],name);
+    assert.doesNotMatch(p.live(),/Continue previous run/,name);
+  }
+  // Without the summary the same path joins (the reason for it).
+  const p=await connected(panel);await saw(p,1);await save(p,'liveRecord',{picks:[2,3]});
+  await saw(p,2,100);
+  assert.deepEqual([stats(p).runs,r1Now(p).answer],[1,['Player 3','Player 4']]);
+});
 test('a reveal that shows the round header without cards does not end the run',async()=>{
   const start=async()=>{const p=await connected(panel);await saw(p,1);await save(p,'liveRecord',{picks:[2,3]});return p;};
   // As recorded: frames without a header, then "Round 1" again with no card and no Results words.

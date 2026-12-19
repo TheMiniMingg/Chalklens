@@ -192,7 +192,8 @@ test('a one-match card keeps its rate and flag but never gets the star, on the b
   // Alone on the board, nothing is ranked and nothing is compared.
   live.window.invalidateLive(1);live.window.liveFrame(rows.slice(0,1),3,false,{picks:[1]},1);
   assert.doesNotMatch(live.el('liveRows').innerHTML,/data-rank/);
-  assert.match(live.el('liveStep').textContent,/No card has 5\+ matches · no comparison/);
+  // The need line decides going on; the status says nothing of it.
+  assert.equal(live.el('liveStep').textContent,'');
 });
 test('a player with 5 to 19 games gets the flag and keeps the rates',()=>{
   const p=C.findPlayer(roster,'Andre Iguodala',2005);

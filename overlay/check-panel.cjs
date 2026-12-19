@@ -423,7 +423,7 @@ test('Typical heads each ranked card in whole percent, H below, the star on the 
   for(const [i,row] of rows.entries()){
     const {card}=p.rows[i],r=Chalk.analyze(roster,card,20.5),x=r.exact,value=Realistic.whole(Realistic.rate(r.player,card,20.5,4));
     if(x.n>=L.leastMatches){
-      assert.match(row,new RegExp('<b class="typical" title="Typical this round: [^"]*">'+value+'%</b><small>Raw match rate '+(100*x.rate).toFixed(1)+'% · '+x.over+'/'+x.n+' '));
+      assert.match(row,new RegExp('<b class="typical" title="Typical this round: [^"]*">'+value+'%</b><small>Raw match rate '+(100*x.rate).toFixed(1)+'% · '+x.over+'/'+x.n+'</small>'));
       assert.doesNotMatch(row,/Typical this round: \d/);
       shown.push(value);
     }else{
@@ -665,3 +665,62 @@ test('native History bookmark restores only a board, drops reveals and clears on
   assert.equal(lost.el('pastRows').innerHTML,'');
 });
 module.exports={panel};
+// 1.14.1: the need line is the only go-on line, the tick is gone and Est shows
+// only with its switch on.
+test('no go-on verdict and no tick, the need line on the Board view, Est only when compared',()=>{
+  const verdict=/Favors (climb|cash)|Break-even ·|top (H|Est|Typical) |Assessed only/;
+  const html=fs.readFileSync(__dirname+'/panel.html','utf8');
+  assert.doesNotMatch(html,/confirmLive|confirmOffers|All 10 are current/);
+  assert.match(html,/title="Est is experimental\. On live round 2-4 picks it ran about 10 points above results\."/);
+  // Live, every round and both modes: nothing in the status, and no Est on the rows.
+  for(let round=1;round<=8;round++)for(const ev of [false,true]){
+    const p=offered(round,15.5);p.choose(ev);
+    times(4,()=>p.show({},p.rows,round,{picks:[round===1?2:1]}));
+    assert.doesNotMatch(p.el('liveStep').textContent+p.el('liveBasis').textContent,verdict);
+    assert.equal(p.el('liveStep').textContent,round===1?'No cash yet · need 2 hits from different teams':'');
+    assert.doesNotMatch(p.el('liveRows').innerHTML,/Est /);
+    assert.doesNotMatch(p.el('liveBasis').textContent,/\$/);
+  }
+  const est=offered(2,15.5);est.el('liveEst').checked=true;times(4,()=>est.show());
+  const rows=est.html().split('<div class="liveRow"').slice(1);
+  assert.ok(rows.every(r=>/· Est /.test(r)));
+  assert.match(est.el('liveKey').textContent,/★ Best Est/);
+  // Status texts that hold no % stay.
+  const unknown=offered(2,15.5);times(3,()=>unknown.show({},unknown.rows,0));
+  assert.doesNotMatch(unknown.el('liveStep').textContent,verdict);
+  // While cards are still being read, the basis says so.
+  const reading=offered(2,15.5);reading.show({},reading.rows.slice(0,4));
+  assert.equal(reading.el('liveBasis').textContent,'Typical 4/10');
+  // The Math sheet: both needs, each ranked card's whole Typical, no "Suppose p".
+  const math=offered(2,15.5);times(4,()=>math.show());
+  math.el('liveMath').onclick();
+  const sheet=math.el('sheet').innerHTML;
+  assert.match(sheet,/<b>Play safe goes on at 61%\+<\/b>\. Max EV goes on at 47%\+\./);
+  assert.match(sheet,/One step only: \$6\.25 ÷ \$10 = 62\.5%\. This ignores later rounds\./);
+  assert.match(sheet,/Typical matched live round 2-4 results \(64\.6% shown, 64\.9% passed\)\. H and Est ran about 10 points high\./);
+  assert.doesNotMatch(sheet,/Suppose p equals|calibrated odds|Confirm all 10/);
+  const roster=Chalk.prepare(require('../build/overlay-data.json')).roster,Realistic=require('./realistic.cjs'),L=require('./ladder.cjs');
+  for(const r of math.rows){
+    const a=Chalk.analyze(roster,r.card,15.5);
+    if(a.exact.n<L.leastMatches){assert.ok(sheet.includes(r.card.name.replace(/'/g,'&#39;')+'</span><b>not ranked'),r.card.name);continue;}
+    const t=Realistic.whole(Realistic.rate(a.player,r.card,15.5,2));
+    assert.match(sheet,new RegExp('Typical '+t+'% · '+(t>=61?'at or above need':'below need')),r.card.name);
+  }
+  // The Board view: the need line in its status, for the chosen mode.
+  const {window,el,run}=panel(true);
+  const {boards}=Chalk.prepare(require('../build/overlay-data.json'));
+  el('dashboard').onclick();
+  const raw=boards[3].cards.map(c=>c.name+' '+c.era+'-'+(c.era+5)+' '+c.pace+' '+c.defense+' '+c.minutes).join('\n');
+  window.lensResult({text:'Round 2 CASH OUT 1.25X Next payout 2X Make 1 pick\nLine 15.5\n'+raw});
+  assert.equal(el('step').textContent,'Holding $6.25 · Play safe goes on at 61%+');
+  el('tipEV').checked=true;el('tipSafe').checked=false;el('tipEV').onchange();
+  assert.equal(el('step').textContent,'Holding $6.25 · Max EV goes on at 47%+');
+  assert.doesNotMatch(el('step').textContent+el('basis').textContent,verdict);
+  el('plan').value='other';el('plan').onchange();
+  assert.equal(el('step').textContent,'Schedule unverified or changed · unavailable');
+  el('plan').value='guide';el('offerRound').value='1';el('offerRound').onchange();
+  assert.equal(el('step').textContent,'Entry needs two picks · no comparison'); // the board says Make 1 pick
+  el('offerRound').value='9';el('offerRound').onchange();
+  assert.equal(el('step').textContent,'R8 banked · ladder complete');
+  assert.equal(run("typeof $('confirmOffers').onchange"),'undefined');
+});

@@ -142,7 +142,6 @@ function describeHistory(rows) {
     thin?thin+' under 10 games':''].filter(Boolean).join(' · ');
 }
 function render(confirmation=false) {
-  if(confirmation!==true)$('confirmOffers').checked=false;
   $('line').classList.toggle('long',$('line').value.length>4);
   const invalid=line==null && $('line').value!=='';
   $('line').setAttribute('aria-invalid',String(invalid));
@@ -444,7 +443,6 @@ function readOffer(text,list){
 }
 function receive(input, freshCapture=false) {
   if(sheet.open || historyOpen()) return;
-  $('confirmOffers').checked=false;
   const incoming=input.context||{};
   if(freshCapture||incoming.round&&rejectedHeader?.round&&incoming.round!==rejectedHeader.round)rejectedHeader=null;
   const changedRound=!!(incoming.round && !example && cards.length && incoming.round!==Number(roundControl.value));
@@ -535,7 +533,7 @@ function busy(on) {
   for (const id of ['pastView','activeView','homeHistory','area','pasteHome','attach','preview','choose','dashboard','scan','paste','add','open','help','method','view','return','sample','sort','board','line','plus','minus','reset']) $(id).disabled=on;
   $('rows').inert=on;
   $('scenario').inert=on;
-  if(on){$('confirmOffers').checked=false;$('scenario').hidden=true;}
+  if(on)$('scenario').hidden=true;
   else render();
   if (!on) $('add').disabled=!example&&cards.length>=10;
 }
@@ -842,8 +840,6 @@ function pauseLive(){
   $('liveMath').onclick=null;
   if(sheet.open&&$('liveCalculation'))sheet.close();
   paused=true;
-  $('confirmLive').checked=false;
-  $('confirmLiveLabel').hidden=true;
   $('liveScenario').hidden=true;
   $('liveStep').textContent=$('liveBasis').textContent='';
   $('liveCash').hidden=true;
@@ -1027,8 +1023,7 @@ window.liveFrame=(rows,round,reset,terms={},generation=liveGeneration,top=false)
 };
 // marksOnly: the note, tags or flags changed, not the rates or the comparison.
 function renderLive(confirmation=false,marksOnly=false){
-  if(confirmation!==true)$('confirmLive').checked=false;
-  if(paused||mode!=='live'){$('confirmLive').checked=false;return;}
+  if(paused||mode!=='live')return;
   showTitle(()=>[liveTitle,unreadNote(),liveRound&&!liveBlocked&&window.Book?.status()].filter(Boolean).join(' · '));
   const items=liveCards.map(r=>({card:r.card,checkPPG:r.checkPPG,exact:r,rates:recent.has(liveID(r.card))?
     withTypical(Ladder.rates(r,r.checkPPG?null:r.estimate),()=>Realistic.rate(playerOf(r.card),r.card,liveLine,liveRound)):{H:null,Est:null}}));
@@ -1048,7 +1043,7 @@ function renderLive(confirmation=false,marksOnly=false){
     '<span class="hints">'+[c.pace,c.defense,c.minutes].map(esc).join('/')+'</span></small>'+liveSD(c,liveCards[i])+'</div>'+
     '<div class="'+(n<10||few||extreme({n,over})?'gold':'teal')+'"><b'+(typical?' class="typical" title="'+esc(typicalTitle)+'"':'')+'>'+
     (typical||(n?historical({n,over,rate},count):esc(reason||'Check card')))+
-    '</b><small>'+(typical?esc(rawLine({n,over,rate})):n&&!few?over+'/'+n:'')+(n?' <span class="experimental '+(small?'gold':'est')+'">· Est '+pct(items[i].rates.Est)+'</span>':'')+'</small>'+
+    '</b><small>'+(typical?esc(rawLine({n,over,rate})):n&&!few?over+'/'+n:'')+(n&&compare?' <span class="experimental '+(small?'gold':'est')+'">· Est '+pct(items[i].rates.Est)+'</span>':'')+'</small>'+
     (weighted&&!typical?realisticRate(Realistic.rate(playerOf(c),c,liveLine,liveRound),weighted):'')+weightedRate(weighted)+'</div></div>';
   }).join('');
 }

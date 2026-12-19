@@ -47,13 +47,12 @@ import ScreenCaptureKit
             $('dashboard').click();
             const raw=boards[3].cards.map(c=>c.name+' '+c.era+'-'+(c.era+5)+' '+c.pace+' '+c.defense+' '+c.minutes).join('\n');
             window.lensResult({text:'Round 2 CASH OUT 1.25X Next payout 2X Make 2 picks\nLine 15.5\n'+raw});
-            if(!$('confirmOffersLabel').hidden)$('confirmOffers').click();
             const result=$('step').textContent;
             $('return').click();
             return result;
           })()
         """#) as? String
-        print("18 imported and confirmed two-pick header",replay as Any);fflush(stdout)
+        print("18 imported two-pick header",replay as Any);fflush(stdout)
         #endif
         let target=NSWindow(contentRect:NSRect(x:70,y:110,width:390,height:440),
                             styleMask:[.borderless],backing:.buffered,defer:false)
@@ -124,36 +123,37 @@ import ScreenCaptureKit
         try await wait("Visible ready status","$('version').textContent.includes('OCR ready')")
         for i in 1...5 {
             if i>1 {draw(i)}
-            try await wait("Accepted page \(i)","!paused&&liveRound===2&&liveCards.length===\(2*i)&&!$('confirmLive').checked")
+            try await wait("Accepted page \(i)","!paused&&liveRound===2&&liveCards.length===\(2*i)&&(\(i)===5||$('liveCash').hidden)")
         }
         if prompts[mode] != nil {
             if mode=="two" {
-            try await wait("Vision recognized two picks, verdict blocked on ten offers",
-                "livePicks.includes(2)&&$('confirmLiveLabel').hidden&&$('liveStep').innerText.includes('Multiple picks')")
+            try await wait("Vision recognized two picks, need line blocked on ten offers",
+                "livePicks.includes(2)&&$('liveCash').hidden&&$('liveStep').innerText.includes('Multiple picks')")
             } else {
-                try await wait("Ambiguous instruction blocked","livePicks.includes(-1)&&$('confirmLiveLabel').hidden")
+                try await wait("Ambiguous instruction blocked","livePicks.includes(-1)&&$('liveCash').hidden")
             }
             print(try await view.evaluateJavaScript("$('liveStep').innerText") ?? "")
-            _ = try await view.evaluateJavaScript("$('confirmLive').click()")
-            try await wait("Cannot force confirmation","!$('confirmLive').checked&&!$('liveStep').innerText.includes('Favors')")
+            try await Task.sleep(for:.milliseconds(1500))
+            try await wait("No go-on line while blocked","$('liveCash').hidden&&!/goes on|Favors/.test($('liveStep').innerText)")
             let image=try await view.takeSnapshot(configuration:nil)
             let rep=NSBitmapImageRep(data:image.tiffRepresentation!)!
             try rep.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"checks/"+mode+".png"))
             return
         }
-        try await wait("10 offers ready","!$('confirmLiveLabel').hidden&&$('liveStep').innerText.includes('Assessed only')")
+        try await wait("10 offers ready","liveCards.length===10&&!$('liveStep').textContent")
         // Review by scrolling the actual list past all ten names.
         for i in 0..<10 {
             _ = try await view.evaluateJavaScript("$('liveRows').children[\(i)].scrollIntoView({block:'nearest'})")
             try await Task.sleep(for:.milliseconds(120))
         }
-        _ = try await view.evaluateJavaScript("$('confirmLive').click()")
-        let confirmed="!paused&&$('confirmLive').checked&&$('liveStep').innerText.includes('Favors climb')"
-        try await wait("Confirmed in live controls",confirmed)
+        // 1.14.1: no tick and no verdict. A steady read of all ten shows the need
+        // line (or the tip) under the Cash-out tip; that is the go-on state now.
+        let confirmed="!paused&&!$('liveCash').hidden&&/goes on at|suggest cashing out/.test($('liveCash').innerText)"
+        try await wait("Need line in live controls",confirmed)
         lens.window.makeKeyAndOrderFront(nil)
         try await Task.sleep(for:.milliseconds(350))
         try await wait("Controls focus with unchanged source",confirmed)
-        let cleared="!$('confirmLive').checked&&$('liveScenario').hidden&&!$('liveStep').textContent&&!liveCards.length&&$('liveRows').hidden"
+        let cleared="$('liveCash').hidden&&$('liveScenario').hidden&&!$('liveStep').textContent&&!liveCards.length&&$('liveRows').hidden"
         func timed(_ label:String,from start:ContinuousClock.Instant,until code:String,limit:Double) async throws {
             for _ in 0..<1000 {
                 if try await view.evaluateJavaScript(code) as? Bool == true {
@@ -177,7 +177,7 @@ import ScreenCaptureKit
             try live.suspendDelivery(false)
             for _ in 0..<5 {draw(5);try await Task.sleep(for:.milliseconds(120))}
             try await wait("Recovered from placeholder with only two fresh cards",
-                "!$('confirmLive').checked&&liveCards.length===2&&$('liveStep').innerText.includes('Incomplete')")
+                "$('liveCash').hidden&&liveCards.length===2&&$('liveBasis').innerText.includes('2/10')")
             return
         }
         #endif
@@ -228,14 +228,12 @@ import ScreenCaptureKit
                 try await wait("Picker closed permanently",cleared+"&&mode!=='live'")
                 return
             }
-            try await wait("Returned with only two fresh offers", "liveCards.length===2&&recent.size===2&&!$('confirmLive').checked&&$('liveStep').innerText.includes('Incomplete')")
+            try await wait("Returned with only two fresh offers", "liveCards.length===2&&recent.size===2&&$('liveCash').hidden&&$('liveBasis').innerText.includes('2/10')")
             for i in 1...4 {
                 draw(i)
-                try await wait("Fresh rescan page \(i)", "liveCards.length===\(2*(i+1))&&!$('confirmLive').checked&&!$('liveStep').innerText.includes('Favors')")
+                try await wait("Fresh rescan page \(i)", "liveCards.length===\(2*(i+1))&&(\(i)===4||$('liveCash').hidden)")
             }
-            try await wait("Rescanned all ten, needs fresh confirmation","$('liveStep').innerText.includes('Assessed only')")
-            _ = try await view.evaluateJavaScript("$('confirmLive').click()")
-            try await wait("Fresh reconfirmation",confirmed)
+            try await wait("Rescanned all ten, need line again",confirmed)
             #endif
             return
         }
@@ -297,7 +295,7 @@ import ScreenCaptureKit
             try live.suspendDelivery(false)
             for _ in 0..<5 {draw(5);try await Task.sleep(for:.milliseconds(100))}
             try await wait("Identical pixels after stall, two cards only",
-                "!$('confirmLive').checked&&liveCards.length===2&&$('liveStep').innerText.includes('Incomplete')")
+                "$('liveCash').hidden&&liveCards.length===2&&$('liveBasis').innerText.includes('2/10')")
             return
         }
         let before=live.frameCounts
@@ -325,7 +323,7 @@ import ScreenCaptureKit
             for _ in 0..<200 {
                 try await Task.sleep(for:.milliseconds(3))
                 guard live.frameCounts.1>revision,let detected=live.detected,detected>=start,let cleared=live.clearedAt else {continue}
-                let hidden=try await view.evaluateJavaScript("paused&&!$('confirmLive').checked&&!$('liveStep').textContent&&$('liveRows').hidden&&$('reviewLive').disabled") as? Bool
+                let hidden=try await view.evaluateJavaScript("paused&&$('liveCash').hidden&&!$('liveStep').textContent&&$('liveRows').hidden&&$('reviewLive').disabled") as? Bool
                 if hidden==true && live.badgeCount==0 && !live.panel.isVisible {
                     let done=ContinuousClock.now
                     print("Clear sample",name,"draw to detection",detected-start,"detected to native",cleared-detected,"detected to both",done-detected,"draw to both",done-start)
@@ -338,13 +336,11 @@ import ScreenCaptureKit
         }
         if mode=="mask" {
             try await changed("outside clock inside old mask"){draw(5,extra:true)}
-            try await wait("New restriction in old mask blocked","!paused&&livePicks.includes(-1)&&$('confirmLiveLabel').hidden")
+            try await wait("New restriction in old mask blocked","!paused&&livePicks.includes(-1)&&$('liveCash').hidden")
             return
         }
         try await changed("same round new page"){draw(2)}
-        try await wait("Fresh page awaits confirmation","!paused&&!$('confirmLive').checked&&$('liveStep').innerText.includes('Assessed only')")
-        _ = try await view.evaluateJavaScript("$('confirmLive').click()")
-        try await wait("New page reconfirmed",confirmed)
+        try await wait("Fresh page shows the need line again",confirmed)
         let cover=NSWindow(contentRect:target.frame.insetBy(dx:-4,dy:-4),styleMask:[.borderless],backing:.buffered,defer:false)
         cover.isReleasedWhenClosed=false
         cover.backgroundColor = .darkGray
@@ -354,18 +350,17 @@ import ScreenCaptureKit
         try await Task.sleep(for:.milliseconds(500))
         guard !target.occlusionState.contains(.visible),target.isVisible else {throw Failure(message:"not covered")}
         try await changed("covered R2 to R3"){draw(2,round:3)}
-        try await wait("Round change invalidated decision","!$('confirmLive').checked&&!$('liveStep').innerText.includes('Favors')")
-        try await wait("New round incomplete","liveRound===3&&liveCards.length===2&&$('liveStep').innerText.includes('Incomplete')")
+        try await wait("Round change took the need line down","$('liveCash').hidden&&!$('liveStep').innerText.includes('goes on')")
+        try await wait("New round incomplete","liveRound===3&&liveCards.length===2&&$('liveBasis').innerText.includes('2/10')")
         cover.orderOut(nil)
         for i in [1,3,4,5] {
             let n=[1:4,3:6,4:8,5:10][i]!
             draw(i,round:3)
-            try await wait("R3 fresh \(i)","!paused&&liveRound===3&&liveCards.length===\(n)&&!$('confirmLive').checked")
+            try await wait("R3 fresh \(i)","!paused&&liveRound===3&&liveCards.length===\(n)")
         }
-        _ = try await view.evaluateJavaScript("$('confirmLive').click()")
-        try await wait("R3 fresh threshold and confirmation",confirmed+"&&$('liveStep').textContent.includes('61.5%')")
+        try await wait("R3 need line holding $10",confirmed+"&&/Holding \\$10 · |cashing out at 2x/.test($('liveCash').innerText)")
         try await changed("uncovered R3 to R4"){draw(5,round:4)}
-        try await wait("R4 two only","!paused&&liveRound===4&&liveCards.length===2&&!$('confirmLive').checked&&$('confirmLiveLabel').hidden&&$('liveStep').innerText.includes('Incomplete · H 2/10 · no comparison')")
-        print("ScreenCaptureKit, Vision, scoring, panel, scrolling, confirmation and new round passed")
+        try await wait("R4 two only","!paused&&liveRound===4&&liveCards.length===2&&$('liveCash').hidden&&/^(Typical|H) 2\\/10$/.test($('liveBasis').innerText)&&!$('liveStep').textContent")
+        print("ScreenCaptureKit, Vision, scoring, panel, scrolling, need line and new round passed")
     }
 }

@@ -659,6 +659,9 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
         frameRound=reset ? 0 : round
         overlay?.keepSolved(round:frameRound)
         let terms=Reader.terms(in:boxes)
+        // The game's Game Over summary ends the ladder book's live run, so the
+        // next game's boards are never joined onto a lost one.
+        if SessionRuns.summary(boxes) != nil {web.evaluateJavaScript("window.Book?.gameOver?.()")}
         if let trace=LiveTrace.active {
             let counts=Set(terms["picks"] ?? []).sorted().map{String(Int($0))}.joined(separator:",")
             trace.note("publish gen=\(frameGeneration) marked=\(!marks.isEmpty) clock=\(Reader.clock(in:boxes) != nil) picks=[\(counts)] retry=\(boxes.last?["priorTerms"] != nil)")
