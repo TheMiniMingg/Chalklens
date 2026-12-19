@@ -1526,11 +1526,13 @@ test('a last run that is old, passed, lost or missing is left alone',async()=>{
 });
 test('boards wait until the book has told the last run, and are saved whatever it says',async()=>{
   const p=await connected(panel);await saw(p,1);await save(p,'liveRecord',{picks:[2,3]});
-  const q=await relaunch(p),ops=()=>q.messages.filter(m=>m.action==='ladder').map(m=>m.value.op);
+  // The odds shown (1.14.2) go along with each board and wait the same way.
+  const q=await relaunch(p),asks=()=>q.messages.filter(m=>m.action==='ladder').map(m=>m.value.op),ops=()=>asks().filter(op=>op!=='odds');
   q.window.liveFrame(rows(cards(50),16.5),2,false);
   assert.deepEqual(ops(),['recent']);
   q.window.liveFrame(rows(cards(100),16.5),3,false);
   assert.deepEqual([ops(),stats(q).rungs],[['recent'],1]);
+  assert.deepEqual(asks(),['recent']);
   await ready(q);
   assert.deepEqual(ops(),['sight','sight']);
   await pump(q);
@@ -1565,4 +1567,133 @@ test('a board left in doubt is not marked passed by a later launch',async()=>{
       assert.deepEqual(outcome(q),['passed']);
     }
   }
+});
+
+// 1.14.2: the game's own result and end screens.
+const sql=(p,query,...args)=>JSON.parse(execFileSync('python3',['-I','-c',
+  'import json,sqlite3,sys;db=sqlite3.connect(sys.argv[1]);db.row_factory=sqlite3.Row;'+
+  'print(json.dumps([dict(r) for r in db.execute(sys.argv[2],json.loads(sys.argv[3]))]))',p.file,query,JSON.stringify(args)]));
+const named=(names,shift=0)=>cards(shift).map((c,i)=>({...c,name:names[i]}));
+const first=['Antawn Jamison','Richard Jefferson','Dwyane Wade','Russell Westbrook','Mikal Bridges','CJ McCollum',
+  "De'Aaron Fox",'Gilbert Arenas','Jaren Jackson Jr.','Nikola Vučević'];
+const second=['Brandon Ingram','Hassan Whiteside','Kevin Garnett','Shawn Marion','Anthony Edwards','Andre Iguodala',
+  'Jalen Green','Tim Duncan','Karl Malone','Kawhi Leonard'];
+test('screen names match one card or none',()=>{
+  const p=panel(),list=named(first),match=n=>p.book.nameMatch(n,list)?.name??null;
+  for(const [said,who] of [['Antawn Jamison','Antawn Jamison'],['Richard Jeffer...','Richard Jefferson'],['A. Jamison','Antawn Jamison'],
+    ['C. McCollum','CJ McCollum'],['Westbrook','Russell Westbrook'],['Jackson Jr.','Jaren Jackson Jr.'],['J. Jackson Jr.','Jaren Jackson Jr.'],
+    ['Jackson','Jaren Jackson Jr.'],['N. Vucevic','Nikola Vučević'],['N. Vučević','Nikola Vučević'],["De'Aaron Fox","De'Aaron Fox"],
+    ['DeAaron Fox',"De'Aaron Fox"],['Dwyаne Wаde','Dwyane Wade'],['crifin',null],['Jr.',null],['Jo',null],['R. Jefferson','Richard Jefferson'],
+    ['Wade','Dwyane Wade'],['Fox',"De'Aaron Fox"],['Ric...',null]])
+    assert.equal(match(said),who,said);
+  // Two cards with the same surname: the surname alone names neither.
+  const twins=named(['Joe Johnson','Kevin Johnson',...first.slice(2)]);
+  assert.equal(p.book.nameMatch('Johnson',twins),null);
+  assert.equal(p.book.nameMatch('K. Johnson',twins).name,'Kevin Johnson');
+});
+async function played(p,rounds,lines=[16.5,17.5,19.5,21.5]){
+  const boards=[named(first),named(second,50),named(first,100),named(second,150)];
+  for(let n=1;n<=rounds;n++)await see(p,boards[n-1],lines[n-1],n,[]);
+  return boards;
+}
+test('a loss: pick cards, See who won and the Game Over ladder all reach the book',async()=>{
+  const p=panel();
+  await ready(p);
+  const [r1,r2]=await played(p,2);
+  // R2's pick card, then See who won (two winners), then Game Over.
+  p.book.screen({kind:'pick',name:'Hassan Whiteside',points:15,verdict:'missed',round:2,date:'2005-12-26',matchup:'WAS vs LAL',box:{min:'39'}});
+  await pump(p);
+  p.book.screen({kind:'winners',round:2,count:2,line:17.5,players:[{name:'Brandon Ingram',points:25,date:'2023-03-14'}]});
+  await pump(p);
+  p.book.screen({kind:'winners',round:2,count:2,line:17.5,players:[{name:'Brandon Ingram',points:25,date:'2023-03-14'},{name:'Kevin Garnett',points:22}]});
+  await pump(p);
+  const results=()=>Object.fromEntries(sql(p,"SELECT token,result,source FROM card_results WHERE source='screen'").map(r=>[r.token,r.result]));
+  assert.equal(Object.keys(results()).length,10);
+  assert.equal(results()[token(r2[1])],'missed');
+  assert.equal(results()[token(r2[0])],'cleared');
+  assert.deepEqual(sql(p,'SELECT round,outcome FROM run_rungs ORDER BY round').map(r=>r.outcome),['passed','lost']);
+  p.book.gameOver();
+  p.book.ladder([{round:1,names:['Westbrook','Wade']},{round:2,names:['H. Whiteside']}]);
+  p.book.ended({screen:1,won:1,cashed:false,payout:0});
+  await pump(p);
+  const [run]=sql(p,'SELECT * FROM runs');
+  assert.deepEqual([run.outcome,run.won,run.payout],['lost',1,0]);
+  assert.deepEqual(JSON.parse(sql(p,'SELECT picks FROM run_rungs WHERE round=1')[0].picks).sort(),[token(r1[2]),token(r1[3])].sort());
+  // Every message to the book went through, and none was refused.
+  assert.equal(p.messages.length,0);
+});
+test('a cash-out passes the rounds won and leaves the next board unplayed',async()=>{
+  const p=panel();
+  await ready(p);
+  await played(p,4);
+  p.book.gameOver();
+  p.book.ended({screen:1,won:3,cashed:true,payout:27.5});
+  await pump(p);
+  assert.deepEqual(sql(p,'SELECT outcome FROM run_rungs ORDER BY round').map(r=>r.outcome),['passed','passed','passed','unknown']);
+  assert.deepEqual(sql(p,'SELECT outcome,won,payout FROM runs'),[{outcome:'cashed',won:3,payout:27.5}]);
+  // The ladder read after the count still fills in the picks.
+  p.book.ladder([{round:3,names:['A. Jamison']},{round:2,names:['B. Ingram']}]);
+  await pump(p);
+  assert.deepEqual(sql(p,"SELECT round FROM run_rungs WHERE picks!='[]' ORDER BY round").map(r=>r.round),[2,3]);
+});
+test('a later game\'s end screen never settles an earlier run',async()=>{
+  const p=panel();
+  await ready(p);
+  await played(p,2);
+  const sent=[];
+  const ask=p.messages.push.bind(p.messages);
+  p.messages.push=(...m)=>{sent.push(...m.filter(x=>x.value?.op==='ended'));return ask(...m);};
+  p.book.gameOver();
+  p.book.ended({screen:1,won:1,cashed:false,payout:0});
+  await pump(p);
+  // The next game is never read as a whole board, then ends too.
+  p.book.gameOver();
+  p.book.ended({screen:2,won:3,cashed:true,payout:27.5});
+  await pump(p);
+  assert.equal(sent.length,1);
+  assert.deepEqual(sql(p,'SELECT outcome,won FROM runs'),[{outcome:'lost',won:1}]);
+  // The same screen counting up from $0 still turns the loss into a cash-out.
+  p.book.ended({screen:1,won:1,cashed:true,payout:2});
+  await pump(p);
+  assert.deepEqual(sql(p,'SELECT outcome,won FROM runs'),[{outcome:'cashed',won:1}]);
+});
+test('a result screen that does not fit the board changes nothing',async()=>{
+  const p=panel();
+  await ready(p);
+  await played(p,2);
+  const before=sql(p,'SELECT COUNT(*) n FROM card_results')[0].n;
+  for(const info of [
+    {kind:'pick',name:'Hassan Whiteside',points:25,verdict:'missed',round:2}, // 25 is over 17.5
+    {kind:'pick',name:'Somebody Else',points:10,verdict:'missed',round:2},
+    {kind:'pick',name:'Hassan Whiteside',points:10,verdict:'missed',round:3}, // no R3 board
+    {kind:'pick',name:'Hassan Whiteside',points:10,verdict:'missed',round:2,line:19.5},
+    {kind:'winners',round:2,count:1,players:[{name:'Brandon Ingram',points:12}]}]){
+    p.book.screen(info);
+    await pump(p);
+  }
+  assert.equal(sql(p,'SELECT COUNT(*) n FROM card_results')[0].n,before);
+  // A winners list with a name Lens cannot place marks no card missed.
+  p.book.screen({kind:'winners',round:2,count:2,players:[{name:'Brandon Ingram',points:25},{name:'Bxqz Qwrt',points:30}]});
+  await pump(p);
+  assert.deepEqual(sql(p,"SELECT result FROM card_results WHERE source='screen'").map(r=>r.result),['cleared']);
+});
+test('the odds shown are kept with the board, once per change',async()=>{
+  const p=panel();
+  await ready(p);
+  const [r1]=await played(p,1);
+  const odds=r1.map((c,i)=>({card:c,typical:0.5+i/100,h:0.6,est:null,w:null,w_games:null,n:12,over:7,mark:i===9?'top':''}));
+  const sent=()=>sql(p,'SELECT odds FROM rung_odds').map(r=>JSON.parse(r.odds));
+  p.book.shown(odds,1,16.5,'Typical',0.33);await pump(p);
+  p.book.shown(odds,1,16.5,'Typical',0.33);
+  assert.equal(p.messages.length,0); // nothing new to send
+  // A card scrolled out of view keeps its last rated reading.
+  p.book.shown(odds.map((x,i)=>i===0?{card:x.card}:x),1,16.5,'Typical',0.33);
+  assert.equal(p.messages.length,0);
+  const [kept]=sent();
+  assert.equal(kept.cards[token(r1[9])].mark,'top');
+  assert.equal(kept.cards[token(r1[0])].typical,0.5);
+  assert.equal(kept.both,0.33);
+  // Another board's odds are never filed under this one.
+  p.book.shown(odds,1,17.5,'Typical',0.33);
+  assert.equal(p.messages.length,0);
 });

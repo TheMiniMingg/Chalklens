@@ -166,6 +166,13 @@ const Journal = (() => {
       }
       return record;
     }
+    // The app reports a file it could not write. That board stays for this
+    // session only, as when WebKit storage refuses it.
+    function fail(key){
+      const record=records.find(b=>prefix+b.id===key);
+      if(record)record.temporary=true;
+      warning='Could not save all boards. Session-only entries will be lost on close.';
+    }
     function remove(record){
       if(!records.includes(record))return false;
       try{if(!record.temporary)storage.removeItem(prefix+record.id);}
@@ -173,8 +180,37 @@ const Journal = (() => {
       records.splice(records.indexOf(record),1);
       return true;
     }
-    return {records,add,remove,get warning(){return warning;}};
+    return {records,add,remove,fail,get warning(){return warning;}};
   }
-  return {open,readResult,cardOf,capture,reconstruct,wilson,method,earlier};
+  // Lens keeps History in files on the Mac, one per record, with no WebKit
+  // 5 MB limit. The app hands the page every saved record before it loads.
+  // Reads come from that copy; each change is sent to the app, which writes it
+  // and reports a failure. Same calls as localStorage, so open() is unchanged.
+  function fileStorage(items,send){
+    const values=new Map(Object.entries(items||{}).filter(([k,v])=>typeof v==='string'));
+    let keys=null;
+    return {
+      get length(){return values.size;},
+      key(i){keys??=[...values.keys()];return keys[i]??null;},
+      getItem:key=>values.has(key)?values.get(key):null,
+      setItem(key,value){
+        value=String(value);
+        send({op:'set',key,value});
+        if(!values.has(key))keys=null;
+        values.set(key,value);
+      },
+      removeItem(key){if(values.delete(key)){keys=null;send({op:'remove',key});}},
+    };
+  }
+  // One copy per board: a live reading saved again with more cards replaces
+  // the version before it when every card of that version is in the new one,
+  // unchanged. Nothing else is removed.
+  function supersedes(next,prior){
+    if(!prior||prior.run!==next.run||prior.revision!==next.revision-1||prior.kind!=='Live'||next.kind!=='Live'||
+       prior.line!==next.line||prior.sample!==next.sample||prior.round!==next.round||prior.temporary)return false;
+    const offers=new Set(next.offers.map(o=>JSON.stringify(o)));
+    return prior.offers.length<next.offers.length&&prior.offers.every(o=>offers.has(JSON.stringify(o)));
+  }
+  return {open,fileStorage,supersedes,prefix,readResult,cardOf,capture,reconstruct,wilson,method,earlier};
 })();
 if(typeof module!=='undefined')module.exports=Journal;

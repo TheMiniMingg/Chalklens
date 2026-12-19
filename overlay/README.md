@@ -1,4 +1,4 @@
-# Chalk Lens 1.14.1
+# Chalk Lens 1.14.2
 
 Build 25.
 
@@ -74,7 +74,18 @@ The ladder book remembers every Rewind board that Lens has read in the live over
 
 SOLVED stays through up to three frames, or about a second, in which one card has no readable name and every other card still matches. A PPG missing from one of the two readings counts only if the other is within 0.1 of that player's average over games of 5 or more minutes. The game rounds some averages the other way. Two PPGs that were both read must be equal.
 
-The book is one file that all Lens versions on this Mac share: `~/Library/Application Support/Chalk Lens/ladder-book.sqlite`. It is not part of the project folder and Lens does not back it up. From the project folder, `python3 overlay/ladder_book.py solved` lists the solved boards and `python3 overlay/ladder_book.py export > ladder.csv` writes everything to a spreadsheet file.
+**What the game's own screens add (1.14.2).** Lens also reads the game's result screens and saves what they show, so most runs need no Record at all:
+
+- The **pick card** after SUBMIT (WINNER!, MISSED or JUST MISSED): that card is your pick for the round, with the points it scored, the date and matchup of the hidden game and its box line (minutes, FG, 3PT, FT). A missed pick marks the round lost. R1 is passed once both cards cleared.
+- **See who won**: every listed player cleared, with points and game date. Once the whole list is read (as many names as "N players cleared"), every other card on the board is marked missed. A name Lens cannot place on the board keeps the others unmarked.
+- **Game Over** or **Cashed Out**: rounds won and the payout. The rounds won are marked passed. A $0 loss marks the next round lost. A cash-out leaves the next board unplayed. The ladder on that screen names the pick of every round played, which fills in any round with no pick logged.
+- **The odds shown** for each board: Typical, H, W, Est, the matched games, the ★ or ◆ and the R1 both-clear chance.
+
+A result screen is only saved when it fits the board Lens recorded for that round: the same line, a player on that board and points on the right side of the line. What you type with **Record** is never replaced. A screen that disagrees with it is left out. Names are matched as the game prints them ("Richard Jeffer...", "B. Ingram", "Middleton"), and only when exactly one card fits.
+
+The book is one file that all Lens versions on this Mac share: `~/Library/Application Support/Chalk Lens/ladder-book.sqlite`. It is not part of the project folder and Lens does not back it up. From the project folder, `python3 overlay/ladder_book.py solved` lists the solved boards, `python3 overlay/ladder_book.py export > ladder.csv` writes every card to a spreadsheet file and `python3 overlay/ladder_book.py runs > runs.csv` writes one row per round of every run, with the picks, their results, the odds shown and how the run ended.
+
+**End-screen log.** Every result and end screen Lens reads is also written, as the text Vision found and what Lens made of it, to `~/Library/Application Support/Chalk Lens/End screens/`, one file a day (at most 50 MB a day). No images are kept. It is there to check a missed or misread end screen afterwards.
 
 ## Typical this round
 

@@ -813,16 +813,20 @@ function needText(mode,round){
 // R1 needs both picks: the two top cards in the star's order (Typical in whole
 // percent, then H in tenths, then slot), 5+ games each, once all ten are read.
 function bothText(){
-  if(liveRound!==1||liveBlocked||unread.size||liveCards.length!==10||reviewable().length!==10)return '';
-  if(!liveCards.every(r=>recent.has(liveID(r.card))))return '';
+  const top=bothTop();
+  if(!top)return '';
+  return '<b>Both clear: about '+Realistic.whole(top[0].typical*top[1].typical)+'%</b> · the two top cards, typical this round.'+
+    '<small>Both must clear and be on different teams. Only a guide.</small>';
+}
+function bothTop(){
+  if(liveRound!==1||liveBlocked||unread.size||liveCards.length!==10||reviewable().length!==10)return null;
+  if(!liveCards.every(r=>recent.has(liveID(r.card))))return null;
   const tenths=v=>Number((100*v).toFixed(1).replace('.',''));
   const top=liveCards.map((r,slot)=>({slot,h:Ladder.rates(r,null).H,n:r.n,
     typical:Realistic.rate(playerOf(r.card),r.card,liveLine,1)}))
     .filter(x=>x.n>=Ladder.leastMatches&&Ladder.probability(x.h)&&Ladder.probability(x.typical))
     .sort((a,b)=>Realistic.whole(b.typical)-Realistic.whole(a.typical)||tenths(b.h)-tenths(a.h)||a.slot-b.slot).slice(0,2);
-  if(top.length<2)return '';
-  return '<b>Both clear: about '+Realistic.whole(top[0].typical*top[1].typical)+'%</b> · the two top cards, typical this round.'+
-    '<small>Both must clear and be on different teams. Only a guide.</small>';
+  return top.length<2?null:top;
 }
 // The margin keeps the two whole percents apart. The need reads exactly as on
 // the need line the tip replaces: dollars held, the need rounded up.
@@ -1034,6 +1038,13 @@ function renderLive(confirmation=false,marksOnly=false){
   const ranking=Ladder.rank(items.map(item=>item.rates),compare?'Est':'H');
   // The star and the overlay outline follow the badge number, Typical, unless Est is compared.
   const stars=compare?ranking:Ladder.rank(items.map(item=>item.rates),'Typical');
+  // The ladder book keeps the odds shown with the board (1.14.2).
+  if(liveRound&&!liveBlocked&&liveCards.length===10&&window.Book?.shown){
+    const top=bothTop();
+    window.Book.shown(liveCards.map((r,i)=>({card:r.card,typical:items[i].rates.Typical??null,h:items[i].rates.H??null,
+      est:items[i].rates.Est??null,w:r.weighted?.rate??null,w_games:r.weighted?.n??null,n:r.n,over:r.over,mark:stars?.marks?.[i]||''})),
+      liveRound,liveLine,stars?.metric??null,top?top[0].typical*top[1].typical:null);
+  }
   if(!marksOnly)showScenario(true,ranking,items,liveBlocked,stars);
   showCash();
   $('liveRows').innerHTML=liveCards.map(({card:c,over,n,rate,reason,estimate,small,checkPPG,weighted,count},i)=>{
