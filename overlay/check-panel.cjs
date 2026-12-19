@@ -3,7 +3,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
-const Chalk=require('./model.cjs');
+const Chalk=require('./model.cjs'),Journal=require('./journal.cjs'),clock=require('./check-clock.cjs');
 function panel(granted){
   const elements={}, messages=[], classes=new Set();
   const getElementById=id=>elements[id]??={
@@ -14,13 +14,17 @@ function panel(granted){
   getElementById('sheet').showModal=()=>{};
   getElementById('timeline').lastElementChild={dataset:{game:0},setAttribute(){}};
   getElementById('data').textContent=JSON.stringify(require('../build/overlay-data.json'));
+  getElementById('evaluations').textContent=JSON.stringify(require('../build/evaluations.json'));
   const window={webkit:{messageHandlers:{lens:{postMessage:m=>messages.push(m)}}},addEventListener(){}};
-  const document={getElementById,body:{classList:{add:(...keys)=>keys.forEach(k=>classes.add(k)),
+  const document={getElementById,body:{classList:{add:(...keys)=>keys.forEach(k=>classes.add(k)),remove:k=>classes.delete(k),
     contains:k=>classes.has(k),toggle:(k,on)=>on?classes.add(k):classes.delete(k)}}};
-  const ctx=vm.createContext({window,document,Chalk,Option:class{}});
+  const {tick,...timers}=clock();
+  const ctx=vm.createContext({window,document,Chalk,Journal,Ladder:require("./ladder.cjs"),Realistic:require("./realistic.cjs"),Option:class{},...timers});
   vm.runInContext(fs.readFileSync(__dirname+'/panel.js','utf8'),ctx);
+  vm.runInContext(fs.readFileSync(__dirname+'/scenario.js','utf8'),ctx);
+  vm.runInContext(fs.readFileSync(__dirname+'/review.js','utf8'),ctx);
   window.configureLens('test',true,granted);
-  return {window,el:getElementById,messages,detail:ctx.detail};
+  return {window,tick,el:getElementById,messages,run:code=>vm.runInContext(code,ctx),detail:ctx.detail,calculation:ctx.calculation};
 }
 test('denied access is visible on both surfaces, preserves cards and never retries',()=>{
   const {window,el,messages}=panel(false);
@@ -147,16 +151,31 @@ test('a perfect sample is explicitly historical and the clipped name is scored i
   assert.match(el('rows').innerHTML,/13 \/ 13.*100% hist\./);
   assert.match(el('rows').innerHTML,/Giannis Antetokounmpo.*29 \/ 37/);
   detail(0);
+  assert.match(el('sheet').innerHTML,/Matched shooting.*13 \/ 13 games with box scores/);
+  assert.match(el('sheet').innerHTML,/shot model.*PPG anchor/);
   assert.match(el('sheet').innerHTML,/37 \/ 39 cleared/);
-  assert.match(el('sheet').innerHTML,/Sample SD 4.9 points/);
+  assert.doesNotMatch(el('sheet').innerHTML,/Sample SD|Game by game|id="timeline"/);
+  el('showGames').onclick();
+  assert.match(el('evidence').innerHTML,/Sample SD 4.9 points/);
   const before=el('rows').innerHTML;
   el('gameDate').value='2010-01-03';
   el('gameDate').onchange();
+  assert.match(el('sheet').innerHTML,/Before target season · 2010-01-03.*Retrospective.*Only completed seasons/);
+  assert.doesNotMatch(el('sheet').innerHTML,/card PPG ·/);
+  assert.doesNotMatch(el('dateResult').innerHTML,/15 points/);
+  el('revealDate').onclick();
   assert.match(el('dateResult').innerHTML,/15 points.*Excluded by defense.*104\.456.*Avg.*card Elite.*32:04/);
   el('gameDate').value='2009-12-12';
   el('gameDate').onchange();
+  el('revealDate').onclick();
   assert.match(el('dateResult').innerHTML,/16 points.*Included in matched history/);
   assert.equal(el('rows').innerHTML,before);
+  el('gameDate').value='2015-01-01';
+  el('gameDate').onchange();
+  assert.match(el('sheet').innerHTML,/Unknown target date.*estimate withheld/);
+  el('gameDate').value='';
+  el('gameDate').onchange();
+  assert.match(el('sheet').innerHTML,/13 \/ 13 games with box scores/);
 });
 test('a clipped PPG, payout text or a brief OCR gap cannot erase or inflate the live list',()=>{
   const {window,el}=panel(false);
@@ -167,7 +186,10 @@ test('a clipped PPG, payout text or a brief OCR gap cannot erase or inflate the 
   window.liveFrame(rows,1,false);
   window.liveFrame([{...rows[0],card:{...rows[0].card,ppg:14.3}},
                     {...rows[1],card:{...rows[1].card,name:'2X',pid:null}}],1,false);
+  // The unreadable card is skipped. It does not send the other nine back, and
+  // one such frame is not worth a note.
   assert.match(el('liveTitle').textContent,/10 \/ 10.*10 rated/);
+  assert.doesNotMatch(el('liveTitle').textContent,/rescan|unreadable/);
   assert.doesNotMatch(el('liveRows').innerHTML,/2X|14\.3 PPG/);
   assert.match(el('liveRows').innerHTML,/Check PPG/);
   window.liveFrame([],1,false);
@@ -177,9 +199,250 @@ test('a clipped PPG, payout text or a brief OCR gap cannot erase or inflate the 
   window.liveFrame(rows.slice(0,2),1,false);
   assert.equal(el('liveRows').hidden,false);
   assert.equal(el('reviewLive').disabled,false);
-  assert.match(el('liveTitle').textContent,/10 \/ 10.*10 rated/);
+  assert.match(el('liveTitle').textContent,/10 \/ 10.*2 rated.*rescan/);
+  assert.match(el('liveRows').innerHTML,/Rescan/);
   window.liveFrame([],1,true);
   assert.equal(el('liveRows').innerHTML,'');
+});
+
+// Board 3 with a place for each card, two per row, as the reader reports them.
+function connected(board=3){
+  const p=panel(false),{roster,boards}=Chalk.prepare(require('../build/overlay-data.json'));
+  p.rows=boards[board].cards.map((card,i)=>{
+    const {exact,assessment}=Chalk.analyze(roster,card,15.5);
+    card={...card,ppg:Number(Chalk.findPlayer(roster,card.name,card.era).ppg.toFixed(1))};
+    return {card,line:15.5,...exact,estimate:Chalk.analyze(roster,card,15.5).assessment.rate,
+      left:i%2?.75:.27,y:.1+.17*Math.floor(i/2),height:.02};
+  });
+  p.el('attach').onclick();
+  p.window.overlayStatus('Connected · Reading Chalkboard…');
+  p.title=()=>p.el('liveTitle').textContent;
+  p.html=()=>p.el('liveRows').innerHTML;
+  p.frame=(change={},only=p.rows)=>p.window.liveFrame(only.map(r=>{
+    const i=p.rows.indexOf(r);
+    return i in change?change[i]:r;
+  }).filter(Boolean),1,false);
+  p.frame();
+  p.unnamed={...p.rows[9],card:{...p.rows[9].card,name:'Mo Willliams',pid:null},n:0,over:0,rate:null,estimate:null,reason:'Check name'};
+  return p;
+}
+const times=(n,f)=>{for(let i=0;i<n;i++)f(i);};
+test('one unreadable frame changes nothing, a lasting one shows one steady note',()=>{
+  const p=connected(),clean=p.html(),title=p.title(),note=/ · 1 card unreadable · rescanning/g;
+  assert.match(title,/^10 \/ 10 seen.*10 rated · R1$/);
+  // A single bad frame, and bad frames that alternate with clean ones.
+  times(10,i=>{p.frame(i%2?{}:{9:p.unnamed});assert.deepEqual([p.title(),p.html()],[title,clean]);});
+  // Three in a row show it once. It then stays the same on every frame.
+  times(2,()=>{p.frame({9:p.unnamed});assert.equal(p.title(),title);});
+  const seen=new Set();
+  times(20,()=>{p.frame({9:p.unnamed});seen.add(p.title());assert.equal(p.html(),clean);});
+  assert.equal(seen.size,1);
+  assert.equal([...seen][0].match(note).length,1);
+  // Two clean frames are not enough to clear it, and neither is a glitch between.
+  for(const bad of [false,false,true,false,false]){p.frame(bad?{9:p.unnamed}:{});assert.ok(seen.has(p.title()));}
+  p.frame();
+  assert.equal(p.title(),title);
+  assert.equal(p.html(),clean);
+  assert.equal(p.run('unread.size'),0);
+});
+test('a still screen shows and clears the note after about a second',()=>{
+  const p=connected(),title=p.title();
+  p.el('confirmLive').checked=true;
+  p.frame({9:p.unnamed});
+  p.el('confirmLive').checked=true;
+  p.tick(900);assert.equal(p.title(),title);
+  p.tick(200);assert.match(p.title(),/1 card unreadable · rescanning$/);
+  assert.equal(p.el('confirmLive').checked,true); // the rates did not change
+  p.tick(60000);assert.match(p.title(),/1 card unreadable · rescanning$/);
+  p.frame();assert.match(p.title(),/rescanning$/);
+  p.tick(1100);assert.equal(p.title(),title);
+  // A timer never outlives its board.
+  p.frame({9:p.unnamed});p.el('clearLive').onclick();
+  const cleared=p.title();
+  p.tick(5000);assert.equal(p.title(),cleared);
+  p.frame({9:p.unnamed});p.window.overlayEnded();
+  p.tick(5000);assert.doesNotMatch(p.title(),/unreadable/);
+});
+test('a known card with a field missing keeps its last reading and is the only one tagged',()=>{
+  const {rows}=connected(),blank={...rows[4],card:{...rows[4].card,ppg:null}};
+  const roster=Chalk.prepare(require('../build/overlay-data.json')).roster;
+  blank.estimate=Chalk.analyze(roster,blank.card,15.5).assessment.rate;
+  // The PPG is blank, or the reader left the card out because a hint is missing.
+  for(const bad of [{4:blank},{4:null}]){
+    const p=connected(),clean=p.html(),title=p.title(),tag='<span class="rescanTag">rescanning</span>';
+    if(bad[4])bad[4]={...bad[4],card:{...p.rows[4].card,ppg:null}};
+    times(10,i=>{p.frame(i%2?{}:bad);assert.equal(p.html(),clean);});
+    times(2,()=>{p.frame(bad);assert.equal(p.html(),clean);});
+    times(10,()=>{
+      p.frame(bad);
+      assert.equal(p.html().split(tag).length,2);
+      assert.ok(p.html().includes(p.rows[4].card.name+tag));
+      assert.equal(p.html().replace(tag,''),clean); // every rate, this one included
+      assert.equal(p.title(),title);
+    });
+    times(2,()=>{p.frame();assert.ok(p.html().includes(tag));});
+    p.frame();
+    assert.equal(p.html(),clean);
+  }
+  // The other cards of a row that scrolled away are not on screen, so not tagged.
+  const p=connected(),clean=p.html();
+  times(5,()=>p.frame({},p.rows.slice(4,8)));
+  assert.equal(p.html(),clean);
+  // A card never read beside one that was is an unreadable card.
+  const q=connected();q.el('clearLive').onclick();
+  times(3,()=>q.frame({1:null},q.rows.slice(0,4)));
+  assert.match(q.title(),/^3 \/ 10.*1 card unreadable · rescanning/);
+  // Nothing readable at all on screen: the list is kept, with the same note.
+  const r=connected();
+  times(3,()=>r.window.liveFrame([r.unnamed],1,false));
+  assert.equal(r.title(),'Last read · 10 / 10 · >15.5 · 1 card unreadable · rescanning');
+  r.frame();
+  assert.doesNotMatch(r.html(),/Rescan</);
+  // After a break a missing PPG still withholds Est.
+  const s=connected();
+  s.window.liveFrame([],1,false);
+  s.frame({4:{...blank,card:{...s.rows[4].card,ppg:null}}});
+  assert.match(s.html(),/Check PPG/);
+  assert.equal(s.run('liveCards[4].checkPPG'),true);
+});
+// A board offered over another line in a later round, with a ladder book that
+// knows nothing about it.
+function offered(round,line,board=3){
+  const p=connected(board),roster=Chalk.prepare(require('../build/overlay-data.json')).roster;
+  p.book={known:false};
+  p.window.Book={unsolved:()=>!p.book.known,sightLive(){},glimpse(){},progress(){},holdLive(){},seenRound(){},strangers(){},interrupted(){},status:()=>'',tag:()=>''};
+  p.rows=p.rows.map(r=>{
+    const {exact,assessment,weighted}=Chalk.analyze(roster,r.card,line);
+    return {...r,line,...exact,weighted,estimate:assessment.rate};
+  });
+  p.unnamed={...p.unnamed,line};
+  p.show=(change={},only=p.rows,at=round,terms={picks:[1]})=>p.window.liveFrame(only.map(r=>{
+    const i=p.rows.indexOf(r);
+    return i in change?change[i]:r;
+  }).filter(Boolean),at,false,terms);
+  p.tip=()=>p.el('liveCash').hidden?'':p.el('liveCash').innerHTML;
+  p.choose=ev=>{p.el('tipEV').checked=ev;p.el('tipSafe').checked=!ev;p.el(ev?'tipEV':'tipSafe').onchange();};
+  return p;
+}
+test('the cash-out tip appears in the panel after a steady read of all ten, in either mode',()=>{
+  const p=offered(8,35.5);
+  p.messages.length=0;
+  times(2,()=>{p.show();assert.equal(p.tip(),'');});
+  p.show();
+  const words=(mode,hold,chance,needs)=>'<b>'+mode+': suggest cashing out at '+hold+'x.</b> Best pick is about '+chance+'% (typical this round). Holding '+hold+'x, '+mode+' wants '+needs+'%+ to keep going.<small>Only a suggestion.</small>';
+  assert.equal(p.tip(),words('Play safe',50,22,70));
+  // The chance in the tip is the highest one on show.
+  assert.equal(Math.max(...[...p.html().matchAll(/>Typical this round: (\d+)%</g)].map(m=>Number(m[1]))),22);
+  const said=p.tip(),html=p.html();
+  times(8,i=>{p.show({},p.rows.slice(i%4*2,i%4*2+4));assert.equal(p.tip(),said);}); // scrolling
+  assert.equal(p.html(),html);
+  assert.doesNotMatch(p.html()+p.title(),/cash/i);
+  p.el('confirmLive').checked=true;
+  p.choose(true);assert.equal(p.tip(),words('Max EV',50,22,50));
+  assert.equal(p.el('confirmLive').checked,true); // a tip changes no rate and no comparison
+  // Nothing is sent to the overlay or to anything else outside the panel.
+  assert.deepEqual(p.messages,[]);
+  // At 25.5 points the best is 53%, so only Play safe speaks.
+  const some=offered(8,25.5);
+  times(3,()=>some.show());assert.equal(some.tip(),words('Play safe',50,53,70));
+  some.choose(true);assert.equal(some.tip(),'');
+  const seventh=offered(7,25.5,2);
+  times(3,()=>seventh.show());assert.equal(seventh.tip(),words('Play safe',20,49,55));
+  for(const round of [2,7,8]){
+    const good=offered(round,15.5);
+    times(5,()=>good.show());
+    assert.equal(good.tip(),'');good.choose(true);assert.equal(good.tip(),'');
+  }
+});
+test('Typical this round stands under H as a whole percent and moves no card, mark or overlay message',()=>{
+  const roster=Chalk.prepare(require('../build/overlay-data.json')).roster,Realistic=require('./realistic.cjs');
+  const p=offered(4,20.5);
+  times(3,()=>p.show());
+  const rows=p.html().split('<div class="liveRow"').slice(1);
+  assert.equal(rows.length,10);
+  for(const [i,row] of rows.entries()){
+    const {card}=p.rows[i],r=Chalk.analyze(roster,card,20.5),value=Realistic.whole(Realistic.rate(r.player,card,20.5,4));
+    assert.match(row,new RegExp('class="weighted realistic( gold)?" title="H adjusted for this round\\. [^"]*">Typical this round: '+value+'%</small><small class="weighted'));
+  }
+  // H, its order and its marks are what they are without the line.
+  const plain=offered(4,20.5);
+  plain.run("realisticRate=()=>''");times(3,()=>plain.show());
+  assert.equal(p.html().replace(/<small class="weighted realistic[^>]*>[^<]*<\/small>/g,''),plain.html());
+  assert.doesNotMatch(JSON.stringify(p.messages),/realistic|typical/i);
+  // Without a round there is no deal to look at, so the line is left out.
+  p.show({},p.rows,0);
+  assert.ok(p.html());assert.doesNotMatch(p.html(),/Typical/);
+  const rate=(value,w)=>p.run('realisticRate('+JSON.stringify(value)+','+JSON.stringify(w)+')');
+  assert.equal(rate(null,{rate:.5,n:30}),'');
+  assert.match(rate(.645,{rate:.5,n:30}),/class="weighted realistic" .*>Typical this round: 65%</);
+  // With too few games for W it is in orange.
+  assert.match(rate(.7,{rate:null,n:2,small:true}),/class="weighted realistic gold".*Small sample.*>Typical this round: 70%</);
+});
+test('the cash-out tip goes at once when anything changes and returns only after a steady read',()=>{
+  const shown=()=>{const p=offered(8,35.5);times(3,()=>p.show());assert.ok(p.tip());return p;};
+  const other=(p,i,fields)=>({...p.rows[i],card:{...p.rows[i].card,...fields}});
+  const breaks={
+    'a hint reads differently':p=>p.show({4:other(p,4,{pace:p.rows[4].card.pace==='Fast'?'Slow':'Fast'})}),
+    'a PPG is missing':p=>p.show({4:other(p,4,{ppg:null})}),
+    'another PPG':p=>p.show({4:other(p,4,{ppg:p.rows[4].card.ppg+.2})}),
+    'a card without a name':p=>p.show({9:p.unnamed}),
+    'a card left out':p=>p.show({4:null}),
+    'another line':p=>p.show({},p.rows.slice(0,2).map(r=>({...r,line:34.5}))),
+    'another round':p=>p.show({},p.rows.slice(0,4),7),
+    'no round':p=>p.show({},p.rows,0),
+    'no cards':p=>p.window.liveFrame([],8,false),
+    'results':p=>p.window.liveFrame([],0,true),
+    'a new picture':p=>p.window.invalidateLive(1),
+    'two picks':p=>p.show({},p.rows,8,{picks:[2]}),
+    'another payout':p=>p.show({},p.rows,8,{picks:[1],next:[80]}),
+    'the payouts are marked unknown':p=>{p.el('livePlan').value='other';p.el('livePlan').onchange();},
+    'the book knows an answer':p=>{p.book.known=true;p.show();},
+    'Reset':p=>p.el('clearLive').onclick(),
+    'Stop':p=>p.window.overlayEnded(),
+  };
+  for(const [why,act] of Object.entries(breaks)){const p=shown();act(p);assert.equal(p.tip(),'',why);p.tick(60000);assert.equal(p.tip(),'',why+', later');}
+  // The same reading again: three frames, or a second on a still screen.
+  const p=shown();
+  p.show({9:p.unnamed});
+  times(2,()=>{p.show();assert.equal(p.tip(),'');});
+  p.show();assert.ok(p.tip());
+  // A rescan note that is up keeps the tip away until it clears.
+  times(3,()=>p.show({9:p.unnamed}));
+  times(2,()=>{p.show();assert.equal(p.tip(),'');});
+  times(3,()=>p.show());assert.ok(p.tip());
+  const still=offered(8,35.5);
+  still.show();still.tick(900);assert.equal(still.tip(),'');
+  still.tick(200);assert.ok(still.tip());
+  // A timer never outlives its reading.
+  const gone=offered(8,35.5);
+  gone.show();gone.tick(900);gone.show({},gone.rows.slice(0,2),7);gone.tick(5000);
+  assert.equal(gone.tip(),'');
+});
+test('the cash-out tip waits for all ten cards, a PPG on each and a round after R1',()=>{
+  const never=(p,frame,why)=>{times(8,()=>frame(p));p.tick(5000);for(const ev of [false,true]){p.choose(ev);assert.equal(p.tip(),'',why);}};
+  // The same with a ladder book and with none. Without one only its own check is skipped.
+  for(const book of [true,false]){
+    const at=(round,line)=>{const p=offered(round,line);if(!book)delete p.window.Book;return p;};
+    never(at(8,35.5),p=>p.show({},p.rows.slice(0,9)),'nine cards');
+    never(at(1,35.5),p=>p.show({},p.rows,1,{picks:[2]}),'R1');
+    never(at(8,35.5),p=>p.show({},p.rows,0),'round unknown');
+    never(at(8,35.5),p=>p.show({},p.rows,8,{}),'pick count never read');
+    never(at(8,35.5),p=>p.show({3:{...p.rows[3],card:{...p.rows[3].card,ppg:null}}}),'a PPG never read');
+    never(at(8,35.5),p=>p.show({3:{...p.rows[3],over:p.rows[3].over+1}}),'a rate that does not match');
+    const full=at(8,35.5);full.show();assert.equal(full.tip(),'','one frame');
+    times(4,()=>full.show());assert.match(full.tip(),/^<b>Play safe: suggest cashing out at 50x/);
+  }
+  const known=offered(8,35.5);known.book.known=true;never(known,p=>p.show(),'a board the book may have solved');
+  // Cards with fewer than 5 matched games say nothing either way, and a tip needs one that does.
+  const change=(p,code)=>p.run('cashCards=(old=>()=>{const c=old();if(c){'+code+'}return c;})(cashCards)');
+  const thin=offered(8,35.5);change(thin,'c.forEach(x=>{x.n=4;});');never(thin,p=>p.show(),'every card with 4 games');
+  const none2=offered(8,35.5);change(none2,'c.forEach(x=>{x.chance=null;});');never(none2,p=>p.show(),'no card with a Realistic');
+  const strong=offered(8,35.5);change(strong,'c[2].chance=.8;c[2].n=5;');never(strong,p=>p.show(),'one strong card with 5 games');
+  for(const code of ['c[2].chance=.8;c[2].n=4;','c[2].chance=null;']){
+    const full=offered(8,35.5);change(full,code);
+    times(4,()=>full.show());
+    for(const ev of [false,true]){full.choose(ev);assert.match(full.tip(),/suggest cashing out at 50x/,code);}
+  }
 });
 
 test('same-line scroll keeps verified overlap but cannot bridge a missed header or result',()=>{
@@ -228,10 +491,103 @@ test('Finishers is review-only and never silently changes live or imported rates
     const reading=Chalk.analyze(roster,card,16.5,attach.sample).exact;
     window.liveFrame([{card,line:16.5,...reading}],3,false);
     window.overlayStatus('Connected · 1 rate over 16.5');
-    assert.match(el('notice').textContent,/Live.*All regular season/);
+    assert.match(el('notice').textContent,/Live.*Regular season · 5\+ min/);
     assert.match(el('liveRows').innerHTML,/9\/12/);
     el('reviewLive').onclick();window.overlayEnded();
     assert.equal(el('sample').value,'rs');
     assert.match(el('rows').innerHTML,/9 \/ 12/);
   }
 });
+
+test('history coverage counts zero clears, separates Est and clears stale live summaries',()=>{
+  const {window,el,detail}=panel(true);
+  el('dashboard').onclick();
+  window.lensResult({text:'Line 15.5\nKobe Bryant 2005-10 Med Elite Med'});
+  assert.match(el('coverage').textContent,/1 rated · history median 100.0%/);
+  assert.match(el('poolNote').title,/hidden game and later games/);
+  assert.match(el('poolNote').textContent,/matched history/);
+  assert.doesNotMatch(el('rows').innerHTML,/Est /);
+  const history=el('coverage').textContent;
+  el('sort').value='estimate';el('sort').onchange();
+  assert.match(el('poolNote').textContent,/Experimental Est/);
+  assert.match(el('rows').innerHTML,/Check PPG.*13 \/ 13.*100% hist/);
+  assert.equal(el('coverage').textContent,history);
+  detail(0);
+  assert.match(el('sheet').innerHTML,/Omitting one of .*seasons.*7.7 percentage points/);
+  el('gameDate').value='2010-01-03';el('gameDate').onchange();
+  assert.match(el('sheet').innerHTML,/Prior seasons only.*board still shows the full era/);
+  el('return').onclick();el('attach').onclick();window.overlayStatus('Connected');
+  // Real 0/4 and no-match histories. Synthetic 0/4 over another player's
+  // high score is now a deliberate mismatch, covered separately.
+  const {roster}=Chalk.prepare(require('../build/overlay-data.json'));
+  const {cards}=Chalk.readText('Andre Miller 2000-05 Slow Avg Low\nAndre Iguodala 2005-10 Slow Avg Low',roster);
+  const rows=cards.map(card=>({card,line:15.5,...Chalk.analyze(roster,card,15.5).exact}));
+  assert.deepEqual(rows.map(r=>[r.over,r.n]),[[0,5],[0,0]]);
+  window.liveFrame(rows,1,false);
+  assert.equal(el('liveCoverage').hidden,false);
+  assert.equal(el('liveCoverage').textContent,'1 rated · 1 unrated · history median 0.0% · 1 under 10 games');
+  window.liveFrame([],1,false);
+  assert.equal(el('liveCoverage').hidden,true);
+  el('liveEst').checked=true;
+  window.overlayEnded();
+  assert.equal(el('liveEst').checked,false);
+  assert.equal(el('liveCoverage').textContent,'');
+});
+
+test('Kenyon Martin shows the same-minutes mean without rounding the model, archive or selected input',()=>{
+  const {calculation,el,window,detail}=panel(true);
+  const {roster,thresholds}=Chalk.prepare(require('../build/overlay-data.json'));
+  const board=require('../build/evaluations.json').boards.find(b=>b.source==='S35'&&b.run==='H01'&&b.round===1);
+  const original=JSON.stringify(board),offer=board.offers.find(o=>o.name==='Kenyon Martin');
+  assert.deepEqual([offer.ppg,offer.est,offer.over,offer.n],[15.2,'72.7',9,12]);
+  for(const ppg of [offer.ppg,null]){
+    const {card,result:r}=Journal.reconstruct(Chalk,roster,{...offer,ppg},board.line);
+    const before=JSON.stringify(r);
+    const html=calculation(card,r,board.line,'rs',thresholds[card.era],'');
+    assert.match(html,/Same-minutes mean · 136 games.*≈ 15\.77 PPG/);
+    assert.match(html,/≈ means approximate/);
+    assert.doesNotMatch(html,/15\.772058/);
+    assert.equal(r.base.mean,15.172804532577903);
+    assert.equal(r.assessment.ppg,15.772058823529411);
+    // With or without the printed PPG, Est is the same.
+    assert.match(html,/Used by Est · same minutes.*≈ 15\.77 PPG/);
+    assert.equal(r.assessment.rate,0.7331421357429541);
+    assert.match(html,/W = Σ\(weight × cleared\) \/ Σ\(weight\) = 70\.7%/);
+    assert.match(html,/SD 2\.9 for pace and 0\.4 for defense/);
+    assert.match(html,/true playing time/);assert.doesNotMatch(html,/NBA\.com rating/);
+    assert.equal(JSON.stringify(r),before);
+  }
+  assert.equal(JSON.stringify(board),original);
+  el('dashboard').onclick();
+  window.lensResult({text:'Line 13.5\nKenyon Martin 2000-05 Slow Weak Med'});
+  detail(0);
+  assert.doesNotMatch(el('sheet').innerHTML,/15\.172804/);
+  el('showGames').onclick();
+  assert.match(el('evidence').innerHTML,/Sample mean ≈ 15\.17 PPG/);
+  assert.doesNotMatch(el('evidence').innerHTML,/15\.172804/);
+});
+test('native History bookmark restores only a board, drops reveals and clears on exit',()=>{
+  const {el,messages}=panel(false);
+  el('homeHistory').onclick();
+  el('scope').value='S35';el('scope').onchange();
+  el('newer').onclick();
+  const state=messages.at(-1);
+  assert.equal(state.action,'bookmark');
+  assert.deepEqual(Object.keys(state.value).sort(),['board','scope']);
+  assert.equal(state.value.scope,'S35');
+  assert.match(state.value.board,/^archive:\d+$/);
+  const fresh=panel(false);
+  fresh.window.restorePanel(state.value,false);
+  assert.equal(fresh.el('past').hidden,false);
+  assert.equal(fresh.el('pastBoard').value,'1');
+  assert.equal(fresh.el('pastRows').innerHTML,el('pastRows').innerHTML);
+  assert.equal(fresh.el('sheet').innerHTML,'');
+  assert.deepEqual(fresh.messages.map(m=>m.action),['bookmark']);
+  fresh.el('activeView').onclick();
+  assert.equal(fresh.messages.at(-1).value,undefined);
+  const lost=panel(false);
+  lost.window.restorePanel({scope:'Local',board:'local:missing'},true);
+  assert.match(lost.el('storageWarning').textContent,/Previous board unavailable/);
+  assert.equal(lost.el('pastRows').innerHTML,'');
+});
+module.exports={panel};

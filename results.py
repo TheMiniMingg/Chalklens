@@ -54,9 +54,8 @@ CREATE TABLE pick_stats (
 ) WITHOUT ROWID;
 CREATE VIEW review AS
 WITH totals AS (
-    SELECT run_id, round, count(winner_slot) listed,
-           sum(pick_order IS NOT NULL OR p.observation_id IS NOT NULL) picks,
-           count(slot) board_size FROM round_cards LEFT JOIN pick_stats p USING(observation_id)
+    SELECT run_id, round, sum(pick_order IS NOT NULL OR p.observation_id IS NOT NULL) picks
+           FROM round_cards LEFT JOIN pick_stats p USING(observation_id)
            GROUP BY run_id,round
 )
 SELECT c.run_id,c.round,r.line,r.board,c.slot,c.pick_order,
@@ -64,15 +63,9 @@ SELECT c.run_id,c.round,r.line,r.board,c.slot,c.pick_order,
             WHEN t.picks=CASE WHEN c.round=1 THEN 2 ELSE 1 END THEN 0 END AS picked,
        c.winner_slot,r.winner_count,c.player_id,c.player,c.era,c.card_ppg,
        c.app_defense,c.app_pace,c.app_minutes,c.points,
+       -- A panel omission cannot establish an individual result.
        CASE WHEN c.points > r.line THEN 'clear' WHEN c.points = r.line THEN 'push'
-            WHEN c.points < r.line THEN 'miss'
-            -- A winners panel can omit a successful pick. Never infer an
-            -- individual score or outcome for a hidden selection.
-            WHEN t.picks=CASE WHEN c.round=1 THEN 2 ELSE 1 END
-                 AND c.pick_order IS NULL AND p.observation_id IS NULL
-                 AND r.line!=CAST(r.line AS INTEGER) AND t.listed=r.winner_count
-                 AND t.board_size=10 AND c.winner_slot IS NULL
-                 THEN 'miss (by exclusion)' END AS outcome,
+            WHEN c.points < r.line THEN 'miss' END AS outcome,
        c.game_date,c.game_id,g.phase,g.team,g.site,g.opponent,g.opponent_drtg,
        round(g.pace_est,3) AS pace_est,g.seconds,
        g.defense AS log_defense,g.pace AS log_pace,g.minutes AS log_minutes,

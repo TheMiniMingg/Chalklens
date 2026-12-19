@@ -1,0 +1,1108 @@
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -21,7 +21,7 @@
+ | [Chalk Lens](overlay/README.md) | `./overlay/build.sh` | `open build/ChalkLens.app` | 14+ |
+ | Chalk Recorder | `./recorder/build.sh` | `open build/ChalkRecorder.app` | 15.2+ |
+ 
+-**Chalk Lens** displays the share of matching historical games above the line. Open [Launch-Chalk-Lens.command](Launch-Chalk-Lens.command) from this checkout. Look for **Lens 1.13.4**. See [the candidate notes](CANDIDATE.md) for highlights, ladder scenarios and native checks. This workspace copy has its own bundle identifier. See [Evaluation history](HISTORY.md) to revisit previous players, inspect the calculation or show matched game rows. [Matched shooting](overlay/SHOOTING.md) explains the experimental comparison and its validation. Use **Capture area** for one snapshot, **Live overlay** to follow visible cards or **Database** to browse tracked games. The [Lens guide](overlay/README.md) explains how to verify a revealed game and why even a perfect historical record can miss.
++**Chalk Lens** displays the share of matching historical games above the line. Open [Launch-Chalk-Lens.command](Launch-Chalk-Lens.command) from this checkout. Look for **Lens 1.13.5**. See [the candidate notes](CANDIDATE.md) for highlights, ladder scenarios and native checks. This workspace copy has its own bundle identifier. See [Evaluation history](HISTORY.md) to revisit previous players, inspect the calculation or show matched game rows. [Matched shooting](overlay/SHOOTING.md) explains the experimental comparison and its validation. Use **Capture area** for one snapshot, **Live overlay** to follow visible cards or **Database** to browse tracked games. The [Lens guide](overlay/README.md) explains how to verify a revealed game and why even a perfect historical record can miss.
+ 
+ **Chalk Recorder** saves a silent video of the selected window for later review. Choose the Chalkboard window and wait for the timer. Click **Stop & save** or let the 30-minute limit end the session. Start a new session to continue. The recorder does not add rounds to the database automatically.
+ 
+diff --git a/checks/FrameProbe.swift b/checks/FrameProbe.swift
+--- a/checks/FrameProbe.swift
++++ b/checks/FrameProbe.swift
+@@ -5,7 +5,7 @@
+     static func box(_ t:String, _ x:Int=169,_ y:Int=24,_ w:Int=34,_ h:Int=12)->Box {
+         ["t":t,"x":CGFloat(x)/216,"y":CGFloat(y)/360,"w":CGFloat(w)/216,"h":CGFloat(h)/360]
+     }
+-    static func image(_ tick:Int, change:(Int,Int)?=nil, scale:Int=1, scroll:Int=0)->CGImage {
++    static func image(_ tick:Int, change:(Int,Int)?=nil, scale:Int=1, scroll:Int=0, idle:Bool=false)->CGImage {
+         let w=216*scale,h=360*scale
+         var bytes=[UInt8](repeating:12,count:w*h)
+         func patch(_ x:Int,_ y:Int,_ width:Int,_ height:Int){
+@@ -13,11 +13,16 @@
+                 for i in x*scale..<(x+width)*scale {bytes[j*w+i]=230}
+             }
+         }
+-        patch(11,24,110,4)
+-        patch(14,160+scroll,64,8)
+-        patch(140,244+scroll,30,4)
+-        patch(171,27,13,3)
+-        patch(187+(tick%6)*2,26,2,8)
++        if idle {
++            // A moving loading bar on an otherwise empty dark image.
++            patch(64+(tick%20)*4,180,9,3)
++        } else {
++            patch(11,24,110,4)
++            patch(14,160+scroll,64,8)
++            patch(140,244+scroll,30,4)
++            patch(171,27,13,3)
++            patch(187+(tick%6)*2,26,2,8)
++        }
+         if let (x,y)=change {patch(x,y,3,1)}
+         return CGImage(width:w,height:h,bitsPerComponent:8,bitsPerPixel:8,bytesPerRow:w,
+             space:CGColorSpaceCreateDeviceGray(),bitmapInfo:[],provider:CGDataProvider(data:Data(bytes) as CFData)!,
+@@ -188,6 +193,85 @@
+             precondition(retry["picks"]==expected+[-1])
+             report["bad\(round)"]=[unclear,dual,retry]
+         }
++        #if BASE22
++        do {
++            var changes=0,submissions=0
++            let f=Frames(received:{_ in},invalidate:{_ in changes+=1},deliver:{_,_ in submissions+=1},ended:{_ in preconditionFailure()})
++            for i in 0..<120 {f.acceptImage(image(i,idle:true))}
++            precondition(changes==120 && submissions==120)
++            for _ in 0..<120 {f.acceptImage(image(119,idle:true))}
++            precondition(changes==120 && submissions==120)
++            print("PASS build 22 animated idle input 120 changed frames / 120 invalidation callbacks, identical frames 0 additional callbacks. Native cover not run.")
++            f.acceptImage(red(56))
++            let token=f.stamp
++            for seconds in stride(from:55,through:47,by:-1) {
++                f.acceptImage(red(seconds))
++                f.setClock([box("4:56")],token:token)
++            }
++            precondition(f.stamp-token==9)
++            print("PASS build 22 delayed setClock after a tick left token stale, nine invalidations")
++        }
++        #elseif !BASE21
++        do {
++            var display=LivePresentation(),clears=0,frameChanges=0
++            let monitor=Frames(received:{_ in},invalidate:{_ in
++                frameChanges+=1
++                if display.invalidate() != nil {clears+=1}
++            },deliver:{_,_ in},ended:{_ in preconditionFailure()})
++            // Each image is different, with synthetic no-card callbacks.
++            for i in 0..<120 {monitor.acceptImage(image(i,idle:true));display.publish(hasMarks:false)}
++            precondition(frameChanges==120 && clears==0 && display.generation==0)
++            for _ in 0..<120 {monitor.acceptImage(image(119,idle:true))}
++            precondition(frameChanges==120 && clears==0)
++            display.publish(hasMarks:true)
++            for i in 120..<180 {monitor.acceptImage(image(i,idle:true));display.publish(hasMarks:false)}
++            precondition(frameChanges==180 && clears==1 && display.generation==1 && !display.exposed)
++            display.publish(hasMarks:true)
++            monitor.acceptImage(image(0,scroll:-20))
++            precondition(frameChanges==181 && clears==2 && display.generation==2)
++            display.publish(hasMarks:true)
++            display.stop()
++            precondition(display.invalidate()==nil && display.generation==2)
++            print("PASS 120 changed idle frames / 0 shields, 60 changes after marks / 1 shield, rearm on new marks, scroll and stop")
++        }
++        do {
++            let boxes=[box("Round 1 1.25X",9,47,63,10),box("Make 2 picks",80,47,56,10),box("Line to beat 18.5",49,76,90,11)]
++            let region=Reader.clockRegion(width:432,height:720)
++            func crop(_ t:String,_ x:Int=338,_ w:Int=68)->Box {
++                ["t":t,"x":(CGFloat(x)-region.minX)/region.width,"y":CGFloat(48)/region.height,
++                 "w":CGFloat(w)/region.width,"h":CGFloat(24)/region.height]
++            }
++            func evidence(_ local:[Box],_ extra:[Box]=[])->[Box]? {
++                Reader.clockEvidence(boxes+extra,crop:local,width:432,height:720)
++            }
++            let timer=crop("4:56")
++            let recovered=evidence([timer])!
++            precondition(Reader.clock(in:recovered)?.indices==3..<4)
++            precondition(evidence([crop("4",338,14),crop(":",356,8),crop("56",368,38)]) != nil)
++            precondition(evidence([])==nil && evidence([crop("4:75")])==nil && evidence([crop("4:56 Make 2 picks")])==nil)
++            precondition(evidence([timer,crop("cue")])==nil && evidence([timer,timer])==nil)
++            precondition(evidence([timer],[box("pick 2")])==nil && evidence([timer],[box("4:50",170,6)])==nil)
++            precondition(evidence([crop("4:56",280)])==nil && evidence([crop("4:56",390)])==nil)
++            precondition(Reader.terms(in:boxes)["picks"]==[2])
++            for mode in 0...2 {
++                let f=Frames(received:{_ in},invalidate:{_ in},deliver:{_,_ in},ended:{_ in preconditionFailure()})
++                f.acceptImage(red(56))
++                let token=f.stamp
++                if mode==1 {f.setClock(boxes+[box("4:56")],token:token)}
++                if mode==2 {f.setClock(recovered,token:token)}
++                // Withhold the model result as if scoring were still pending.
++                for seconds in stride(from:55,through:47,by:-1) {
++                    f.acceptImage(red(seconds))
++                    if mode==0 {f.setClock(boxes+[box("4:56")],token:token)}
++                }
++                let before=f.stamp
++                precondition(before-token==(mode==0 ? 9:0))
++                f.acceptImage(red(46,extra:true))
++                precondition(f.stamp==before+1)
++            }
++            print("PASS red 4:56-4:47 during delayed scoring, late clock 9 invalidations, early 0, validated crop 0, adjacent edit clears all modes, unsafe crops rejected")
++        }
++        #endif
+         let data=try JSONSerialization.data(withJSONObject:report,options:[.sortedKeys])
+         try data.write(to:URL(fileURLWithPath:CommandLine.arguments[1]))
+         print("PASS immediate change before delivery, adjacent and remote changes, resize, stale token, placeholder, retries and ambiguity")
+diff --git a/checks/build-offline.sh b/checks/build-offline.sh
+--- a/checks/build-offline.sh
++++ b/checks/build-offline.sh
+@@ -2,8 +2,8 @@
+ # Run in a disposable copy. Compile only. No application, renderer or fixture launch.
+ set -euo pipefail
+ cd "$(dirname "$0")/.."
+-base=../ChalkLens-1.13.3
+-test "$(shasum -a 256 "$base/checks/pin.sha256" | cut -d' ' -f1)" = 56efedb625cc4012a0156cda2ddd56095270b77df14966b34d49722eb40e14e1
++base=../ChalkLens-1.13.4
++test "$(shasum -a 256 "$base/checks/pin.sha256" | cut -d' ' -f1)" = 60c392f3b3bbc9ec5cc4b156adf01dbece8240ef54ad455abde7dea52a488f4b
+ (cd "$base" && shasum -a 256 -c checks/pin.sha256 && codesign --verify --strict build/ChalkLens.app) >/dev/null
+ app=build/ChalkLens.app
+ test ! -e "$app" || { echo 'Use a fresh build directory. Existing app preserved.' >&2; exit 1; }
+@@ -14,7 +14,8 @@
+     for ext in png json; do cp "$res/Preview-$n.$ext" "build/test-pages/page-$n.$ext"; done
+ done
+ # Offline NBA tables only. Reuse the archived game-log and review payloads.
+-python3 -I -B checks/database.py
++cp "$res/Chalkboard.html" "$base/build/era-points.json" "$base/build/nba.sqlite" build/
++cp "$base"/checks/{era_points,points_coverage}.csv checks/
+ # Preserve the evaluation JSON literally.
+ python3 -I -B - "$res/ChalkLens.html" <<'PY'
+ from pathlib import Path
+@@ -44,4 +45,4 @@
+ codesign --verify --deep --strict --verbose=2 "$app"
+ codesign -d --verbose=4 "$app"
+ node overlay/check-parity.cjs --app
+-(cd build && /usr/bin/zip -q -X -r ChalkLens-1.13.4-22.zip ChalkLens.app)
++(cd build && /usr/bin/zip -q -X -r ChalkLens-1.13.5-23.zip ChalkLens.app)
+diff --git a/checks/points-ui.cjs b/checks/points-ui.cjs
+--- a/checks/points-ui.cjs
++++ b/checks/points-ui.cjs
+@@ -127,6 +127,58 @@
+     const view=p.run("eraScoring(C.prepare({roster:JSON.parse($('extra').textContent)}).roster.find(r=>r.id==="+id+"))");
+     assert.match(view,pattern);
+   }
++  const sd=/Pts SD 9\.12<.*369 RS · 5\/5 yr/;
++  assert.match(lens,/\.liveRow \.pointsSD b\{display:inline/);
++  assert.match(lens,/\.pointsSD\{display:block/);
++  assert.match(p.run("pointsSD({pid:"+one[0]+",era:"+one[2]+"},JSON.parse($('one').textContent))"),/Pts SD unavailable.*1 RS/i);
++  assert.match(p.run("pointsSD(cards[0],{id:203081,era:2015,games:[]})"),/Pts SD unavailable/i);
++  assert.equal(p.run("pointsSD({...cards[0],stale:true},evaluate(cards[0]).player)"),'');
++  p.run('sheet.close();compact=true;render()');
++  assert.match(p.el('rows').innerHTML,sd);
++  p.run('compact=false;render()');
++  assert.match(p.el('rows').innerHTML,sd);
++  p.run('detail(0)');
++  assert.match(p.el('sheet').innerHTML,sd);
++  p.run('sheet.close();detail(0,roster.find(r=>r.id===203081&&r.era===2015).games[0].date)');
++  assert.doesNotMatch(p.el('sheet').innerHTML,/Pts SD|9\.12<\/b>/);
++  p.run("sheet.close();directory.push(...roster.slice(1));$('autoSave').checked=false;window.overlayStatus('Connected · Waiting for cards')");
++  const w=p.window;
++  w.liveFrame([],0,false,{},0);
++  const waitingGroup=p.run('liveGroup');
++  for(let i=1;i<120;i++)w.liveFrame([],0,false,{},0);
++  assert.equal(p.run('liveGroup'),waitingGroup);
++  assert.equal(p.el('attach').textContent,'Stop overlay');
++  assert.equal(p.el('attach').disabled,false);
++  assert.match(lens,/Pts SD = points standard deviation · RS = regular season/);
++  assert.equal(p.el('liveList').hidden,false);
++  assert.equal(p.el('liveRows').hidden,true);
++  assert.equal(p.el('liveScenario').hidden,true);
++  assert.equal(p.el('liveTitle').textContent,'Show the line, name, years and all hints');
++  const row=p.run("({card:cards[0],line,...evaluate(cards[0]).exact})");
++  assert.ok(row.n>0);
++  w.liveFrame([row],2,false,{picks:[1]},0);
++  assert.equal(p.el('liveRows').hidden,false);
++  assert.match(p.el('liveRows').innerHTML,sd);
++  assert.match(p.el('liveRows').innerHTML,/Damian Lillard.*Pts SD/);
++  w.invalidateLive(1);
++  w.liveFrame([row],2,false,{picks:[1]},0);
++  assert.equal(p.el('liveRows').hidden,true);
++  assert.equal(p.el('liveScenario').hidden,true);
++  assert.equal(p.el('liveMath').onclick,null);
++  w.liveFrame([],2,false,{picks:[1]},1);
++  p.run("paused=false;renderLive()");
++  assert.match(p.el('liveRows').innerHTML,/Prior read/);
++  assert.doesNotMatch(p.el('liveRows').innerHTML,/Pts SD/);
++  w.liveFrame([{...row,n:row.n+100}],2,false,{picks:[1]},1);
++  assert.doesNotMatch(p.el('liveRows').innerHTML,/Pts SD/);
++  w.liveFrame([row],2,false,{picks:[1]},1);
++  assert.match(p.el('liveRows').innerHTML,sd);
++  const additional=p.run("C.prepare({roster:JSON.parse($('extra').textContent)}).roster.find(r=>r.id===922)");
++  p.run("extraHistory.push(C.prepare({roster:JSON.parse($('extra').textContent)}).roster.find(r=>r.id===922));directory.push(extraHistory.at(-1))");
++  const card={...row.card,pid:922,era:2000,name:additional.name};
++  w.liveFrame([{card,line:row.line,n:0,over:0,rate:null}],2,false,{picks:[1]},1);
++  assert.match(p.el('liveRows').innerHTML,/Pts SD 6\.53<.*316 RS · 5\/5 yr · partial/);
++  console.log('PASS 120 empty callbacks, available controls, Pts SD directly under player on live, compact, expanded and detail, sample counts, on-demand partial, one game, no stale, dated or mismatched SD');
+   assert.equal(p.writes.length,0);
+   console.log('PASS packaged Lens opt-in detail, correct values, close, no dated disclosure, truncated sample, one-game zero, insufficient SD, no journal writes');
+ }
+diff --git a/checks/probe.sh b/checks/probe.sh
+--- a/checks/probe.sh
++++ b/checks/probe.sh
+@@ -2,10 +2,11 @@
+ set -euo pipefail
+ cd "$(dirname "$0")/.."
+ mkdir -p build/modules
+-for name in baseline candidate; do
++for name in baseline build22 candidate; do
+   flags=()
+   src=overlay
+   if [[ $name == baseline ]]; then src=../ChalkLens-1.13.3/overlay; flags=(-D BASE21); fi
++  if [[ $name == build22 ]]; then src=../ChalkLens-1.13.4/overlay; flags=(-D BASE22); fi
+   cat "$src/Overlay.swift" checks/FrameProbe.swift > "build/$name.swift"
+   swiftc -parse-as-library -module-cache-path build/modules -target arm64-apple-macos14.0 \
+     ${flags[@]+"${flags[@]}"} "$src/Reader.swift" "$src/ChalkboardWindow.swift" "build/$name.swift" -o "build/$name-probe"
+diff --git a/checks/typecheck.sh b/checks/typecheck.sh
+new file mode 100644
+--- /dev/null
++++ b/checks/typecheck.sh
+@@ -0,0 +1,17 @@
++#!/bin/bash
++# Compile-time checks only. Never launch any of these native test targets.
++set -euo pipefail
++cd "$(dirname "$0")/.."
++mkdir -p build/modules
++shared=(overlay/{AreaCapture,Reader,ChalkboardWindow,Overlay,Scoring}.swift)
++panel=(overlay/{DatabaseWindow,SessionRuns,Lens}.swift)
++for check in Stream Panel Stability Ladder; do
++  config=()
++  case "$check" in
++    Stream) config=(-D STREAM_CHECK);;
++    Stability) config=(-D STABILITY_CHECK "${panel[@]}");;
++    Ladder) config=("${panel[@]}");;
++  esac
++  swiftc -typecheck -parse-as-library -module-cache-path build/modules -target arm64-apple-macos14.4 "${shared[@]}" ${config[@]+"${config[@]}"} "overlay/${check}Check.swift"
++  echo "PASS ${check}Check typecheck only (no launch)"
++done
+diff --git a/checks/verify-offline.py b/checks/verify-offline.py
+--- a/checks/verify-offline.py
++++ b/checks/verify-offline.py
+@@ -20,25 +20,25 @@
+         if key:
+             assert key not in self.ids, key
+             self.ids.add(key)
+-base=Path('../ChalkLens-1.13.3')
++base=Path('../ChalkLens-1.13.4')
+ bundle=Path('build/ChalkLens.app')
+-package=Path('build/ChalkLens-1.13.4-22.zip')
+-assert sha(base/'checks/pin.sha256')=='56efedb625cc4012a0156cda2ddd56095270b77df14966b34d49722eb40e14e1'
+-assert sha(base/'build/ChalkLens-1.13.3-21.zip')=='58e4f65f209f2c131c106337fc79ef3c669d4ce82f1b2922f49ede1a1bcc3911'
++package=Path('build/ChalkLens-1.13.5-23.zip')
++assert sha(base/'checks/pin.sha256')=='60c392f3b3bbc9ec5cc4b156adf01dbece8240ef54ad455abde7dea52a488f4b'
++assert sha(base/'build/ChalkLens-1.13.4-22.zip')=='2ffd1713f1480b2f39aa921f602393b782deb4e81889a2853d05b25de7ebf47d'
+ prior=verify(base/bundle)
+ new=verify(bundle)
+ assert new.keys()==prior.keys()
+ changed=[p for p in new if prior[p]!=new[p]]
+-assert changed==['Contents/Info.plist','Contents/MacOS/ChalkLens','Contents/Resources/ChalkLens.html','Contents/Resources/Chalkboard.html','Contents/_CodeSignature/CodeResources'],changed
++assert changed==['Contents/Info.plist','Contents/MacOS/ChalkLens','Contents/Resources/ChalkLens.html' , 'Contents/_CodeSignature/CodeResources'],changed
+ info=plistlib.loads((bundle/'Contents/Info.plist').read_bytes())
+-assert [info[k] for k in ('CFBundleIdentifier','CFBundleShortVersionString','CFBundleVersion')]==['design.minime.chalklens.workspace1134','1.13.4','22']
++assert [info[k] for k in ('CFBundleIdentifier','CFBundleShortVersionString','CFBundleVersion')]==['design.minime.chalklens.workspace1135','1.13.5','23']
+ print('Manifest keys match. Files changed including signature:',changed)
+ page=bundle/'Contents/Resources/ChalkLens.html'
+ ledger=archive(page)
+ assert ledger==archive(base/page)==Path('build/evaluations.json').read_bytes()
+ for f in ['model.cjs','journal.cjs','history.py','Scoring.swift','Launcher.swift','runs.js','SessionRuns.swift','ChalkboardWindow.swift']:
+     assert sha(base/'overlay'/f)==sha(Path('overlay')/f),f
+-assert (base/'overlay/review.js').read_text().replace("version:'1.13.3'", "version:'1.13.4'")==Path('overlay/review.js').read_text()
++assert (base/'overlay/review.js').read_text().replace("version:'1.13.4'", "version:'1.13.5'")==Path('overlay/review.js').read_text()
+ print('Same model, scoring, journal, History helper, launcher/store, review.js apart from version, Runs and source verification')
+ print('Identical inline evaluation SHA-256',hashlib.sha256(ledger).hexdigest())
+ markup=Markup()
+@@ -56,3 +56,26 @@
+ (out/'bundle-diff.json').write_text(json.dumps(dict(changed=changed,old=prior,new=new),indent=2)+'\n')
+ (out/'artifacts.sha256').write_text(''.join(f'{sha(f)}  {f}\n' for f in [package]+[bundle/n for n in new]))
+ print('Bundle files',len(new),'ZIP SHA-256',sha(package))
++
++# Inspect the production connections outside the synchronous probes.
++def between(path,a,b):
++    s=path.read_text()
++    return s[s.index(a):s.index(b,s.index(a))]
++def overlay(path):
++    return between(path/'overlay/Overlay.swift','private func changed(', 'private func showHint(')
++def invalidate(path):
++    return between(path/'overlay/Lens.swift','private func invalidateFrame()', 'private func sendRuns(')
++old=overlay(base)
++new=overlay(Path('.'))
++assert old.index('self.analyze(boxes)')<old.index('setClock(')
++assert new.index('setClock(')<new.index('self.analyze(boxes)')
++assert new.index('setClock(acceptedBoxes')<new.index('self.analyze(enlarged)')
++assert 'self.clockRecovery==nil' in new and 'frames.stamp==token' in new
++assert 'Reading Chalkboard' not in new+invalidate(Path('.'))
++assert 'frameGeneration+=1' in invalidate(base) and 'NSView(frame:web.bounds)' in invalidate(base)
++clear=invalidate(Path('.'))
++assert clear.index('guard let generation=presentation.invalidate()')<clear.index('NSView(frame:area)')
++assert 'self.frameGeneration==generation' in clear and 'window.invalidateLive(generation)' in clear
++assert 'presentation.publish(hasMarks:!marks.isEmpty)' in Path('overlay/Lens.swift').read_text()
++assert 'else if !waitingForCards' in new
++print('PASS source wiring, build 22 full cover path and late clock, build 23 armed clear, idle guard, generation acknowledgement, early and bounded crop clock')
+diff --git a/overlay/Info.plist b/overlay/Info.plist
+--- a/overlay/Info.plist
++++ b/overlay/Info.plist
+@@ -1,13 +1,13 @@
+ <?xml version="1.0" encoding="UTF-8"?>
+ <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd">
+ <plist version="1.0"><dict>
+-  <key>CFBundleIdentifier</key><string>design.minime.chalklens.workspace1134</string>
+-  <key>CFBundleName</key><string>Chalk Lens 1.13.4</string>
+-  <key>CFBundleDisplayName</key><string>Chalk Lens 1.13.4</string>
++  <key>CFBundleIdentifier</key><string>design.minime.chalklens.workspace1135</string>
++  <key>CFBundleName</key><string>Chalk Lens 1.13.5</string>
++  <key>CFBundleDisplayName</key><string>Chalk Lens 1.13.5</string>
+   <key>CFBundleExecutable</key><string>ChalkLens</string>
+   <key>CFBundlePackageType</key><string>APPL</string>
+-  <key>CFBundleVersion</key><string>22</string>
+-  <key>CFBundleShortVersionString</key><string>1.13.4</string>
++  <key>CFBundleVersion</key><string>23</string>
++  <key>CFBundleShortVersionString</key><string>1.13.5</string>
+   <key>LSMinimumSystemVersion</key><string>14.0</string>
+   <key>NSHighResolutionCapable</key><true/>
+   <key>NSScreenCaptureUsageDescription</key><string>Read the area you select on this Mac. The optional live overlay reads only Chalkboard. Lens does not retain screenshots or record audio.</string>
+diff --git a/overlay/LadderCheck.swift b/overlay/LadderCheck.swift
+--- a/overlay/LadderCheck.swift
++++ b/overlay/LadderCheck.swift
+@@ -118,7 +118,8 @@
+           check(!$('scenario').getClientRects().length,'History never used for offers');
+           click('activeView');change('sort','slot');
+           $('rows').querySelector('[data-index="1"]').click();click('edit');click('remove');
+-          check($('step').innerText.includes('65.0%'),'remove leader');
++          check($('step').innerText.includes('Incomplete')&&$('confirmOffersLabel').hidden&&
++            $('rows').innerText.includes('65.0%'),'remove leader without authorizing a partial board');
+           click('reset');
+           check(!$('scenario').getClientRects().length,'reset stale tips');
+           showBoard(boards[3],'3');change('offerRound','2');
+@@ -243,7 +244,7 @@
+           full();click('confirmLive');liveFrame([{...allRows[0],line:23.5}],2,false);
+           unconfirmed('line glitch');
+           liveFrame(fakeRows,2,false);check($('confirmLiveLabel').hidden,'stale line cannot recover confirmation');
+-          full();click('confirmLive');overlayStatus('Connected · Reading Chalkboard…');
++          full();click('confirmLive');overlayStatus('Connected · Waiting for cards');
+           unconfirmed('pending capture');check($('liveScenario').hidden,'paused');
+           full();click('confirmLive');liveFrame(allRows,3,false);
+           unconfirmed('round change');
+@@ -322,11 +323,12 @@
+           click('liveEst');
+           for(const change of bad){
+             send({...fakeRows[0],...change});
+-            check(!$('liveRows').querySelector('[data-rank]')&&$('liveStep').innerText.includes('no Est')&&
++            check(!$('liveRows').querySelector('[data-rank]')&&$('liveStep').innerText.includes('Incomplete · Est 0/10 · no comparison')&&
+               /Invalid|mismatch/.test($('liveRows').innerText),'accepted '+JSON.stringify(change));
+           }
+           send(fakeRows[0]);
+-          check($('liveStep').innerText.includes(pct(fakeRows[0].estimate)),'restored Est');
++          check($('liveRows').innerText.includes(pct(fakeRows[0].estimate))&&
++            $('liveStep').innerText.includes('Incomplete · Est 1/10 · no comparison'),'restored Est');
+           window.liveFrame([],2,false);
+           click('liveEst');check($('liveScenario').hidden,'paused stale score');
+           send(fakeRows[0],0);
+@@ -334,7 +336,7 @@
+           window.liveFrame(fakeRows,2,false,{now:[1.25],next:[2.5]});
+           check($('liveStep').innerText.includes('unavailable'),'changed gross schedule');
+           send(fakeRows[0],3);
+-          check($('liveStep').innerText.includes('61.5%'),'different round');
++          check(liveRound===3&&$('liveStep').innerText.includes('Incomplete · H 1/10 · no comparison'),'different round');
+           window.liveFrame([],3,true);
+           check($('liveScenario').hidden&&!$('liveRows').innerText,'result isolation');
+           window.overlayEnded();
+diff --git a/overlay/Lens.swift b/overlay/Lens.swift
+--- a/overlay/Lens.swift
++++ b/overlay/Lens.swift
+@@ -19,7 +19,8 @@
+     private(set) var panelState = PanelState.loading
+     private var scanning = false
+     private var liveStatus: String?
+-    private var frameGeneration=0
++    private var presentation=LivePresentation()
++    private var frameGeneration:Int {presentation.generation}
+     private var readingCover:NSView?
+     private var overlay: Overlay?
+     private let area = AreaCapture()
+@@ -527,24 +528,21 @@
+     // Block stale clicks and cover the old verdict while WebKit applies
+     // the clear. An earlier acknowledgement cannot uncover a newer frame.
+     private func invalidateFrame() {
+-        frameGeneration+=1
+-        let generation=frameGeneration,key=session
++        guard let generation=presentation.invalidate() else {return}
++        let key=session
+         LiveTrace.active?.note("clear gen=\(generation) visible=\(window.isVisible)")
+         if readingCover==nil,window.isVisible {
+-            let cover=NSView(frame:web.bounds)
++            // In Live the fixed, non-scrolling first 76 points hold only
++            // the brand and controls. The summary, ratings and live Math
++            // dialog are constrained below that strip in panel.css.
++            var area=web.bounds
++            let strip=min(76,area.height)
++            area.size.height-=strip
++            if web.isFlipped {area.origin.y+=strip}
++            let cover=NSView(frame:area)
+             cover.autoresizingMask=[.width,.height]
+             cover.wantsLayer=true
+-            cover.layer?.backgroundColor=NSColor(srgbRed:0.07,green:0.09,blue:0.12,alpha:1).cgColor
+-            // Never expose the previous calculation while WebKit is clearing.
+-            // An opaque, empty cover looked like a failed panel on slow reads.
+-            let status=NSTextField(labelWithString:"Reading Chalkboard…")
+-            status.font = .systemFont(ofSize:14,weight:.medium)
+-            status.textColor = .labelColor
+-            status.sizeToFit()
+-            status.setFrameOrigin(NSPoint(x:(cover.bounds.width-status.frame.width)/2,
+-                                          y:(cover.bounds.height-status.frame.height)/2))
+-            status.autoresizingMask=[.minXMargin,.maxXMargin,.minYMargin,.maxYMargin]
+-            cover.addSubview(status)
++            cover.layer?.backgroundColor=window.backgroundColor.cgColor
+             web.addSubview(cover)
+             readingCover=cover
+         }
+@@ -586,6 +584,7 @@
+             web.evaluateJavaScript("window.liveFrame([],0,true)")
+             return
+         }
++        presentation.publish(hasMarks:!marks.isEmpty)
+         let terms=Reader.terms(in:boxes)
+         if let trace=LiveTrace.active {
+             let counts=Set(terms["picks"] ?? []).sorted().map{String(Int($0))}.joined(separator:",")
+@@ -674,6 +673,9 @@
+                 self.runs.observe(boxes,offer:marks.contains { $0.identity != nil })
+                 if self.runs.state.revision != revision {self.sendRuns()}
+             }
++            // A reloaded WebKit document starts at generation zero.
++            web.callAsyncJavaScript("window.invalidateLive(generation)",arguments:["generation":frameGeneration],
++                                   in:nil,in:.page,completionHandler:nil)
+             setDetails(true)
+             let screen=(window.screen ?? NSScreen.main!).visibleFrame
+             var frame=window.frame
+@@ -689,6 +691,7 @@
+     }
+ 
+     private func stopSession() {
++        presentation.stop()
+         readingCover?.removeFromSuperview()
+         readingCover=nil
+         session=UUID()
+diff --git a/overlay/Overlay.swift b/overlay/Overlay.swift
+--- a/overlay/Overlay.swift
++++ b/overlay/Overlay.swift
+@@ -219,6 +219,24 @@
+     }
+ }
+ 
++// One accepted set of marks can expose one set of results in WebKit.
++// An animated menu, a failed read or more motion before the next result
++// must not restart the shield or supersede its pending acknowledgement.
++struct LivePresentation {
++    private(set) var generation = 0
++    private(set) var exposed = false
++    mutating func publish(hasMarks:Bool) {
++        if hasMarks {exposed=true}
++    }
++    mutating func invalidate() -> Int? {
++        guard exposed else {return nil}
++        exposed=false
++        generation+=1
++        return generation
++    }
++    mutating func stop() {exposed=false}
++}
++
+ // Opt-in local QA only. Fixed event categories, never pixels, OCR strings,
+ // identities or evaluations. No files. Keep I/O off the capture and main queues.
+ final class LiveTrace {
+@@ -354,7 +372,15 @@
+         let token=advance()
+         if let trace=LiveTrace.active {
+             let reason=previous.isEmpty ? "start/gap" : (size==previousSize ? "pixels":"resize")
+-            trace.note("change token=\(token) reason=\(reason) clockMask=\(timer != nil)")
++            var bands=[0,0,0,0]
++            if previous.count==thumb.count {
++                for k in thumb.indices {
++                    guard max(thumb[k],previous[k])>=90,abs(Int(thumb[k])-Int(previous[k]))>=16 else {continue}
++                    let y=k/w
++                    bands[y<65 ? (k%w>=147 ? 0:1):(y<180 ? 2:3)]+=1
++                }
++            }
++            trace.note("change token=\(token) reason=\(reason) clockMask=\(timer != nil) pixelCounts=\(bands)")
+         }
+         // A captured CGImage may still reference a reusable stream surface.
+         // Detach changed frames before passing them to the slower Vision queue.
+@@ -397,6 +423,7 @@
+     }
+     #endif
+     private var lastPixel:ContinuousClock.Instant?
++    private var waitingForCards=false
+     private var timer: Timer?
+     private var watcher: Task<Void,Never>?
+     private var activity: NSObjectProtocol?
+@@ -407,6 +434,7 @@
+     private var revision=0
+     private var submitted=0
+     private var worker: Task<Void,Never>?
++    private var clockRecovery: Task<Void,Never>?
+     private var latest: CGImage?
+     private var stopped=false
+     private var board=LiveBoard()
+@@ -607,6 +635,7 @@
+         cfg.minimumFrameInterval=CMTime(value:1,timescale:24)
+         cfg.queueDepth=4
+         submitted=0
++        waitingForCards=false
+         let sink=Frames(received:{ [weak self] instant in
+             DispatchQueue.main.async {
+                 guard let self,!self.stopped,self.connection==current else {return}
+@@ -622,7 +651,7 @@
+                 self.latest=nil
+                 self.view.marks=[]
+                 self.view.hint=nil
+-                self.panel.orderOut(nil)
++                if self.panel.isVisible {self.panel.orderOut(nil)}
+                 self.invalidated?()
+                 #if STABILITY_CHECK
+                 self.detected=instant
+@@ -753,6 +782,7 @@
+         invalidated?()
+         interrupted?()
+         accepted?([],[])
++        waitingForCards=false
+         report("Stream stale · no image for 15s · reset or rescan",false)
+         item?.button?.title="◼ Lens · Stale"
+     }
+@@ -790,18 +820,19 @@
+         #if STREAM_CHECK
+         diagnostic="frame \(revision) · \(image?.width ?? 0) px"
+         #endif
+-        // Never leave percentages over a changed board. A non-numeric
+-        // status can stay visible while the next frame is being processed.
++        // Hide the badges immediately. Idle status lives in the controls.
+         view.marks=[]
+         view.hint=nil
+-        if panel.isVisible && view.hint == nil {panel.orderOut(nil)}
+-        if demo == nil && targetID != nil && view.hint == nil {
++        if panel.isVisible {panel.orderOut(nil)}
++        if demo == nil && targetID != nil {
+             if image == nil {
++                waitingForCards=false
+                 item?.button?.title="◼ Lens · Paused"
+                 report("Waiting for a readable frame from Chalkboard.",false)
+-            } else {
+-                item?.button?.title="◼ Lens · Reading"
+-                report("Connected · Reading Chalkboard…",false)
++            } else if !waitingForCards {
++                waitingForCards=true
++                item?.button?.title="◼ Lens · Connected"
++                report("Connected · Waiting for cards",false)
+             }
+         }
+         if image == nil, targetID != nil {
+@@ -852,9 +883,14 @@
+                     #endif
+                     guard !self.stopped,link==self.connection else {continue}
+                     self.demo?.title="Chalk Lens · Calculating…"
+-                    if let frames=self.frames, token != frames.stamp {continue}
++                    if let frames=self.frames {
++                        guard token==frames.stamp, key==self.revision else {continue}
++                        // Do not wait for the scoring model or on-demand lookup.
++                        // Clock-only ticks can otherwise cancel that very lookup.
++                        frames.setClock(boxes,token:token)
++                    }
+                     var marks=try await self.analyze(boxes)
+-                    var acceptedBoxes=boxes
++                    let acceptedBoxes:[[String:Any]]
+                     // A static board may never send a second frame. Re-read
+                     // the SAME pixels once at a larger scale if Vision missed
+                     // the line or hints. No new capture or permission request.
+@@ -862,24 +898,17 @@
+                        Reader.hint(for:boxes)=="Show names, years and all hints",
+                        let enlarged=await Reader.magnifiedRead(frame),key==self.revision,
+                        !self.stopped, link==self.connection {
++                        acceptedBoxes=Reader.retryEvidence(boxes,enlarged)
++                        self.frames?.setClock(acceptedBoxes,token:token)
+                         marks=try await self.analyze(enlarged)
+-                        acceptedBoxes=Reader.retryEvidence(boxes,enlarged)
+-                    }
++                    } else {acceptedBoxes=boxes}
+                     guard !self.stopped,link==self.connection else {continue}
+                     self.clearTimeout()
+                     if self.latest == nil && key != self.revision && self.targetID != nil && self.view.hint == nil {
+                         self.watch("Chalkboard stopped sending readable frames. Bring it to the front and reconnect.")
+                     }
+-                    // If another substantially different frame arrived during
+-                    // recognition, only a status is safe. Never reuse scores.
+-                    if key != self.revision {
+-                        guard self.demo == nil, self.latest != nil else {continue}
+-                        let hint=marks.isEmpty ? (boxes.isEmpty ? "No text detected" : "Waiting for line and cards")
+-                                              : "Waiting for steady cards"
+-                        self.showHint(hint)
+-                        self.position()
+-                        continue
+-                    }
++                    // No overlay or message from superseded recognition.
++                    guard key==self.revision else {continue}
+                     guard self.frames == nil || self.frames?.stamp == token else {continue}
+                     self.expireIfSilent()
+                     guard key==self.revision else {continue}
+@@ -887,8 +916,20 @@
+                         // The window can move while Vision or scoring runs.
+                         guard let id=self.targetID,ChalkboardWindow.visibleFrame(id:id,owner:self.owner) != nil
+                             else {self.disconnect();continue}
+-                        self.frames?.setClock(acceptedBoxes,token:token)
+                         marks=self.board.accept(marks,boxes:acceptedBoxes)
++                        if !marks.isEmpty,Reader.clock(in:acceptedBoxes)==nil,
++                           let frames=self.frames,self.clockRecovery==nil {
++                            // Only a confirmed board can request the small fallback.
++                            // Do not delay showing it or queue multiple crop reads.
++                            self.clockRecovery=Task { [weak self,weak frames] in
++                                defer {self?.clockRecovery=nil}
++                                guard let evidence=await Reader.isolatedClock(frame,whole:acceptedBoxes),
++                                      let self,!self.stopped,self.connection==link,self.revision==key,
++                                      let frames,frames.stamp==token else {return}
++                                frames.setClock(evidence,token:token)
++                                LiveTrace.active?.note("isolated clock token=\(token)")
++                            }
++                        }
+                     }
+                     self.view.hint=nil
+                     self.view.bestH=self.demo == nil ? self.board.bestH : marks.compactMap(\.displayedH).max()
+@@ -901,8 +942,12 @@
+                         }
+                         let count=marks.compactMap { $0.rate }.count
+                         if marks.isEmpty {
+-                            self.showHint(self.board.warning ?? Reader.hint(for:acceptedBoxes))
++                            let hint=Reader.hint(for:acceptedBoxes)
++                            // Ordinary idle frames share one quiet state. Keep result
++                            // receipts and warnings available in the controls.
++                            self.showHint(self.board.warning ?? (hint.hasPrefix("Results") ? hint : "Waiting for cards"))
+                         } else {
++                            self.waitingForCards=false
+                             let line = String(format:"%g",marks[0].line)
+                             let state=count==0 ? "Connected · Check the cards below" :
+                                 "Connected · " + String(count) + (count==1 ? " rate" : " rates") + " over " + line
+@@ -923,8 +968,13 @@
+         }
+     }
+     private func showHint(_ hint:String) {
+-        let label="Lens · " + hint
+-        if view.hint != label {view.hint=label}
++        // A source with no marks should never acquire a floating window
++        // just because OCR completed. Keep status in Lens itself.
++        view.hint=nil
++        if panel.isVisible {panel.orderOut(nil)}
++        #if STREAM_CHECK
++        diagnostic=hint
++        #endif
+         let state="Connected · " + hint
+         report(state,false)
+         item?.button?.title="◼ Lens · Connected"
+diff --git a/overlay/PanelCheck.swift b/overlay/PanelCheck.swift
+--- a/overlay/PanelCheck.swift
++++ b/overlay/PanelCheck.swift
+@@ -50,18 +50,28 @@
+             try buffer.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:output+name+".png"))
+         }
+         try await run("""
+-          window.configureLens('1.13.4',true,true);
+-          check($('version').textContent.includes('1.13.4'),'version');
++          window.configureLens('1.13.5',true,true);
++          check($('version').textContent.includes('1.13.5'),'version');
+         """)
+         view.frame.size=CGSize(width:358,height:700)
+         try await run("""
+-          window.overlayStatus('Connected');
++          window.overlayStatus('Connected · Waiting for cards');
++          for(let k=0;k<120;k++)window.liveFrame([],0,false);
++          check($('liveRows').hidden&&$('liveScenario').hidden,'no card disclosures while idle');
++          check($('attach').getBoundingClientRect().bottom<=80&&$('attach').offsetHeight>0,'stop visible during idle');
+           const rows=boards[3].cards.map(card=>{
+             const r=C.analyze(roster,card,15.5);
+             return {card,line:15.5,...r.exact,estimate:r.assessment.rate};
+           });
+           window.liveFrame(rows,1,false);
+           check($('liveCoverage').innerText.includes('10 rated'),'live coverage');
++          check($('liveRows').getBoundingClientRect().top>=76,'rates below controls');
++          const visibleSD=[...document.querySelectorAll('.liveRow .pointsSD b')];
++          check(visibleSD.length===10&&visibleSD.every(x=>x.innerText.startsWith('Pts SD ')&&x.offsetHeight>0),'live points SD');
++          check(visibleSD[0].getBoundingClientRect().bottom<innerHeight,'first live SD in viewport');
++          window.invalidateLive(1);
++          check($('liveRows').hidden&&$('liveScenario').hidden&&$('attach').offsetHeight>0,'clear retains controls');
++          window.liveFrame(rows,1,false,{},1);
+           check(!$('liveRows').innerText.includes('Est '),'Est default');
+           $('liveEst').click();
+           check($('liveRows').innerText.includes('Est '),'Est opt in');
+@@ -77,6 +87,7 @@
+           showBoard(boards[3],'3');
+           check($('coverage').innerText.includes('10 rated'),'review coverage');
+           check(!$('rows').innerText.includes('Est '),'history only');
++          check($('rows').innerText.includes('Pts SD ')&&$('rows').querySelectorAll('.pointsSD').length===10,'board SD');
+           $('view').click();
+           $('sort').value='estimate';$('sort').onchange();
+           check($('rows').innerText.includes('Est '),'compare');
+diff --git a/overlay/README.md b/overlay/README.md
+--- a/overlay/README.md
++++ b/overlay/README.md
+@@ -1,4 +1,4 @@
+-# Chalk Lens 1.13.4
++# Chalk Lens 1.13.5
+ 
+ [Matched shooting, data provenance, formula and holdout results](SHOOTING.md) explains the experimental estimate. The exact historical count remains primary.
+ 
+@@ -14,7 +14,7 @@
+ 
+ ## Era points
+ 
+-Open an undated player detail and expand **Era points** to see scores. In **Database**, choose **Show database and scores** and then **Players**. Search by name or NBA ID. Choose **Playoffs only** under Source to see the three eras without regular-season data. The game log has a separate unfiltered era summary above its filters.
++Look for **Pts SD** below a current player in the live list or on the board. RS gives the number of regular-season games. The year count shows how many seasons had data in the five-year era. Open an undated player detail and expand **Era points** to see scores. In **Database**, choose **Show database and scores** and then **Players**. Search by name or NBA ID. Choose **Playoffs only** under Source to see the three eras without regular-season data. The game log has a separate unfiltered era summary above its filters.
+ 
+ For a 2015–2020 window the five season ends are 2016 through 2020. High and low are single-game points in the included regular-season rows. The sample SD is √[Σ(points − mean)² / (n − 1)] and requires two games. A lower SD means less variation around that player’s own mean. It does not establish higher scoring, a better pick or an upper or lower bound. These measures have no effect on H or Est. See the [coverage notes](../CANDIDATE.md) for exceptions.
+ 
+@@ -30,7 +30,7 @@
+ 
+ In Live and regular-season or 6+ minute review of captured offers, **Check PPG** withholds experimental Est from the list, highlights and comparison. Read the printed PPG again or correct it in review. A newly missing PPG does not inherit its previous reading. H is independent of that input. Player details and stored calculations can still show the sample-based estimate with its anchor source. Other sample filters use sample PPG by design.
+ 
+-Live readings follow sampled pixels. Wait for the page to settle and verify the names before relying on badges. Old badges may remain visible until Lens detects a change. A detected change clears the previous result and requires new confirmation. An identified countdown can continue without clearing the list. Delays, OCR errors, a frozen image, or two boards that look alike can prevent reliable change detection.
++While no cards are readable, the controls say **Waiting for cards**. Lens keeps checking incoming images and hides results until it can verify them again. Live readings follow sampled pixels. Wait for the page to settle and verify the names before relying on badges. Old badges may remain visible until Lens detects a change. A detected change clears the previous result and requires new confirmation. An identified countdown can continue without clearing the list. Delays, OCR errors, a frozen image, or two boards that look alike can prevent reliable change detection.
+ 
+ Keep some of the source window on a connected display. If it leaves every display, the board and its confirmation clear. Return the source and rescan all ten offers. When using Choose window, start a new share. Merely covering an on-display source can leave capture active.
+ 
+diff --git a/overlay/Reader.swift b/overlay/Reader.swift
+--- a/overlay/Reader.swift
++++ b/overlay/Reader.swift
+@@ -70,6 +70,34 @@
+         return match
+     }
+ 
++    // A small red countdown may be absent from full-board OCR. Try the
++    // same pixels once, cropped and enlarged. This cannot supply terms,
++    // identity, scores or Runs evidence. Keep the same overlap guards.
++    static func clockRegion(width:Int,height:Int) -> CGRect {
++        let x=ceil(CGFloat(width)*0.68)
++        return CGRect(x:x,y:0,width:CGFloat(width)-x,height:floor(CGFloat(height)*0.18))
++    }
++    static func clockEvidence(_ whole:[[String:Any]], crop:[[String:Any]],
++                              width:Int,height:Int) -> [[String:Any]]? {
++        guard width>0,height>0,!crop.isEmpty,crop.count<=3,clock(in:whole)==nil else {return nil}
++        let rect=clockRegion(width:width,height:height)
++        var evidence=whole
++        for entry in crop {
++            guard let r=bounds(entry),let text=entry["t"] as? String else {return nil}
++            evidence.append(["t":text, "x":(rect.minX+r.minX*rect.width)/CGFloat(width),
++                             "y":r.minY*rect.height/CGFloat(height),
++                             "w":r.width*rect.width/CGFloat(width),"h":r.height*rect.height/CGFloat(height)])
++        }
++        guard let candidate=clock(in:evidence),candidate.indices==whole.count..<evidence.count else {return nil}
++        return evidence
++    }
++
++    static func isolatedClock(_ image:CGImage, whole:[[String:Any]]) async -> [[String:Any]]? {
++        guard let crop=image.cropping(to:clockRegion(width:image.width,height:image.height)),
++              let extra=await magnifiedRead(crop) else {return nil}
++        return clockEvidence(whole,crop:extra,width:image.width,height:image.height)
++    }
++
+     // Recognition order need not match screen order. A clock or the decimal
+     // in a labelled card average can land immediately after "Make 1 pick".
+     // Do not drop arbitrary digits, other boxes, or the rest of a sentence.
+diff --git a/overlay/SHOOTING.md b/overlay/SHOOTING.md
+--- a/overlay/SHOOTING.md
++++ b/overlay/SHOOTING.md
+@@ -1,4 +1,4 @@
+-# Matched shooting in Lens 1.13.4
++# Matched shooting in Lens 1.13.5
+ 
+ **Use the historical count as the primary result.** The direction of the Brier comparison changes when archived panel winners are included with the selected outcomes. It does not establish the probability of winning a draw. The eligible games, selection weights and within-board dependencies are unknown.
+ 
+diff --git a/overlay/StabilityCheck.swift b/overlay/StabilityCheck.swift
+--- a/overlay/StabilityCheck.swift
++++ b/overlay/StabilityCheck.swift
+@@ -365,7 +365,7 @@
+         _ = try await view.evaluateJavaScript("$('confirmLive').click()")
+         try await wait("R3 fresh threshold and confirmation",confirmed+"&&$('liveStep').textContent.includes('61.5%')")
+         try await changed("uncovered R3 to R4"){draw(5,round:4)}
+-        try await wait("R4 two only","!paused&&liveRound===4&&liveCards.length===2&&!$('confirmLive').checked&&$('liveStep').innerText.includes('59.1%')")
++        try await wait("R4 two only","!paused&&liveRound===4&&liveCards.length===2&&!$('confirmLive').checked&&$('confirmLiveLabel').hidden&&$('liveStep').innerText.includes('Incomplete · H 2/10 · no comparison')")
+         print("ScreenCaptureKit, Vision, scoring, panel, scrolling, confirmation and new round passed")
+     }
+ }
+diff --git a/overlay/StreamCheck.swift b/overlay/StreamCheck.swift
+--- a/overlay/StreamCheck.swift
++++ b/overlay/StreamCheck.swift
+@@ -226,13 +226,13 @@
+         guard live.panel.isVisible else {window.title="Failed to restore";return}
+         // Vision reads the window title too. Test a results screen with
+         // text but no cards, followed by a genuinely empty window.
+-        for (title,hint) in [("Results","Results · waiting for next board"),("","No text detected")] {
++        for (title,hint) in [("Results","Results · waiting for next board"),("","Waiting for cards")] {
+             window.title=title
+             content.image=nil
+             var cleared=false
+             for _ in 0..<40 {
+                 try await Task.sleep(nanoseconds:100_000_000)
+-                if live.panel.isVisible, badges.marks.isEmpty, badges.hint == "Lens · " + hint {
++                if !live.panel.isVisible, badges.marks.isEmpty, badges.hint == nil, live.diagnostic == hint {
+                     cleared=true
+                     break
+                 }
+diff --git a/overlay/build.sh b/overlay/build.sh
+--- a/overlay/build.sh
++++ b/overlay/build.sh
+@@ -55,7 +55,7 @@
+             rm -f "$check/Contents/Resources/$name"
+         fi
+     done
+-    sed -e 's/chalklens.workspace1134/chalklens.workspace1134.selftest/' -e 's/Chalk Lens/Chalk Lens Self Test/g' \
++    sed -e 's/chalklens.workspace1135/chalklens.workspace1135.selftest/' -e 's/Chalk Lens/Chalk Lens Self Test/g' \
+         -e 's/14\.0/14.4/' -e 's/<string>ChalkLens<\//<string>ChalkLensSelfTest<\//' overlay/Info.plist > "$check/Contents/Info.plist"
+     swiftc -D STREAM_CHECK -parse-as-library -module-cache-path build/modules -target "$(uname -m)-apple-macos14.4" \
+         overlay/AreaCapture.swift overlay/Reader.swift overlay/ChalkboardWindow.swift overlay/Overlay.swift overlay/Scoring.swift overlay/StreamCheck.swift -o "$check/Contents/MacOS/ChalkLensSelfTest"
+diff --git a/overlay/check-focus.sh b/overlay/check-focus.sh
+--- a/overlay/check-focus.sh
++++ b/overlay/check-focus.sh
+@@ -6,6 +6,6 @@
+ swiftc -parse-as-library -module-cache-path build/modules -target "$(uname -m)-apple-macos14.0" \
+   overlay/AreaCapture.swift overlay/DatabaseWindow.swift overlay/Reader.swift overlay/ChalkboardWindow.swift \
+   overlay/Overlay.swift overlay/Scoring.swift overlay/SessionRuns.swift overlay/Lens.swift overlay/RecoveryCheck.swift -o "$app/Contents/MacOS/RecoveryFocusCheck"
+-sed -e 's/workspace1134/workspace1134.recoverytest/' -e 's/Chalk Lens 1.13.4/Lens Recovery Test/' -e 's/>ChalkLens</>RecoveryFocusCheck</' overlay/Info.plist >"$app/Contents/Info.plist"
++sed -e 's/workspace1135/workspace1135.recoverytest/' -e 's/Chalk Lens 1.13.5/Lens Recovery Test/' -e 's/>ChalkLens</>RecoveryFocusCheck</' overlay/Info.plist >"$app/Contents/Info.plist"
+ codesign --force --sign - "$app"
+ if [[ "${1:-}" != --compile ]]; then "$app/Contents/MacOS/RecoveryFocusCheck" --focus; fi
+diff --git a/overlay/check-parity.cjs b/overlay/check-parity.cjs
+--- a/overlay/check-parity.cjs
++++ b/overlay/check-parity.cjs
+@@ -32,12 +32,12 @@
+ if(process.argv.includes('--app')){
+   const contents=path.join(build,'ChalkLens.app/Contents');
+   assert.equal(read(contents,'Info.plist'),read(__dirname,'Info.plist'));
+-  assert.match(read(contents,'Info.plist'),/CFBundleShortVersionString<\/key><string>1\.13\.4</);
+-  assert.match(read(contents,'Info.plist'),/CFBundleVersion<\/key><string>22</);
++  assert.match(read(contents,'Info.plist'),/CFBundleShortVersionString<\/key><string>1\.13\.5</);
++  assert.match(read(contents,'Info.plist'),/CFBundleVersion<\/key><string>23</);
+   assert.equal(data.candidates.length,3935);
+   for(let page=1;page<=5;page++)for(const ext of ['json','png']){
+     assert(fs.readFileSync(path.join(contents,'Resources','Preview-'+page+'.'+ext))
+       .equals(fs.readFileSync(path.join(build,'test-pages','page-'+page+'.'+ext))));
+   }
+-  console.log('1.13.4 build 22, 3935 candidates and all 5 preview pairs match');
++  console.log('1.13.5 build 23, 3935 candidates and all 5 preview pairs match');
+ }
+diff --git a/overlay/check-runs.cjs b/overlay/check-runs.cjs
+--- a/overlay/check-runs.cjs
++++ b/overlay/check-runs.cjs
+@@ -28,7 +28,7 @@
+   const ctx=vm.createContext({document,window,Option:class{}});
+   for(const f of ['model.cjs','ladder.cjs','journal.cjs','panel.js','scenario.js','review.js','runs.js'])
+     vm.runInContext(read(f),ctx,{filename:f});
+-  window.configureLens('1.13.4',true,true);
++  window.configureLens('1.13.5',true,true);
+   return {window,el,messages,writes,run:code=>vm.runInContext(code,ctx)};
+ }
+ const row=(round,outcome='unknown',basis='result')=>({round,outcome,basis});
+@@ -121,7 +121,7 @@
+   assert.equal(storage.size,1);
+   const original=[...storage.entries()];
+   assert.match(original[0][0],/^chalk\.lens\.evaluation\.1\./);
+-  assert.equal(JSON.parse(original[0][1]).version,'1.13.4');
++  assert.equal(JSON.parse(original[0][1]).version,'1.13.5');
+   for(const state of [example,example,{revision:0,rows:[],mode:'ready'}]){
+     const {window:w,el,writes,run}=panel(storage);
+     w.sessionRuns(state,false,null);
+diff --git a/overlay/check-stability.sh b/overlay/check-stability.sh
+--- a/overlay/check-stability.sh
++++ b/overlay/check-stability.sh
+@@ -6,7 +6,7 @@
+ swiftc -D STABILITY_CHECK -parse-as-library -module-cache-path build/modules -target "$(uname -m)-apple-macos14.4" \
+   overlay/AreaCapture.swift overlay/DatabaseWindow.swift overlay/Reader.swift overlay/ChalkboardWindow.swift \
+   overlay/Overlay.swift overlay/Scoring.swift overlay/SessionRuns.swift overlay/Lens.swift overlay/StabilityCheck.swift -o "$app/Contents/MacOS/StabilityCheck"
+-sed -e 's/workspace1134/workspace1134.stability/' -e 's/Chalk Lens 1.13.4/Lens Synthetic Window/' -e 's/>ChalkLens</>StabilityCheck</' overlay/Info.plist >"$app/Contents/Info.plist"
++sed -e 's/workspace1135/workspace1135.stability/' -e 's/Chalk Lens 1.13.5/Lens Synthetic Window/' -e 's/>ChalkLens</>StabilityCheck</' overlay/Info.plist >"$app/Contents/Info.plist"
+ cp build/ChalkLens.app/Contents/Resources/{ChalkLens.html,model.cjs,overlay-data.json,Preview-*.png} "$app/Contents/Resources/"
+ codesign --force --sign - "$app"
+ if [[ "${1:-}" != --compile ]]; then "$app/Contents/MacOS/StabilityCheck"; fi
+diff --git a/overlay/compare-packages.cjs b/overlay/compare-packages.cjs
+--- a/overlay/compare-packages.cjs
++++ b/overlay/compare-packages.cjs
+@@ -1,11 +1,11 @@
+ // Read-only comparison of the two actual app bundles. No app or OCR launch.
+-// Pass explicit .app paths, in order: frozen 21, successor 22.
++// Pass explicit .app paths, in order: frozen 22, successor 23.
+ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+ const {execFileSync}=require('node:child_process');
+ const sha=bytes=>require('node:crypto').createHash('sha256').update(bytes).digest('hex');
+ const apps=process.argv.slice(2).map(p=>path.resolve(p));
+ assert.equal(apps.length,2);
+-const names=['1.13.3 (21)','1.13.4 (22)'];
++const names=['1.13.4 (22)','1.13.5 (23)'];
+ const common=['model.cjs','overlay-data.json','history.py','history-index.json','league.zip'];
+ const samples=['rs','six','research','finishers','both','po'];
+ function readBundle(app,i){
+diff --git a/overlay/panel.css b/overlay/panel.css
+--- a/overlay/panel.css
++++ b/overlay/panel.css
+@@ -557,3 +557,26 @@
+ #eraDisclosure summary{font-size:14px;font-weight:600}
+ #eraDisclosure .stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #eraDisclosure .stats strong{font-size:16px;color:var(--fg);overflow-wrap:anywhere}
++
++/* Keep the live actions in the same place during an invalidation.
++   The native guard begins at 76 pt. Contain scrolling below the controls. */
++.launching #launcher:has(#liveList:not([hidden])){
++ position:fixed;inset:0;display:flex;flex-direction:column;overflow:hidden
++}
++#launcher:has(#liveList:not([hidden]))>.top{order:-2;min-height:27px;flex:none}
++#launcher:has(#liveList:not([hidden])) #liveTools{order:-1;min-height:27px;flex:none}
++#launcher:has(#liveList:not([hidden])) #summary{flex:none;line-height:16px}
++#liveList:not([hidden]){min-height:0;overflow:auto;overscroll-behavior:contain;flex:1}
++dialog:has(#liveCalculation){margin-top:84px;max-height:calc(100dvh - 96px)}
++/* SD is descriptive and always separate from H and the experimental rate. */
++.pointsSD{display:block;font-size:11px;line-height:14px;color:#b9c9cf;font-weight:450;white-space:normal}
++.pointsSD b,.liveRow .pointsSD b{display:inline;color:#99dfd3;font-weight:620;white-space:nowrap}
++.liveRow div:first-child{flex:1}
++.liveRow .pointsSD{margin-top:2px}
++#liveRows{max-height:max(100px,calc(100dvh - 385px))}
++.quickPlayer{flex:1;min-width:0;text-align:left}
++.quickPlayer .quickName{display:block;line-height:14px}
++.quickPlayer .pointsSD,.card .pointsSD{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10.5px;line-height:12px}
++.compact .quickCard{min-height:28px}
++.grid.card{min-height:44px}
++.body>.pointsSD{font-size:13px;line-height:1.45;margin:6px 0}
+diff --git a/overlay/panel.html b/overlay/panel.html
+--- a/overlay/panel.html
++++ b/overlay/panel.html
+@@ -38,7 +38,7 @@
+     <div id="liveRows"></div>
+     <p id="liveCoverage" class="coverage" hidden></p>
+     <label class="experiment"><input type="checkbox" id="liveEst"> Compare experimental Est <span id="estCount"></span></label>
+-    <p class="caption">H = matched history. Draw odds unknown. A live stream can show a frozen board. Verify the source.</p>
++    <p class="caption">Pts SD = points standard deviation · RS = regular season. H = matched history. Draw odds unknown. A live stream can show a frozen board. Verify the source.</p>
+     <button id="reviewLive" class="secondary">Stop &amp; review cards</button>
+   </section>
+   <div class="connection">
+diff --git a/overlay/panel.js b/overlay/panel.js
+--- a/overlay/panel.js
++++ b/overlay/panel.js
+@@ -149,7 +149,7 @@
+       const tooltip=[c.name,C.eraLabel(c.era),[c.pace,c.defense,c.minutes].map(k=>k||'?').join(' / '),
+         n?ratio(r.exact)+' cleared':'',label].filter(Boolean).join(' · ');
+       return '<button class="quickCard" data-index="'+i+'"'+rankAttr(mark)+' title="'+esc(tooltip)+'">'+
+-        marker(mark)+'<span class="quickName">'+esc(c.name)+'</span>'+
++        marker(mark)+'<span class="quickPlayer"><span class="quickName">'+esc(c.name)+'</span>'+pointsSD(c,r.player)+'</span>'+
+         (small?'<span class="dot" aria-label="Under ten matches"></span>':'')+
+         (compare?'<small class="est '+(r.assessment?.small?'gold':'')+'">'+(checkPPG?'Check PPG':'Est '+pct(rates.Est))+'</small>':'')+
+         (n?'<small class="matchedCount">'+ratio(r.exact)+'</small>':'')+
+@@ -161,7 +161,7 @@
+       const hints=[c.pace,c.defense,c.minutes].map(k=>esc(k||'?')).join('<span class="sep">/</span>');
+       const ppg=c.ppg==null?'':'<span class="ppg">'+num(c.ppg)+' PPG &nbsp;·</span>';
+       return '<button class="grid card" data-index="'+i+'"'+rankAttr(mark)+' title="'+esc(c.name)+' · '+C.eraLabel(c.era)+' · '+[c.pace,c.defense,c.minutes].map(k=>esc(k||'?')).join(' / ')+' · Pace / Defense / Minutes">'+
+-        marker(mark)+'<span class="slot">'+(i+1)+'</span><span class="player"><span class="titleline"><span class="name">'+esc(c.name)+'</span><span class="years">'+C.eraLabel(c.era)+'</span>'+(compare?'<b class="est '+(r.assessment?.small?'gold':'')+'">'+(checkPPG?'Check PPG':'Est '+pct(rates.Est))+'</b>':'')+'</span><span class="meta">'+ppg+hints+'</span></span>'+
++        marker(mark)+'<span class="slot">'+(i+1)+'</span><span class="player"><span class="titleline"><span class="name">'+esc(c.name)+'</span><span class="years">'+C.eraLabel(c.era)+'</span>'+(compare?'<b class="est '+(r.assessment?.small?'gold':'')+'">'+(checkPPG?'Check PPG':'Est '+pct(rates.Est))+'</b>':'')+'</span><span class="meta">'+ppg+hints+'</span>'+pointsSD(c,r.player)+'</span>'+
+         (!x?'<span class="error">'+esc(r.error)+'</span>':
+           '<span class="numeric"><strong>'+pct(r.base.rate)+'</strong><small>'+ratio(r.base)+'</small></span>'+
+           '<span class="numeric rate'+(small||extreme(x)?' gold':'')+'"><strong>'+pct(x.rate)+'</strong><small>'+(x.n?ratio(x):'No match')+'</small></span>')+
+@@ -183,18 +183,18 @@
+     return '<div class="bin" title="'+range+' points · '+r.over+' over out of '+r.n+'"><span>'+r.n+'</span><i style="height:'+(r.n*58/high)+'px;background:'+color+'"></i><span>'+range+'</span></div>';
+   }).join('')+'</div>';
+ }
+-// Only reveal retrospective scores on explicit request in an undated
+-// player sheet. Do not add them to evaluations, ranks, badges or History.
++// One checked regular-season sample for the visible SD and score disclosure.
++// Never derive it from the current hint matches, displayed PPG or filtered rows.
+ let eraIndex;
+-function eraScoring(player) {
+-  const missing='<p>Era points unavailable for this sample.</p>';
++function eraSample(player){
++  if(!player)return null;
+   if(!eraIndex){
+     const raw=$('eraPoints')?.textContent;
+-    if(!raw)return missing;
++    if(!raw)return null;
+     eraIndex=new Map(JSON.parse(raw).map(row=>[row[0]+'/'+row[2],row]));
+   }
+   const row=eraIndex.get(player.id+'/'+player.era);
+-  if(!row)return missing;
++  if(!row)return null;
+   const [,,era,n,total,high,low,sd]=row,years=row.slice(8,13);
+   const [zero,excluded,excludedPO]=row.slice(13);
+   const raw=player.games.filter(g=>g.phase==='RS');
+@@ -205,11 +205,33 @@
+   if(!n||raw.length!==n+excluded||rs.length!==n||years.length!==5||!Number.isInteger(high)||!Number.isInteger(low)||
+      years.some((count,i)=>rs.filter(g=>g.end===era+i+1).length!==count)||
+      rs.some(g=>!Number.isInteger(g.points)||g.points<0||g.end<=era||g.end>era+5)||
+-     rs.reduce((s,g)=>s+g.points,0)!==total)return missing;
++     rs.reduce((s,g)=>s+g.points,0)!==total)return null;
++  return {era,n,total,high,low,sd,years,zero,excluded,excludedPO};
++}
++function pointsSD(card,player) {
++  if(!card?.pid||card.stale||card.mismatch||card.invalid||card.eligible===false)return '';
++  const p=player?.id===card.pid&&player.era===card.era?eraSample(player):null;
++  const available=p?.n>1&&Number.isFinite(p.sd)&&p.sd>=0;
++  const sd=available?p.sd.toFixed(2):'unavailable';
++  const sample=p?p.n+' RS · '+p.years.filter(Boolean).length+'/5 yr'+(p.excluded?' · partial':''):'';
++  const context=(p?C.eraLabel(p.era)+' · '+sample+'. ':'')+
++    'Regular-season points standard deviation (SD). Lower means less variation around this player’s own mean. It does not imply a higher scorer or better pick.';
++  return '<span class="pointsSD" title="'+esc(context)+'"><b>Pts SD '+sd+'</b>'+
++    (sample?' <span>· '+sample+'</span>':'')+'</span>';
++}
++function liveSD(c,row) {
++  if(!recent.has(liveID(c))||row.invalid||row.reason==='Check hints'||!Ladder.validReading(row))return '';
++  const player=C.findPlayer(roster,c.name,c.era)||C.findPlayer(extraHistory,c.name,c.era);
++  return pointsSD(c,player);
++}
++function eraScoring(player) {
++  const p=eraSample(player);
++  if(!p)return '<p>Era points unavailable for this sample.</p>';
++  const {era,n,total,high,low,sd,years,zero,excluded,excludedPO}=p;
+   const cell=(label,value)=>'<section><div class="caps">'+label+'</div><strong>'+value+'</strong></section>';
+   return '<p>'+C.eraLabel(era)+' · '+n+' regular-season games · '+years.filter(Boolean).length+'/5 seasons played · mean '+(total/n).toFixed(2)+' points</p>'+
+     '<div class="stats">'+cell('High',high)+cell('Low',low)+cell('Points SD',n>1&&Number.isFinite(sd)?sd.toFixed(2):'Unavailable')+'</div>'+
+-    (excluded?'<p>Partial sample · '+n+' of '+raw.length+' rows. Disputed DNP on 2004-12-27 excluded here. Scoring and card checks retain the original data.</p>':'')+
++    (excluded?'<p>Partial sample · '+n+' of '+(n+excluded)+' rows. Disputed DNP on 2004-12-27 excluded here. Scoring and card checks retain the original data.</p>':'')+
+     (excludedPO?'<p>The disputed playoff DNP on 2022-04-26 is outside this sample.</p>':'')+
+     (zero?'<p>Includes '+zero+' appearance(s) with a recorded clock of 0:00.</p>':'')+
+     '<p>hoopR NBA · Regular season only, including zero points. Excludes disputed DNPs, playoffs, play-ins and Cup finals. No hint or minutes filter.</p>'+
+@@ -226,7 +248,7 @@
+     (!date&&boardPicks!==null&&['rs','six'].includes(sample)&&!r.assessment?.useCard?
+       '<div class="warning">Check PPG. Any sample-based Est below is excluded from this board’s rankings and comparison.</div>':'')+
+     (mismatch?'<div class="warning">Check the name, years and PPG. The card average differs from both the full regular season and the 6+ minute sample.</div>':'')+
+-    (date?'':'<details id="eraDisclosure" class="math precision"><summary>Era points · high, low &amp; SD · shows scores</summary><div id="eraValues"></div></details>')+
++    (date?'':pointsSD(c,r.player)+'<details id="eraDisclosure" class="math precision"><summary>Era points · high, low &amp; SD · shows scores</summary><div id="eraValues"></div></details>')+
+     evaluationView(c,r,line,sample,data.thresholds[c.era],date)+
+     '<details class="math dateCheck"'+(date?' open':'')+'><summary>Check a revealed game</summary>'+
+       '<label class="flexrow">Game date <input type="date" id="gameDate"></label>'+
+@@ -625,15 +647,23 @@
+   }
+   return row;
+ }
++const idlePrompt='Show the line, name, years and all hints';
+ let liveGeneration=0;
+ window.invalidateLive=generation=>{
+   if(generation<=liveGeneration)return;
+   liveGeneration=generation;
+-  if(mode==='live')pauseLive();
++  if(mode==='live'){
++    pauseLive();
++    $('liveTitle').textContent='Checking current cards';
++  }
+ };
+ window.liveFrame=(rows,round,reset,terms={},generation=liveGeneration)=>{
+   if(generation!==liveGeneration)return;
+   if(mode!=='live'||reviewing)return;
++  // A repeated empty frame with no header has no new panel state.
++  // Native Runs still sees every accepted observation, including receipts.
++  if(!reset&&!rows.length&&!Ladder.board(round)&&!liveCards.length&&!liveRound&&
++     paused&&$('liveTitle').textContent===idlePrompt)return;
+   pauseLive();
+   // Never bridge an unidentified frame, even when the next line is identical.
+   if(!Ladder.board(round))round=0;
+@@ -649,7 +679,7 @@
+   if(reset || !rows.length){
+     recent.clear();
+     $('liveTitle').textContent=liveCards.length?
+-      'Last read · '+liveCards.length+' / 10 · >'+liveLine+' · paused':skipped?'Check name or years · no verified player':'Show the line, name, years and all hints';
++      'Last read · '+liveCards.length+' / 10 · >'+liveLine+' · paused':skipped?'Check name or years · no verified player':idlePrompt;
+     return;
+   }
+   const target=rows[0].line;
+@@ -710,7 +740,7 @@
+   $('liveRows').innerHTML=liveCards.map(({card:c,over,n,rate,reason,estimate,small,checkPPG},i)=>{
+     if(!recent.has(liveID(c))){n=0;reason='Rescan';}
+     return '<div class="liveRow"'+rankAttr(ranking.marks[i])+'><div><b>'+marker(ranking.marks[i])+esc(c.name)+'</b><small>'+C.eraLabel(c.era)+' · '+(!recent.has(liveID(c))?'Prior read':checkPPG||c.ppg==null?'Check PPG':num(c.ppg)+' PPG')+' · '+
+-    [c.pace,c.defense,c.minutes].map(esc).join('/')+'</small></div>'+
++    [c.pace,c.defense,c.minutes].map(esc).join('/')+'</small>'+liveSD(c,liveCards[i])+'</div>'+
+     '<div class="'+(n<10||extreme({n,over})?'gold':'teal')+'"><b>'+(n?historical({n,over,rate}):esc(reason||'Check card'))+
+     '</b><small>'+(n?over+'/'+n:'')+(n?' <span class="experimental '+(small?'gold':'est')+'">· Est '+pct(items[i].rates.Est)+'</span>':'')+'</small></div></div>';
+   }).join('');
+diff --git a/overlay/review.js b/overlay/review.js
+--- a/overlay/review.js
++++ b/overlay/review.js
+@@ -220,7 +220,7 @@
+   });
+   const revision=group.revision+1;
+   const saved=journal.add({id:group.run+'-'+revision,run:group.run,revision,kind,source:'Local',
+-    line,sample,round,time:Date.now(),offers,version:'1.13.4',data:archive.data,model:archive.model,
++    line,sample,round,time:Date.now(),offers,version:'1.13.5',data:archive.data,model:archive.model,
+     archive:archive.archive});
+   if(saved){group.signature=signature;group.revision=revision;selectedBoard=null;}
+   storageStatus();

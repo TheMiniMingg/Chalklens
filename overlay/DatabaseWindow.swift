@@ -11,6 +11,8 @@ final class DatabaseWindow: NSObject, WKNavigationDelegate, WKDownloadDelegate {
     private let page = Bundle.main.resourceURL!
         .appendingPathComponent("Chalkboard.html")
     private var modified: Date?
+    private var loading: WKNavigation?
+    private let status = NSTextField(wrappingLabelWithString: "Opening local database…")
 
     override init() {
         let config = WKWebViewConfiguration()
@@ -23,7 +25,20 @@ final class DatabaseWindow: NSObject, WKNavigationDelegate, WKDownloadDelegate {
                           backing: .buffered, defer: false)
         super.init()
         view.navigationDelegate = self
-        window.contentView = view
+        let host = NSView(frame: NSRect(origin: .zero, size: size))
+        view.frame = host.bounds
+        view.autoresizingMask = [.width, .height]
+        host.addSubview(view)
+        status.translatesAutoresizingMaskIntoConstraints = false
+        status.alignment = .center
+        status.font = .systemFont(ofSize: 16, weight: .medium)
+        host.addSubview(status)
+        NSLayoutConstraint.activate([
+            status.centerXAnchor.constraint(equalTo: host.centerXAnchor),
+            status.centerYAnchor.constraint(equalTo: host.centerYAnchor),
+            status.widthAnchor.constraint(lessThanOrEqualTo: host.widthAnchor, multiplier: 0.85)
+        ])
+        window.contentView = host
         window.isReleasedWhenClosed = false
         window.title = "Chalkboard · Database"
         window.minSize = NSSize(width: 420, height: 360)
@@ -43,11 +58,36 @@ final class DatabaseWindow: NSObject, WKNavigationDelegate, WKDownloadDelegate {
         }
         if date != modified || view.url == nil {
             modified = date
-            view.loadFileURL(page, allowingReadAccessTo: page)
+            status.stringValue = "Opening local database…"
+            status.isHidden = false
+            view.isHidden = true
+            loading = view.loadFileURL(page, allowingReadAccessTo: page)
+            if loading == nil { unavailable() }
         }
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
     }
+
+    private func unavailable() {
+        modified = nil
+        loading = nil
+        view.isHidden = true
+        status.stringValue = "Database unavailable. Reopen Database to retry."
+        status.isHidden = false
+    }
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard let loading, loading === navigation else { return }
+        self.loading = nil
+        view.isHidden = false
+        status.isHidden = true
+    }
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        if let loading, loading === navigation { unavailable() }
+    }
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        if let loading, loading === navigation { unavailable() }
+    }
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { unavailable() }
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {

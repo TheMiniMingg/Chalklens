@@ -4,6 +4,9 @@ from tempfile import TemporaryDirectory
 from contextlib import closing
 from collections import defaultdict, Counter
 from pathlib import Path
+import shooting
+import era_points
+from overlay import true_minutes
 from results import record, record_summaries, export_reviews, PLAYTEST_FIRST, PLAYTEST_LAST
 
 ROOT = Path(__file__).resolve().parent
@@ -52,11 +55,13 @@ def build(db):
       phase TEXT, player_id INTEGER, player TEXT, team TEXT, opponent TEXT, site TEXT,
       points INTEGER, seconds INTEGER, pace_est REAL, opponent_drtg REAL,
       pace TEXT, defense TEXT, minutes TEXT, status TEXT, evidence TEXT,
-      on_final_lineup INTEGER, game_length INTEGER, source_drtg REAL, PRIMARY KEY(player_id,game_id)) WITHOUT ROWID;
+      on_final_lineup INTEGER, game_length INTEGER, source_drtg REAL,
+      fgm INTEGER, fga INTEGER, three_pm INTEGER, three_pa INTEGER, ftm INTEGER, fta INTEGER, PRIMARY KEY(player_id,game_id)) WITHOUT ROWID;
     CREATE VIEW research AS SELECT * FROM games WHERE status NOT IN ('injury_exit','other_exit','time_unknown');
     CREATE VIEW finishers AS SELECT * FROM research WHERE status IN ('closing_lineup','confirmed_complete');
     CREATE VIEW six_minute AS SELECT * FROM games WHERE phase='RS' AND seconds>=360;
     """)
+    boxes=shooting.load_shooting(ROOT,db)
     reviews=review_index(read('reviews'))
     defense_by_year=json.loads((ROOT/'inputs/season_defense.json').read_text())
     audit=[]
@@ -90,14 +95,25 @@ def build(db):
                     if not secs and status=='confirmed_complete':
                         raise ValueError(f'Confirmed completion without playing time for {pid} on {date}')
                     assert status in ('closing_lineup','unverified','time_unknown','injury_exit','other_exit','confirmed_complete')
+                    key=year,gid,pid
+                    shots=shooting.counts(boxes.pop(key),pts,key)
                     rows.append((gid,date,year,era,phase,pid,names[pid],team,opp,site,pts,secs,
-                                 pace,defense,*bands(era,pace,defense,secs),status,source,end,length,source_drtg))
+                                 pace,defense,*bands(era,pace,defense,secs),status,source,end,length,source_drtg,*shots))
         assert len(rows)==d['counts']['played']
-        db.executemany('INSERT INTO games VALUES ('+','.join('?'*22)+')',rows)
+        db.executemany('INSERT INTO games VALUES ('+','.join('?'*28)+')',rows)
         c=d['counts']
         audit.append([year,len(d['games']),len(rows),c['zero'],c['closing'],c['missing'],
                       ' '.join(x[0] for x in d['issues'])])
+    if boxes:
+        raise ValueError('Shooting records outside tracked pool')
     assert not reviews,reviews
+    db.execute("""CREATE VIEW era_shooting AS SELECT player_id,player,era,phase,
+        count(*) games,count(fga) covered,avg(points) ppg,
+        sum(fgm) fgm,sum(fga) fga,1.0*sum(fgm)/nullif(sum(fga),0) fg_rate,
+        sum(three_pm) three_pm,sum(three_pa) three_pa,1.0*sum(three_pm)/nullif(sum(three_pa),0) three_rate,
+        sum(ftm) ftm,sum(fta) fta,1.0*sum(ftm)/nullif(sum(fta),0) ft_rate
+        FROM games GROUP BY player_id,player,era,phase""")
+    era_points.build(ROOT, db)
     db.execute('CREATE INDEX by_era ON games(era,player_id,phase,date)')
     db.commit()
     write('audit','season_end games appearances zero_clock closing_rows missing_lineup_rows unscored_schedule_ids',audit)
@@ -123,26 +139,65 @@ def validate_reveals(db):
     export_reviews(db, write)
     return history
 
-def explorer_review(db):
+def as_graded(db):
+    """What H goes by where it differs from the store: NBA.com's defensive rating in
+    2020-25 and true playing time in 2000-05. By player and date: seconds, rating and
+    the defense and minutes labels. For the viewer only. Nothing stored or written to
+    a CSV changes. model.cjs does the same when Lens loads."""
+    official=json.loads((ROOT/'inputs/season_defense_nba_2020.json').read_text())
+    tracked={(gid,pid):(date,seconds) for gid,pid,date,seconds in
+             db.execute('SELECT game_id,player_id,date,seconds FROM games WHERE era=2000')}
+    minutes=true_minutes.resolve(true_minutes.supplied(ROOT),tracked,complete=False)
+    graded={}
+    for pid,era,date,end,opp,pace,drtg,seconds in db.execute('''SELECT player_id,era,date,season_end,
+            opponent,pace_est,opponent_drtg,seconds FROM games WHERE era IN (2000,2020)'''):
+        if era==2020:
+            drtg=official[str(end)][opp]
+        elif date in minutes.get(str(pid),{}):
+            stored,true=minutes[str(pid)][date]
+            if stored!=seconds:
+                raise ValueError(f'Stored minutes changed for {pid} {date}')
+            seconds=true
+        graded[pid,date]=(seconds,drtg,*bands(era,pace,drtg,seconds)[1:])
+    return graded
+
+def explorer_review(db, graded):
     # Keep paths, raw evidence and recording references out of the portable viewer.
     rows = db.execute("""SELECT run_id, round, line, slot, player_id, player, era, picked,
+        pick_order, winner_slot, CASE WHEN points IS NULL THEN NULL
+            WHEN winner_slot IS NOT NULL THEN 'winnerSheet' ELSE 'direct' END AS score_channel,
         points, outcome, card_ppg, app_pace, app_defense, app_minutes, game_date,
         team, opponent, result, log_pace, log_defense, log_minutes,
         run_id BETWEEN ? AND ? AS playtest
         FROM review ORDER BY run_id DESC, round DESC, picked DESC, slot IS NULL, slot, player""",
         (PLAYTEST_FIRST, PLAYTEST_LAST))
     fields = [x[0] for x in rows.description]
-    return dict(games=db.execute('SELECT count(DISTINCT game_id) FROM games').fetchone()[0],
-                records=[dict(zip(fields, row)) for row in rows])
+    records = [dict(zip(fields, row)) for row in rows]
+    for r in records:
+        if (r['player_id'], r['game_date']) in graded and r['log_defense'] is not None:
+            r['log_defense'], r['log_minutes'] = graded[r['player_id'], r['game_date']][2:]
+            if r['result'] in ('consistent', 'band_difference'):
+                card = r['app_pace'], r['app_defense'], r['app_minutes']
+                game = r['log_pace'], r['log_defense'], r['log_minutes']
+                same = all(a in (None, b) or (a, b) == ('Med', 'Avg') for a, b in zip(card, game))
+                r['result'] = 'consistent' if same else 'band_difference'
+    return dict(games=db.execute('SELECT count(DISTINCT game_id) FROM games').fetchone()[0], records=records)
+
+def shown(graded, game):
+    if not graded:
+        return game
+    seconds,drtg,defense,minutes=graded
+    return [*game[:4],seconds,game[5],drtg,game[7],defense,minutes,*game[10:]]
 
 def report(db):
     seen=validate_reveals(db)
+    graded=as_graded(db)
     players=defaultdict(list)
     names={}
-    for pid,name,era,date,team,opp,pts,sec,pace,drtg,p,d,m,status,gid,site in db.execute(
-          'SELECT player_id,player,era,date,team,opponent,points,seconds,pace_est,opponent_drtg,pace,defense,minutes,status,game_id,site FROM games ORDER BY era,player_id,phase,date'):
+    for pid,name,era,date,team,opp,pts,sec,pace,drtg,p,d,m,status,gid,site,*shots in db.execute(
+          'SELECT player_id,player,era,date,team,opponent,points,seconds,pace_est,opponent_drtg,pace,defense,minutes,status,game_id,site,fgm,fga,three_pm,three_pa,ftm,fta FROM games ORDER BY era,player_id,phase,date'):
         names[pid]=name
-        players[pid,era].append([date,team,opp,pts,sec,pace,drtg,p,d,m,status,gid,site])
+        players[pid,era].append([date,team,opp,pts,sec,pace,drtg,p,d,m,status,gid,site,*shots])
     fields='games ppg median sample_sd population_sd minimum maximum over_17_5 under_17_5 push_17_5 over_pct_17_5'
     era_stats=[]; cells=[]; checks=[]; payload=[]; watch=[]; coverage=[]
     previous={(norm(r['name']),int(r['start'])) for r in read('earlier_cards')}
@@ -176,7 +231,8 @@ def report(db):
         coverage.append([*key,len(rs),len(pool),len(groups),sum(freq.values()),len(freq),sum(freq.values())-len(freq),
                          sum(n==1 for n in freq.values()),sum(n==2 for n in freq.values())])
         for x in games: watch.append([*key,'RS' if x[11][2]=='2' else 'PO',*x])
-        payload.append([*key,a[0],a[1],('Observed card' if card else 'Revealed game' if freq else 'Earlier research' if old else 'Requested example'),games])
+        payload.append([*key,a[0],a[1],('Observed card' if card else 'Revealed game' if freq else 'Earlier research' if old else 'Requested example'),
+                        [shown(graded.get((pid,x[0])),x) for x in games]])
     assert len(checks)==sum(bool(r['ppg']) for group in cards.values() for r in group)
     checks.sort(key=lambda x:(int(x[0]),int(x[1])))
     write('players','player_id name era sample '+fields,era_stats)
@@ -184,13 +240,13 @@ def report(db):
     write('scorers','player_id name era games ppg source', [x[:6] for x in payload])
     write('coverage','player_id name era regular_games six_minute_games occupied_cells identified_reveals unique_games repeats singletons doubletons',coverage)
     write('card_audit','board slot player_id name era app_ppg games raw_ppg six_min_games six_min_ppg raw_match six_min_match',checks)
-    write('watchlist','player_id name era phase date team opponent points seconds pace_est opponent_drtg pace defense minutes status game_id site',watch)
+    write('watchlist','player_id name era phase date team opponent points seconds pace_est opponent_drtg pace defense minutes status game_id site fgm fga three_pm three_pa ftm fta',watch)
     data=base64.b64encode(gzip.compress(json.dumps(payload,separators=(',',':')).encode(),mtime=0)).decode()
     template=ROOT/'explorer.html'
     if template.exists():
-        review=json.dumps(explorer_review(db),separators=(',',':')).replace('<', r'\u003c')
+        review=json.dumps(explorer_review(db,graded),separators=(',',':')).replace('<', r'\u003c')
         (OUT/'Chalkboard.html').write_text(template.read_text().replace('PAYLOAD_HERE',data)
-                                           .replace('REVIEW_HERE',review))
+                                           .replace('REVIEW_HERE',review).replace('ERA_POINTS_HERE',era_points.payload(db)))
     print('Scorer eras',len(payload),'Players',len(set(x[0] for x in payload)),'Rows',sum(len(x[-1]) for x in payload))
     print('Database',db.execute('SELECT count(*),count(distinct game_id),count(distinct player_id) FROM games').fetchone())
 

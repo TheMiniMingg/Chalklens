@@ -1,0 +1,8 @@
+{"leastMatches":5,"boards":[
+ {"name":"small perfect records beside a large one","counts":[[1,1],[3,4],[4,4],[25,26],[18,20],[12,25]],"marks":["","","","top","",""]},
+ {"name":"five games are enough, four are not","counts":[[4,5],[4,4],[3,4],[19,25]],"marks":["top","","","near"]},
+ {"name":"exactly 5.0 points is near, 5.1 is not","counts":[[16,20],[15,20],[749,1000],[0,0]],"marks":["top","near","",""]},
+ {"name":"ties share the star","counts":[[10,20],[5,10],[2,4]],"marks":["top","top",""]},
+ {"name":"nobody has five games","counts":[[1,1],[2,3],[0,4],[0,0]],"marks":["","","",""]},
+ {"name":"no card cleared","counts":[[0,12],[0,3],[0,5]],"marks":["top","","top"]}
+]}

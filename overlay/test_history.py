@@ -25,7 +25,11 @@ class LocalHistory(unittest.TestCase):
             selected.append(dict(id=p['id'], name=p['name'], era=p['era'],
                                  n=len(scores), ppg=sum(scores)/len(scores)))
         entries = lookup(ROOT, dict(self.index, players=selected), sample)
-        self.assertEqual(entries, [expected[key] for key in sample])
+        # On-demand history only contains the original 16 fields.
+        for entry, key in zip(entries, sample):
+            tracked = expected[key]
+            self.assertEqual(entry, dict(tracked, games=[g[:16] for g in tracked['games']]))
+            self.assertTrue(all(len(g) == 22 for g in tracked['games']))
 
     def test_candidate_appears_only_on_request(self):
         player = next(p for p in self.index['players'] if p['n'] >= 100)

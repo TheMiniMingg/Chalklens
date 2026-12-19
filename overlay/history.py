@@ -4,6 +4,7 @@ Runs in isolated Python from the app bundle. Inputs are numeric keys only. The
 signed index supplies names and expected totals, never paths or shell commands.
 """
 import gzip
+import hashlib
 import json
 import subprocess
 import sys
@@ -20,15 +21,23 @@ def archive(root, year, package=None):
         # App runtime has no dependency on the working directory or Git.
         with ZipFile(Path(__file__).with_name('league.zip')) as bundled:
             blob = bundled.read(name)
+    elif (Path(root)/'history/league.zip').is_file():
+        # Standalone workspace snapshot. Fail on corruption instead of silently
+        # dropping all on-demand players when there is no Git checkout.
+        path = Path(root)/'history/league.zip'
+        if hashlib.sha256(path.read_bytes()).hexdigest() != 'eeb2dd30b7cd2d4129b27037dd8d7524d1061a9c85fdd65d807c5267bd926d41':
+            raise ValueError('Unexpected league archive')
+        with ZipFile(path) as bundled:
+            blob = bundled.read(name)
     else:
         blob = subprocess.run(['/usr/bin/git', '--no-replace-objects', 'cat-file', 'blob',
                                f'{REVISION}:history/{name}'], cwd=root,
                               env={'PATH': '/usr/bin:/bin', 'GIT_NO_LAZY_FETCH': '1',
                                    'GIT_TERMINAL_PROMPT': '0', 'GIT_CONFIG_NOSYSTEM': '1',
                                    'GIT_CONFIG_GLOBAL': '/dev/null'},
-                              check=True, timeout=10, capture_output=True).stdout
-        if package is not None:
-            package.writestr(ZipInfo(name), blob)
+                              check=True, timeout=120, capture_output=True).stdout
+    if package is not None:
+        package.writestr(ZipInfo(name), blob)
     data = json.loads(gzip.decompress(blob))
     if data['year'] != year:
         raise ValueError('Unexpected season')

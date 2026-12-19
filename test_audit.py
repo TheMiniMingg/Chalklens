@@ -53,7 +53,7 @@ class Audit(unittest.TestCase):
             rows=db.execute("""SELECT date,team,opponent,site,points,seconds,pace_est,opponent_drtg,
                 pace,defense,minutes,phase,season_end,
                 seconds>0 AND status NOT IN ('injury_exit','other_exit'),
-                status IN ('confirmed_complete','closing_lineup'), phase='RS' AND seconds>=360
+                status IN ('confirmed_complete','closing_lineup'), phase='RS' AND seconds>=360, fgm, fga, three_pm, three_pa, ftm, fta
                 FROM games WHERE player_id=? AND era=? AND player=? ORDER BY date DESC""",
                 (p['id'],p['era'],p['name']))
             self.assertEqual(p['games'],[list(r) for r in rows],p['name'])
@@ -98,3 +98,34 @@ class Audit(unittest.TestCase):
                 for chunk in iter(lambda:stream.read(1024*1024),b''):
                     digest.update(chunk)
             self.assertEqual(digest.hexdigest(),row['sha256'])
+
+class Shooting(unittest.TestCase):
+    def test_sources_and_coverage(self):
+        import shooting
+        db=sqlite3.connect((OUT/'nba.sqlite').as_uri()+'?mode=ro',uri=True)
+        self.addCleanup(db.close)
+        manifest=json.loads((ROOT/'inputs/sources.json').read_text())
+        meta=db.execute('SELECT * FROM shooting_sources ORDER BY 1').fetchall()
+        self.assertEqual(json.loads((OUT/'overlay-data.json').read_text())['shootingSources'],list(map(list,meta)))
+        self.assertEqual(len(meta),25)
+        digest=hashlib.sha256((ROOT/'history/shooting.json.gz').read_bytes()).hexdigest()
+        for year,url,blob,sha in meta:
+            file=f'player_boxscores_{year}.parquet'
+            self.assertEqual((url,blob,sha),(shooting.SOURCE+file,manifest[file],digest))
+        self.assertEqual(db.execute("""SELECT count(*),count(fga),sum(fga=0),sum(three_pa=0),sum(fta=0),
+            sum(2*fgm+three_pm+ftm<>points) FROM games""").fetchone(),(90868,90868,130,15881,11918,0))
+        self.assertEqual(db.execute("""SELECT count(*),sum(g.fgm!=r.fgm OR g.fga!=r.fga OR
+            g.three_pm!=r.three_pm OR g.three_pa!=r.three_pa OR g.ftm!=r.ftm OR g.fta!=r.fta)
+            FROM review r JOIN games g USING(player_id,game_id) WHERE r.fgm IS NOT NULL""").fetchone(),(112,0))
+        self.assertEqual(db.execute("""SELECT games,covered,fgm,fga,three_pm,three_pa,ftm,fta
+            FROM era_shooting WHERE player='LaMarcus Aldridge' AND era=2010 AND phase='RS'""").fetchone(),
+            (350,350,3139,6514,48,168,1458,1788))
+
+    def test_bad_or_missing_counts(self):
+        from shooting import counts
+        self.assertEqual(counts(None,0,'missing'),[None]*6)
+        self.assertEqual(counts([0]*6,0,'zero'),[0]*6)
+        for bad in [[1,0,0,0,0,0],[1,1,0,1,0,0],[0,1,1,1,0,0],[None]*6,
+                    [0,0,0,0,2,1],[0,0,0,0,-1,1],[1,1,0,0,0,0]]:
+            with self.assertRaises(ValueError):
+                counts(bad,0,'test')

@@ -1,0 +1,13 @@
+../ChalkLens-1.13.4/build/ChalkLens.app: valid on disk
+../ChalkLens-1.13.4/build/ChalkLens.app: satisfies its Designated Requirement
+build/ChalkLens.app: valid on disk
+build/ChalkLens.app: satisfies its Designated Requirement
+build/tmpjvtnp2ys/ChalkLens.app: valid on disk
+build/tmpjvtnp2ys/ChalkLens.app: satisfies its Designated Requirement
+Manifest keys match. Files changed including signature: ['Contents/Info.plist', 'Contents/MacOS/ChalkLens', 'Contents/Resources/ChalkLens.html', 'Contents/_CodeSignature/CodeResources']
+Same model, scoring, journal, History helper, launcher/store, review.js apart from version, Runs and source verification
+Identical inline evaluation SHA-256 185d2b90ee6129537ae56ca8285099f5f43f8359870316ea210361d2c21ce2f2
+Static markup unique IDs 93
+Verified ZIP CRC, file set, byte equality and strict signature of extracted app
+Bundle files 20 ZIP SHA-256 1cdfa036c9aafb0bc3a820fee7bec31fec96497b4ce46f4e9f52486b5cd31a30
+PASS source wiring, build 22 full cover path and late clock, build 23 armed clear, idle guard, generation acknowledgement, early and bounded crop clock

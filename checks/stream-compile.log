@@ -1,0 +1,20 @@
+PASS StreamCheck typecheck only (no launch)
+PASS PanelCheck typecheck only (no launch)
+overlay/Overlay.swift:416:13: warning: capture of 'frames' with non-Sendable type 'Frames' in a '@Sendable' closure [#SendableClosureCaptures]
+ 256 | 
+ 257 | // The stream supplies pixels from one application window, with no audio.
+ 258 | private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate {
+     |                     `- note: class 'Frames' does not conform to the 'Sendable' protocol
+ 259 |     let queue = DispatchQueue(label:"design.minime.chalklens.video",qos:.userInitiated)
+ 260 |     private var previous = [UInt8]()
+     :
+ 414 |             let ctx=CGContext(data:nil,width:2,height:2,bitsPerComponent:8,bytesPerRow:0,
+ 415 |                 space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue)!
+ 416 |             frames.acceptImage(ctx.makeImage()!)
+     |             `- warning: capture of 'frames' with non-Sendable type 'Frames' in a '@Sendable' closure [#SendableClosureCaptures]
+ 417 |         }
+ 418 |     }
+
+[#SendableClosureCaptures]: <https://docs.swift.org/compiler/documentation/diagnostics/sendable-closure-captures>
+PASS StabilityCheck typecheck only (no launch)
+PASS LadderCheck typecheck only (no launch)

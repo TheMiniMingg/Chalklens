@@ -24,7 +24,7 @@ final class Scoring {
           return function(input,added,sample){
             const fresh=JSON.parse(added).filter(p=>!Chalk.findPlayer(roster,p.name,p.era) &&
               Chalk.findPlayer(directory,p.name,p.era)?.id===p.id);
-            if(fresh.length)roster.push(...Chalk.prepare({roster:fresh}).roster);
+            if(fresh.length)roster.push(...Chalk.prepare({...data,roster:fresh}).roster);
             return JSON.stringify(Chalk.overlayFrame(JSON.parse(input),directory,roster,sample));
           };
         })

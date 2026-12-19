@@ -1,0 +1,252 @@
+import AppKit
+@main struct Render {
+    @MainActor static func main() throws {
+        let widths=[32,34,36,38,40,42,45,50,56,76]
+        let ratios=[(3,4),(4,5),(15,20),(99,100),(123,456),(12,12),(0,112),(0,0)]
+        #if !REFERENCE
+        var checks=0
+        for width in 32...96 {
+            for pt in [CGFloat(10),13.25,18] {
+                for (over,n) in ratios + [(0,1),(1,1),(2,3),(1,4),(345,399),(499,499),(499,500),(0,500)] {
+                    let card=LiveCard(name:"Player",pace:"Med",defense:"Avg",minutes:"Med",era:2015,pid:1,ppg:nil)
+                    let mark=Mark(card:card,reason:n==0 ? "0 matches":nil,left:0,right:1,y:0.5,height:0.05,
+                        rate:n==0 ? nil:Double(over)/Double(n),line:15.5,over:over,n:n)
+                    for (solved,room) in [(false,CGFloat.infinity),(true,.infinity),(false,15.9),(true,15.9),(false,10.4),(true,10.4)] {
+                        let layout=BadgeLayout.make(mark,space:CGFloat(width),size:pt,color:.white,room:room,solved:solved)!
+                        precondition(layout.width<=CGFloat(width) && layout.height<=min(24,room))
+                        let word=layout.text.string, fraction="\(over)/\(n)"
+                        if n==0 {precondition(word=="0 games" || (width<34 && word=="—"))}
+                        // One to four games, all and none show their count, never a percentage.
+                        else if n<Mark.leastMatches || over==0 || over==n {precondition(word==fraction)}
+                        else {precondition(word==String(format:"%.1f%%",100*Double(over)/Double(n)))}
+                        // One line, with the tag beside the rate and both inside the badge.
+                        let tag=layout.tag.map {ceil($0.size().width)+4} ?? 0
+                        precondition(layout.text.size().width+tag<=layout.width-3)
+                        // Clear of the 2.5 pt outline at the recorded window size and above.
+                        if width>=49 && !solved {precondition(layout.text.size().width+5<=layout.width)}
+                        let font=layout.text.attribute(.font,at:0,effectiveRange:nil) as! NSFont
+                        precondition(font.pointSize>=9 && font.capHeight<=layout.height-3)
+                        precondition(solved || layout.tag==nil)
+                        if solved && width>=49 {precondition(["SOLVED","✓"].contains(layout.tag?.string))}
+                        if solved && width>=96 {precondition(layout.tag?.string=="SOLVED")}
+                        checks+=1
+                    }
+                    precondition(BadgeLayout.make(mark,space:31,size:pt,color:.white)==nil)
+                }
+            }
+        }
+        print("Verified \(checks) badge layouts, one line each, with and without SOLVED, including missing, zero, perfect and three-digit counts")
+        #endif
+        let w=900,h=360
+        let rep=NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:w*2,pixelsHigh:h*2,bitsPerSample:8,samplesPerPixel:4,hasAlpha:true,isPlanar:false,colorSpaceName:.deviceRGB,bytesPerRow:0,bitsPerPixel:0)!
+        let ctx=NSGraphicsContext(bitmapImageRep:rep)!
+        ctx.cgContext.translateBy(x:0,y:CGFloat(h*2))
+        ctx.cgContext.scaleBy(x:2,y:-2)
+        NSGraphicsContext.current=NSGraphicsContext(cgContext:ctx.cgContext,flipped:true)
+        NSColor(calibratedWhite:0.18, alpha:1).setFill()
+        NSRect(x:0,y:0,width:w,height:h).fill()
+        let view=BadgeView(frame:NSRect(x:0,y:0,width:w,height:h))
+        let card=LiveCard(name:"Player",pace:"Med",defense:"Avg",minutes:"Med",era:2015,pid:1,ppg:nil)
+        view.bestH=1000
+        for (i,width) in widths.enumerated() {
+            let x=CGFloat(i*90+45)
+            ("\(width) pt" as NSString).draw(at:NSPoint(x:x-14,y:4),withAttributes:[.foregroundColor:NSColor.white,.font:NSFont.systemFont(ofSize:11)])
+            for (j,(over,n)) in ratios.enumerated() {
+                let left=(x-CGFloat(width)/2)/CGFloat(w)
+                let right=(x+CGFloat(width)/2)/CGFloat(w)
+                view.marks.append(Mark(card:card,reason:n==0 ? "0 matches":nil,left:left,right:right,y:CGFloat(45+j*47)/CGFloat(h),height:0.05,rate:n==0 ? nil:Double(over)/Double(n),line:15.5,over:over,n:n))
+            }
+        }
+        var board=LiveBoard()
+        let round=[["t":"Round 2"]]
+        var mark=Mark(card:card,reason:nil,left:0,right:1,y:0.5,height:0.05,rate:0.68,line:22.5,over:17,n:25)
+        _=board.accept([mark],boxes:round)
+        precondition(board.bestH==680)
+        for v in [Double.nan,Double.infinity,-0.1,1.25,0.5] {
+            mark.rate=v
+            let layout=BadgeLayout.make(mark,space:88,size:13,color:.white)
+            precondition(layout?.text.string=="Invalid")
+            _=board.accept([mark],boxes:round)
+            precondition(board.bestH==nil)
+        }
+        mark.over=1;mark.n=16;mark.rate=1.0/16
+        precondition(mark.displayedH==63)
+        precondition(BadgeLayout.make(mark,space:88,size:13,color:.white)?.text.string=="6.3%")
+        mark.over=3;mark.n=4;mark.rate=0.75
+        for width in 32...200 {
+            precondition(BadgeLayout.make(mark,space:CGFloat(width),size:13,color:.white)!.text.string=="3/4")
+        }
+        // The same boards go through the panel's ranking in check-ladder.cjs.
+        let cases=try JSONSerialization.jsonObject(with:Data(contentsOf:URL(fileURLWithPath:"overlay/rank-cases.json"))) as! [String:Any]
+        precondition(cases["leastMatches"] as! Int==Mark.leastMatches)
+        let outlined=BadgeView(frame:NSRect(x:0,y:0,width:w,height:h))
+        for board in cases["boards"] as! [[String:Any]] {
+            let dealt=(board["counts"] as! [[Int]]).enumerated().map {i,c in
+                Mark(card:LiveCard(name:"Player",pace:"Med",defense:"Avg",minutes:"Med",era:2015,pid:100+i,ppg:nil),
+                     reason:c[1]==0 ? "0 matches":nil,left:0,right:1,y:0.5,height:0.05,
+                     rate:c[1]==0 ? nil:Double(c[0])/Double(c[1]),line:22.5,over:c[0],n:c[1])
+            }
+            var live=LiveBoard()
+            outlined.emphasize=true
+            outlined.marks=live.accept(dealt,boxes:round)
+            outlined.bestH=live.bestH
+            let found=outlined.marks.map {m in outlined.outline(m).map {$0 == .top ? "top":"near"} ?? ""}
+            precondition(found==board["marks"] as! [String],"\(board["name"]!) \(found)")
+            // Cards scrolled away still hold the best rate of their board.
+            for one in dealt {
+                outlined.marks=live.accept([one],boxes:round)
+                precondition(outlined.bestH==live.bestH)
+            }
+            outlined.emphasize=false            // the panel compares estimates
+            precondition(outlined.marks.allSatisfy {outlined.outline($0)==nil})
+        }
+        print("Overlay outline matched the panel's ★ and ◆ on \((cases["boards"] as! [Any]).count) boards, none under \(Mark.leastMatches) games")
+        mark.over=9;mark.n=3;mark.rate=0.75
+        precondition(!mark.validReading)
+        mark.n=12;mark.estimate=1.25
+        precondition(!mark.validReading)
+        mark.estimate=nil
+        _=board.accept([mark],boxes:round)
+        precondition(board.bestH==750)
+        _=board.accept([],boxes:round)
+        precondition(board.bestH==nil)
+        print("Invalid count, rate, estimate and stale badge checks passed")
+        // SOLVED needs the same player, era, hints and PPG, and any change of
+        // marks removes it.
+        func solvedCard(_ pid:Int,_ ppg:Double?,_ minutes:String="Med") -> LiveCard {
+            LiveCard(name:"Solved",pace:"Med",defense:"Avg",minutes:minutes,era:2015,pid:pid,ppg:ppg)
+        }
+        func at(_ card:LiveCard,_ i:Int,reason:String?=nil) -> Mark {
+            Mark(card:card,reason:reason,left:CGFloat(i*90+10)/CGFloat(w),right:CGFloat(i*90+80)/CGFloat(w),
+                 y:340.0/CGFloat(h),height:0.05,rate:0.75,line:15.5,over:15,n:20)
+        }
+        let answer=solvedCard(7,17.1)
+        view.solved=[answer.bookKey!]
+        precondition(view.isSolved(at(answer,0)))
+        for other in [solvedCard(7,17.2),solvedCard(8,17.1),solvedCard(7,17.1,"High"),solvedCard(8,nil)] {
+            precondition(!view.isSolved(at(other,0)))
+        }
+        precondition(!view.isSolved(at(answer,0,reason:"Check hints")))
+        // A PPG missing on one frame contradicts nothing. The panel holds the rule
+        // for a board whose PPG was never read. One that is read later must be
+        // confirmed first.
+        precondition(view.isSolved(at(solvedCard(7,nil),0)))
+        view.solved=[solvedCard(7,nil).bookKey!]
+        precondition(view.isSolved(at(solvedCard(7,nil),0)) && !view.isSolved(at(answer,0)))
+        view.marks += [at(answer,0),at(solvedCard(7,17.2),1)]
+        precondition(view.solved.isEmpty && !view.isSolved(at(answer,0)))
+        view.solved=[answer.bookKey!]
+        let kept=view.marks
+        view.marks=[]
+        precondition(view.solved.isEmpty)
+        view.marks=kept
+        precondition(view.solved.isEmpty)
+        // The tag stays through new frames of the confirmed board, and only there.
+        let ten=(0..<10).map {solvedCard(20+$0,15+Double($0))}, pick=ten[2]
+        let confirmed=BadgeView.SolvedBoard(round:1,line:15.5,cards:Set(ten.map{$0.bookKey!}),answer:[pick.bookKey!])
+        func next(_ marks:[Mark],round:Int=1) -> Bool {
+            view.marks=[]                       // a changed picture clears it
+            precondition(view.solved.isEmpty)
+            view.marks=marks
+            view.keepSolved(round:round)
+            return !view.solved.isEmpty
+        }
+        func confirm() {view.marks=[at(pick,0),at(ten[3],1)];view.showSolved(confirmed);precondition(view.isSolved(at(pick,0)))}
+        confirm()
+        precondition(next([at(pick,0),at(ten[3],1)]) && next([at(ten[4],0),at(pick,1)]) && next([at(ten[5],0)]))
+        precondition(view.isSolved(at(pick,0)) && !view.isSolved(at(ten[5],0)))
+        var otherLine=at(pick,0);otherLine=Mark(card:pick,reason:nil,left:otherLine.left,right:otherLine.right,y:otherLine.y,
+                                              height:otherLine.height,rate:0.75,line:16.5,over:15,n:20)
+        for (marks,round) in [([at(pick,0),at(solvedCard(99,17),1)],1),([at(pick,0),at(solvedCard(23,18.1),1)],1),
+                              ([at(pick,0),at(solvedCard(99,nil),1)],1),([at(pick,0,reason:"Check hints")],1),
+                              ([otherLine],1),([at(pick,0)],2),([at(pick,0)],0),([],1)] {
+            confirm()
+            precondition(!next(marks,round:round))
+            precondition(!next([at(pick,0)]))   // forgotten until the book confirms again
+        }
+        // A PPG that this frame does not show.
+        confirm()
+        for frame in 0..<20 {precondition(next([at(pick,0),at(frame%2==0 ? solvedCard(23,nil):ten[3],1)]))}
+        // A board with one PPG never read, beside the answer or in it.
+        for unread in [3,2] {
+            let board=ten.enumerated().map {$0==unread ? solvedCard(20+$0,nil):$1}
+            let keys=BadgeView.SolvedBoard(round:1,line:15.5,cards:Set(board.map{$0.bookKey!}),answer:[board[2].bookKey!])
+            func confirm() {view.marks=[at(board[2],0),at(board[3],1)];view.showSolved(keys);precondition(view.isSolved(at(board[2],0)))}
+            confirm()
+            for _ in 0..<20 {precondition(next([at(board[2],0),at(board[3],1)]) && view.isSolved(at(board[2],0)))}
+            precondition(next([at(board[5],0)]) && !next([at(ten[unread],0),at(board[5],1)]))
+            confirm()
+            precondition(!next([at(board[2],0),at(solvedCard(99,nil),1)]))
+        }
+        // One card without a name beside cards of the board: 3 frames in a row.
+        func nameless(_ i:Int) -> Mark {
+            at(LiveCard(name:"Mo Willliams",pace:"Med",defense:"Avg",minutes:"Med",era:2015,pid:nil,ppg:17),i,reason:"Check name")
+        }
+        let glitch=[at(pick,0),nameless(1)], clean=[at(pick,0),at(ten[3],1)]
+        confirm()
+        for frame in 0..<20 {precondition(next(frame%2==0 ? glitch:clean))}
+        precondition(next(glitch) && view.isSolved(at(pick,0)) && !view.isSolved(nameless(1)))
+        precondition(next(glitch) && next(glitch) && !next(glitch) && !next(clean))
+        // A different card beside it, two of them, or an eleventh card: at once.
+        for marks in [[at(pick,0),nameless(1),at(solvedCard(99,17),2)],[at(pick,0),nameless(1),nameless(2)],[nameless(0)],
+                      ten.enumerated().map{at($1,$0)}+[nameless(10)]] {
+            confirm()
+            precondition(!next(marks) && !next(clean))
+        }
+        confirm()
+        precondition(!next(glitch,round:2))
+        confirm()
+        view.forgetSolved()                     // a logged loss
+        precondition(view.solved.isEmpty && !next([at(pick,0)]))
+        // Without all ten cards it is never kept.
+        view.marks=[at(pick,0)]
+        view.showSolved(.init(round:1,line:15.5,cards:[pick.bookKey!],answer:[pick.bookKey!]))
+        precondition(view.isSolved(at(pick,0)) && !next([at(pick,0)]))
+        view.marks=kept
+        view.solved=[answer.bookKey!]
+        print("Solved mark matched one exact card, stayed on its own board and cleared with any other frame")
+        view.draw(view.bounds)
+        NSGraphicsContext.current=nil
+        try clearOfCard(CommandLine.arguments.count>2 ? CommandLine.arguments[2] : "overlay/badge-cases.json")
+        try rep.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:CommandLine.arguments[1]))
+    }
+    // Text boxes of recorded frames through the app's own scoring, then each
+    // badge against every other text on the screen.
+    @MainActor static func clearOfCard(_ path:String) throws {
+        let frames=try JSONSerialization.jsonObject(with:Data(contentsOf:URL(fileURLWithPath:path))) as! [[String:Any]]
+        let scorer=try Scoring(modelURL:URL(fileURLWithPath:"overlay/model.cjs"),dataURL:URL(fileURLWithPath:"build/overlay-data.json"))
+        var badges=0,closest=CGFloat.infinity
+        for frame in frames {
+            let boxes=frame["boxes"] as! [[String:Any]]
+            let marks=try scorer.score(boxes:boxes,extra:[],sample:"rs").marks
+            precondition(marks.count==frame["badges"] as! Int,"\(frame["name"]!)")
+            for size in [NSSize(width:200,height:378),NSSize(width:288,height:545),NSSize(width:320,height:606),
+                         NSSize(width:390,height:738),NSSize(width:576,height:1090)] {
+                let view=BadgeView(frame:NSRect(origin:.zero,size:size))
+                for solved in [false,true] {
+                    view.marks=marks
+                    if solved {view.solved=Set(marks.compactMap(\.card.bookKey))}
+                    for mark in marks {
+                        precondition(mark.top != nil && mark.bottom != nil && view.isSolved(mark)==(solved && mark.card.pid != nil))
+                        let badge=view.badge(mark)!
+                        precondition(badge.layout.height<=(mark.bottom!-mark.top!)*size.height-2 && badge.layout.height<=24)
+                        for box in boxes {
+                            let r=NSRect(x:(box["x"] as! Double)*size.width,y:(box["y"] as! Double)*size.height,
+                                         width:(box["w"] as! Double)*size.width,height:(box["h"] as! Double)*size.height)
+                            precondition(!r.intersects(badge.rect),"\(frame["name"]!) \(size) \(mark.card.name) covers \(box["t"]!)")
+                            if r.minX<badge.rect.maxX && r.maxX>badge.rect.minX {
+                                closest=min(closest,max(badge.rect.minY-r.maxY,r.minY-badge.rect.maxY))
+                            }
+                        }
+                        badges+=1
+                        // Without the gap it is still one line, on the line of the years.
+                        var plain=mark;plain.top=nil
+                        let old=view.badge(plain)!
+                        precondition(abs(old.rect.midY-mark.y*size.height)<=0.5 && old.rect.height<=24)
+                    }
+                }
+            }
+        }
+        print("\(badges) badges on \(frames.count) recorded frames at 5 window sizes cover no name, hint or other text. Closest \(String(format:"%.1f",closest)) pt")
+    }
+}

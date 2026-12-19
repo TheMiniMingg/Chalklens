@@ -332,7 +332,7 @@ th{color:var(--dim);font-weight:500}
 #liveList{font-size:12px;border-top:1px solid var(--border);margin-top:10px;padding-top:9px}
 #liveList .flexrow{margin:0}
 #liveTitle{font-variant-numeric:tabular-nums}
-#liveRows{max-height:calc(100dvh - 265px);min-height:0;overflow:auto}
+#liveRows{max-height:max(90px,calc(100dvh - 394px));min-height:0;overflow:auto}
 .liveRow{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 0;border-bottom:1px solid var(--border);font-variant-numeric:tabular-nums}
 .liveRow div:first-child{min-width:0}
 .liveRow div:last-child{flex:none;text-align:right}
@@ -341,3 +341,285 @@ th{color:var(--dim);font-weight:500}
 #reviewLive{width:100%;margin-top:7px;height:28px}
 #launcher:has(#liveList:not([hidden])) .connection{display:none}
 #launcher:has(#liveList:not([hidden])) #summary{margin:7px 0;min-height:0;font-size:12px}
+.shooting{margin:12px 0;padding:10px;border:1px solid var(--border);border-radius:10px;background:#172421}
+.shooting .legend strong{font-size:20px}
+.shooting .stats{margin-bottom:6px}
+.shooting .stats strong{font-size:17px;color:inherit}
+.shooting p{font-size:12px;line-height:1.4;margin:5px 0}
+.est{color:#85e5dc;font-size:11px;white-space:nowrap}
+.est.gold{color:var(--warn)}
+.meta{overflow:hidden;text-overflow:ellipsis}
+.shooting .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.shooting .stats section{padding:6px 9px}
+.shooting .stats strong{display:inline-block;margin-right:7px}
+#boardContext{flex:none;padding:6px var(--pad);background:#15221f;border-bottom:1px solid var(--border)}
+.coverage{font-size:11.5px;color:var(--teal);line-height:1.4;font-variant-numeric:tabular-nums}
+#poolNote{font-size:11px;color:#becbc8;line-height:1.4}
+#liveCoverage{margin:6px 0}
+.experiment{font-size:12px;display:flex;align-items:center;gap:6px;color:var(--dim);cursor:pointer}
+.experiment input{margin:0;accent-color:var(--teal)}
+#liveList:not(:has(#liveEst:checked)) .experimental{display:none}
+#launcher:has(#liveList:not([hidden])) #autoHint{display:none}
+#assessment summary{cursor:pointer;color:var(--teal);font-size:13px}
+#assessment summary strong{float:right}
+.sensitivity{padding:8px 10px;border-left:2px solid var(--teal);background:#15221f;font-size:12px;margin:8px 0}
+.sensitivity b{color:var(--teal)}
+@media(max-width:380px){#listHeader{flex-wrap:wrap;height:auto!important;min-height:29px;padding-block:4px}#sort{max-width:103px}}
+
+/* History is a sibling of the editor. It never reuses the active controls. */
+#views{display:flex;align-items:center;gap:3px;border-block:1px solid var(--border);background:#13191b;padding:4px var(--pad);margin-bottom:8px}
+#views button{padding:5px 13px;color:var(--dim);font-size:12px}
+#views [aria-pressed=true]{color:var(--accent);background:#28362c}
+#savedState{color:var(--dim);font-size:11px}
+#homeHistory{margin-left:auto;padding:0}
+.browsing :is(.toolbar,#view,#open,#message,#boardContext,#listHeader,#scroller,main>footer){display:none}
+.browsing #views{margin:0}
+#past{display:flex;min-height:0;flex:1;flex-direction:column}
+.historyControls,#historyOptions{padding:10px var(--pad);background:var(--panel)}
+.historyControls{border-bottom:1px solid var(--border)}
+.historyControls :is(select,input){border:1px solid #364449;padding:6px 8px;background:#101517;border-radius:7px;height:31px;color:var(--fg);font-size:12px}
+#searchHistory,#pastBoard{flex:1}
+#scope{width:104px}
+.historyControls .flexrow+.flexrow{margin-top:6px}
+.historyControls .icon{font-size:22px;background:var(--soft);color:var(--teal)}
+#pastSummary{font-size:11px;line-height:1.45;color:var(--dim);overflow-wrap:anywhere;margin-top:8px}
+#pastSummary b{color:var(--teal)}
+#pastRows{overflow:auto;flex:1}
+.pastRow{align-items:center;display:grid;text-align:left;grid-template-columns:minmax(0,1fr) 72px 58px;width:100%;gap:6px;border-bottom:1px solid var(--border);border-radius:0;padding:9px var(--pad);font-size:13px}
+.pastRow.found{background:#1f302c;box-shadow:inset 3px 0 var(--teal)}
+.pastRow span:first-child{min-width:0;white-space:normal;overflow-wrap:anywhere}
+.pastRow small{display:block;color:var(--dim);font-size:10.5px;margin-top:3px;font-weight:400}
+.pastRow span+span{text-align:right}
+.pastRow .est{font-size:12px}
+.pastHead{background:#1b2427;position:sticky;top:0;color:var(--dim);font-size:11px;z-index:1;padding-block:6px}
+#historyOptions{border-top:1px solid var(--border);padding-block:8px}
+#historyOptions .link{color:#ffac9e;font-size:11px}
+#storageWarning{font-size:11px;margin:0 0 5px}
+.precision{border:1px solid #354448;border-radius:10px;padding:10px 12px;margin:10px 0}
+.precision h3,.derive h4{font-size:13px;color:var(--fg)}
+.precision p{font-size:12px;margin:4px 0;color:var(--dim)}
+.precision strong{color:var(--teal);font-size:15px}
+.derive,.gameGate,.dateCheck,.provenance{border-top:1px solid #354448;margin-top:10px;padding-top:10px}
+.derive>summary{font-size:13px;font-weight:620;padding:8px 10px;border-radius:8px;background:#203330}
+.derive h4{margin:13px 0 5px}
+.derive .funnel{margin:12px 0}
+.equation{overflow-wrap:anywhere;background:#101517;border-radius:6px;color:var(--fg);padding:8px;font:12px/1.55 ui-monospace,monospace}
+.gameGate>p{margin:0 0 7px;color:var(--warn)}
+.gameGate>button,#reconstruct{width:100%}
+#log table{white-space:nowrap}
+#log :is(td,th){padding:7px 5px}
+#comparison{scroll-margin-top:65px;padding-top:14px}
+#sheetTitle,.provenance,.detailmeta,.precision,.caption{overflow-wrap:anywhere}
+#opponents{flex-wrap:wrap}
+#evidence .legend{flex-wrap:wrap;gap:6px}
+#evidence .sectionTabs{gap:12px}
+#assessment summary,.shooting summary{cursor:pointer}
+.shooting summary strong{display:block;color:var(--teal)}
+.dateCheck label{margin-top:6px;flex-wrap:wrap}
+@media(max-width:400px){
+ .pastRow{grid-template-columns:minmax(0,1fr) 62px 47px}
+ .historyControls{padding-block:7px}
+ .stats{gap:5px;grid-template-columns:repeat(3,minmax(0,1fr))}
+ .stats strong{font-size:17px}
+ .stats section{padding:7px}
+ #views button{padding:4px 10px}
+ #savedState{font-size:10px}
+ .shooting .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .shooting .stats strong{font-size:15px}
+ .compact .actions button{font-size:11px}
+}
+.browsing #savedState{display:none}
+#pastSummary{line-height:1.35}
+#historyOptions{font-size:11px}
+@media(max-height:490px){
+ .historyControls{padding-block:5px}
+ .historyControls .flexrow+.flexrow{margin-top:3px}
+ #pastSummary{max-height:67px;overflow:auto}
+}
+#sheet{container-type:inline-size}
+@container (max-width:580px){
+ #log table,#log tbody{display:block}
+ #log thead{display:none}
+ #log tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;padding:10px;background:#101517;border-radius:9px;margin-block:7px}
+ #log td{border:0;display:block;color:var(--fg);font-size:11.5px;white-space:normal;overflow-wrap:anywhere;text-align:left;padding:0}
+ #log td:first-child,#log td:nth-child(2){grid-column:span 2;font-size:12px;font-weight:600;color:var(--teal)}
+ #log td[data-label]::before{content:attr(data-label);display:block;color:var(--dim);font-size:10px;margin-bottom:2px}
+ #log td:nth-child(11),#log td.noBox{grid-column:span 4}
+ #log td:nth-child(11)::before{display:inline;margin-right:8px}
+ #log td:nth-child(4){grid-column:span 2}
+ #log td:nth-child(6){grid-row:1;grid-column:4}
+ #log td:first-child{grid-column:1/3;grid-row:1}
+ #log td:nth-child(2){grid-column:1/4;grid-row:2}
+ #log td:nth-child(6){grid-row:1/3;font-size:18px;text-align:right}
+}
+
+/* Separate the reported PPG from the approximate sample and chosen input. */
+.ppgInputs{background:#101619;border:1px solid #354448;border-radius:9px;padding:10px 12px;margin:12px 0}
+.ppgInputs h4{margin:0 0 6px}
+.ppgInputs dl{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;margin:0 0 8px}
+.ppgInputs :is(dt,dd){border-bottom:1px solid var(--border);margin:0;padding:6px 0;line-height:1.4}
+.ppgInputs dd{text-align:right;color:var(--fg);font-weight:620;font-variant-numeric:tabular-nums}
+.ppgInputs :is(dt:last-of-type,dd:last-of-type){color:var(--teal)}
+.ppgInputs p:last-child{color:var(--dim)}
+.derive .equation{white-space:pre-wrap;color:var(--fg)}
+.derive .equation b{color:var(--accent)}
+@container (max-width:420px){
+ #sheetTitle{font-size:16px}
+ .body:has(.derive,.precision,#comparison){font-size:13px;line-height:1.48;padding:12px}
+ .body:has(.derive,.precision,#comparison) :is(.caption,.warning,.detailmeta,.sensitivity,.precision p,.math,.shooting p){font-size:13px;line-height:1.5}
+ .derive h4,.derive>summary,.precision h3{font-size:14px}
+ .derive p{margin:7px 0}
+ .derive .equation{font:12.5px/1.6 ui-monospace,monospace;letter-spacing:0}
+ .derive .funnel{display:grid;grid-template-columns:1fr;gap:0;padding:2px 10px;border:1px solid #354448;background:#11181a;border-radius:9px}
+ .derive .funnel>div{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) auto 40px;gap:6px;text-align:left;padding:6px 0;border:0}
+ .derive .funnel>div+div{border-top:1px solid var(--border)}
+ .derive .funnel :is(span,small){font-size:12.5px;line-height:1.4}
+ .derive .funnel span{color:var(--fg);font-weight:550}
+ .derive .funnel b{grid-column:3;grid-row:1;font-size:16px;text-align:right;margin:0}
+ .derive .funnel small{grid-column:2;grid-row:1;text-align:right}
+ .ppgInputs{padding:9px 10px}
+ .ppgInputs p:last-child{font-size:12px;line-height:1.45}
+ .stats .caps,.stats small{font-size:11px}
+ .stats .caps{letter-spacing:.3px}
+ .stats section{min-width:0}
+ .stats strong{font-size:19px}
+ .resultline{gap:4px;font-size:11.5px}
+ #comparison{padding-top:3px;scroll-margin-top:58px}
+ #comparison .warning{margin:8px 0 10px}
+ .gameGate .caption,.body .caption{margin:7px 0}
+}
+
+/* Stable left-edge marks leave the orange sample warnings intact. */
+:is(.quickCard,.card,.liveRow)[data-rank]{position:relative;background:#1b3030;box-shadow:inset 3px 0 #68d5c7}
+:is(.quickCard,.card,.liveRow)[data-rank=top]{background:#233522;box-shadow:inset 3px 0 var(--accent)}
+:is(.quickCard,.card)[data-rank]:hover{filter:brightness(1.24)}
+.rank{color:#81e0d3;font-size:10px;flex:none}
+[data-rank=top] .rank{color:var(--accent);font-size:12px}
+.card .rank{position:absolute;left:3px;top:4px}
+.liveRow[data-rank]{padding-inline:7px}
+.liveRow .rank{margin-right:4px}
+.scenario{color:var(--fg);font-size:12px;line-height:1.36;font-variant-numeric:tabular-nums}
+.guideLine{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-bottom:2px}
+.guideLine select,.guideLine b{background:#283837;padding:3px 4px;border-radius:5px;font-size:11.5px;font-weight:600}
+.guideLine select:nth-child(2){max-width:81px}
+.guideLine span{margin-left:auto;font-size:11px;color:var(--teal);white-space:pre}
+.guideLine button{height:22px;min-width:40px;padding:0 4px;font:600 12px -apple-system;color:var(--teal);border:1px solid var(--border);border-radius:5px}
+.scenarioText b,.scenarioText span{display:block}
+.scenarioText .decision{font-size:13px;color:var(--accent)}
+.scenarioText span{font-size:11px;color:#c6d5d2}
+.cashTip{display:flex;align-items:center;gap:4px;margin-top:3px;font-size:11px;color:#c6d5d2}
+.cashTip span{margin-right:2px}
+.cashTip label{position:relative;cursor:pointer;padding:1px 7px;border:1px solid var(--border);border-radius:5px}
+.cashTip label:has(:checked){background:#283837;color:var(--teal);font-weight:600}
+.cashTip label:has(:focus-visible){outline:2px solid var(--teal);outline-offset:1px}
+.cashTip input{position:absolute;opacity:0;pointer-events:none}
+.cashNote{margin:4px 0 2px;padding:4px 6px;border-radius:5px;background:#1d3230;color:var(--fg);font-size:11.5px}
+.cashNote b{color:var(--teal)}
+.cashNote small{display:block;color:#b3c6c1;font-size:10.5px}
+#liveScenario{margin-bottom:5px;background:#15221f;padding:5px 6px;border-radius:6px}
+@media(min-height:685px){
+ .liveRow{line-height:1.08;padding-block:2px}
+ .liveRow small{margin-top:1px}
+}
+.compact #boardContext{padding-block:4px}
+.compact :is(#poolNote,#coverage){font-size:10.5px}
+.compact .quickCard{gap:6px}
+@media(max-width:365px){
+ .guideLine{gap:3px}
+ .guideLine span{font-size:10.5px}
+ .guideLine select{font-size:11px}
+}
+.offerMath{margin:6px 0;padding:0;list-style:none}
+.offerMath li{display:flex;align-items:center;justify-content:space-between;gap:4px;border-bottom:1px solid var(--border);padding:6px 0;font-size:12px}
+.offerMath b{text-align:right;color:var(--teal);font-variant-numeric:tabular-nums}
+#condition,#liveCondition{color:#b3c6c1}
+.verifyOffers{display:flex;align-items:center;gap:5px;margin:3px 0 1px;cursor:pointer;color:#cae7dc;font-size:11.5px}
+.verifyOffers input{margin:0;accent-color:var(--teal)}
+@media(min-height:535px){
+ .compact .quickCard{height:clamp(22px,calc((100cqh - 1px) / 10),48px)}
+}
+
+/* A launch-only log. Keep the live button beside Stop, above the scrolling offers. */
+#launcher:has(#liveList[hidden]) #liveRuns{display:none}
+#launcher .runCount,#views .runCount{padding:4px 8px;font-size:12px;background:#1c302e;color:var(--teal);min-height:24px}
+#launcher .runCount[data-check],#views .runCount[data-check]{background:#372b1d;color:var(--warn)}
+#homeRuns{margin-left:auto}
+#launcher .connection{gap:9px;flex-wrap:wrap}
+#launcher #homeHistory{margin-left:0}
+#views{flex-wrap:wrap}
+@media(max-width:380px){#views button{padding-inline:7px}}
+#runLog{line-height:1.4}
+#runLog p{margin:0 0 9px;font-size:12px;color:var(--dim)}
+#runLog .runNotice{color:var(--warn)}
+#runLog ol{list-style:none;padding:0;margin:5px 0 12px}
+#runLog li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--border)}
+#runLog small{display:block;font-size:11.5px;color:var(--dim);margin-top:3px}
+#runLog strong{color:var(--teal)}
+#runLog .runActions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+#runLog .runReading{padding:10px;background:var(--soft);border-radius:9px;margin:9px 0}
+#runLog .runReading .runActions{margin-top:9px}
+#runLog label{display:block;flex:auto;font-size:12px;color:var(--dim)}
+#runLog select{display:block;width:100%;padding:7px;margin:4px 0 10px;background:var(--soft);color:var(--fg);border:1px solid #465258}
+#runLog #followLabel{display:flex;align-items:center;gap:5px;margin-bottom:12px}
+#runLog input{accent-color:var(--teal)}
+
+#eraDisclosure summary{font-size:14px;font-weight:600}
+#eraDisclosure .stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+#eraDisclosure .stats strong{font-size:16px;color:var(--fg);overflow-wrap:anywhere}
+
+/* Keep the live actions in the same place during an invalidation.
+   The native guard begins at 76 pt. Contain scrolling below the controls. */
+.launching #launcher:has(#liveList:not([hidden])){
+ position:fixed;inset:0;display:flex;flex-direction:column;overflow:hidden
+}
+#launcher:has(#liveList:not([hidden]))>.top{order:-2;min-height:27px;flex:none}
+#launcher:has(#liveList:not([hidden])) #liveTools{order:-1;min-height:27px;flex:none}
+#launcher:has(#liveList:not([hidden])) #summary{flex:none;line-height:16px}
+#liveList:not([hidden]){min-height:0;overflow:auto;overscroll-behavior:contain;flex:1}
+dialog:has(#liveCalculation){margin-top:84px;max-height:calc(100dvh - 96px)}
+/* SD is descriptive and always separate from H and the experimental rate. */
+.pointsSD{display:block;font-size:11px;line-height:14px;color:#b9c9cf;font-weight:450;white-space:normal}
+.pointsSD b,.liveRow .pointsSD b{display:inline;color:#99dfd3;font-weight:620;white-space:nowrap}
+.liveRow div:first-child{flex:1}
+.liveRow .pointsSD{margin-top:2px}
+#liveRows{max-height:max(100px,calc(100dvh - 385px))}
+.quickPlayer{flex:1;min-width:0;text-align:left}
+.quickPlayer .quickName{display:block;line-height:14px}
+.quickPlayer .pointsSD,.card .pointsSD{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10.5px;line-height:12px}
+/* Room for the fraction, Typical this round and W, and for Est while it is compared. */
+.compact .quickCard{min-height:40px}
+.compact .quickCard:has(.est){min-height:53px}
+.grid.card{min-height:60px}
+.body>.pointsSD{font-size:13px;line-height:1.45;margin:6px 0}
+
+/* Ladder book */
+.bookBanner{display:flex;gap:8px;align-items:flex-start;padding:7px 9px;margin:6px 0;background:var(--soft);border-radius:9px;font-size:12px;line-height:1.35}
+.bookBanner small{color:var(--dim)}
+.solvedFlag{color:#13241a;background:var(--accent);padding:1px 6px;border-radius:5px;letter-spacing:.04em}
+.nearMatch{color:var(--dim)}
+.bookTag{display:inline-block;margin-left:6px;padding:0 5px;border-radius:4px;font-size:10.5px;font-weight:650;vertical-align:1px}
+.bookTag.cleared{background:var(--accent);color:#13241a}
+.bookTag.missed{background:#4a2323;color:#ffb3a8}
+.bookTag.conflict{background:#372b1d;color:var(--warn)}
+.rescanTag{margin-left:6px;font-size:10.5px;font-weight:400;color:var(--dim)}
+.bookCards{display:grid;gap:6px;margin:8px 0}
+.bookCard{display:grid;grid-template-columns:1fr auto 64px;gap:6px;align-items:center}
+.bookCard small{color:var(--dim)}
+.bookCard .bookKnown{grid-column:1/-1;margin-top:-4px}
+
+/* Typical this round and W sit under H's fraction. H stays the headline. */
+.weighted{display:block;font-size:10.5px;line-height:12px;color:#b9c9cf;white-space:nowrap;font-variant-numeric:tabular-nums}
+.weighted.gold,.numeric small.weighted.gold,.liveRow small.weighted.gold,.pointsSD b.gold,.liveRow .pointsSD b.gold{color:var(--warn)}
+.weighted.realistic{font-size:10px;letter-spacing:-.15px}
+/* The hints move to a line of their own before any of them is cut off. */
+.liveRow div:first-child>small{white-space:normal}
+.liveRow .hints{white-space:nowrap}
+.quickSide{flex:none;display:flex;flex-direction:column;align-items:flex-end;text-align:right}
+.quickSide .matchedCount{line-height:13px}
+.quickSide .est{line-height:13px}
+/* Both are wider than their column. They run left, under Overall's two lines. */
+.grid .numeric:not(.head *){align-self:start;min-width:0}
+.grid .numeric small.weighted{display:flex;justify-content:flex-end}
+.stats.four,#eraDisclosure .stats.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:400px){.stats.four,#eraDisclosure .stats.four{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.allGames{color:var(--dim)}

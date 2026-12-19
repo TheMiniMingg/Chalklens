@@ -8,6 +8,21 @@ struct LiveCard: Codable {
     let era: Int
     let pid: Int?
     let ppg: Double?
+    // What the ladder book matches on one card: player, era, hints and PPG to
+    // 0.1. The PPG part is nil when it could not be read.
+    struct BookKey:Hashable {
+        let terms:String, ppg:Int?
+        // A PPG missing on this frame contradicts nothing. One that is read must
+        // equal the board's, so it never matches a board card without a PPG.
+        func shows(_ card:BookKey) -> Bool {terms==card.terms && (ppg==nil || ppg==card.ppg)}
+    }
+    var bookKey:BookKey? {
+        guard let pid else {return nil}
+        let terms="\(pid)/\(era)/\(pace)/\(defense)/\(minutes)"
+        guard let ppg else {return BookKey(terms:terms,ppg:nil)}
+        guard ppg.isFinite,abs(ppg)<1000 else {return nil}
+        return BookKey(terms:terms,ppg:Int((ppg*10).rounded()))
+    }
 }
 
 struct Mark: Codable {
@@ -17,6 +32,29 @@ struct Mark: Codable {
     var rate: Double?
     let line: Double
     var over, n: Int
+    var estimate: Double? = nil
+    var small: Bool? = nil
+    // Bottom of the printed name and top of the first hint row, when both were read.
+    var top: CGFloat? = nil, bottom: CGFloat? = nil
+    var validReading:Bool {
+        guard n>=0, n<=9_007_199_254_740_991, over>=0, over<=n else {return false}
+        if let estimate, n<3 || !estimate.isFinite || !(0...1).contains(estimate) {return false}
+        if n==0 {return rate==nil}
+        return reason==nil && rate==Double(over)/Double(n)
+    }
+    var displayedH:Int? {
+        guard validReading,let rate else {return nil}
+        // Match WebKit (100*rate).toFixed(1), including half-tenths.
+        // Fused subtraction preserves the side of the decimal midpoint.
+        let percent=100*rate, lower=Int(percent*10)
+        return lower + ((-Double(lower)-0.5).addingProduct(10,percent) >= 0 ? 1 : 0)
+    }
+    // The panel's rule for the star (Ladder.leastMatches): a card with fewer
+    // matched games keeps its counts, but is never the board's best or near it.
+    static let leastMatches=5
+    var rankedH:Int? {n>=Mark.leastMatches ? displayedH : nil}
+    var identity:String? {card.pid.map {"\($0)/\(card.era)"}}
+
 }
 
 // Apply only after the stream token is verified. Never reuse a prior
@@ -25,6 +63,8 @@ struct LiveBoard {
     private var round: Int?
     private var line: Double?
     private var hints=[String:LiveCard]()
+    private var scores=[String:Int]()
+    var bestH:Int? {scores.values.max()}
     private(set) var warning: String?
 
     mutating func accept(_ marks:[Mark], boxes:[[String:Any]]) -> [Mark] {
@@ -46,12 +86,14 @@ struct LiveBoard {
             return []
         }
         warning=nil
-        guard let target=marks.first?.line else {return []}
+        guard let target=marks.first?.line else {scores.removeAll();return []}
         guard (line == nil || line == target), marks.allSatisfy({$0.line == target}) else {
+            scores.removeAll()
             warning="Line changed · verify or reset"
             return []
         }
         var visible=[Mark]()
+        let duplicate=Set(Dictionary(grouping:marks.compactMap(\.identity),by:{$0}).filter{$0.value.count>1}.keys)
         for var mark in marks {
             let c=mark.card
             guard let pid=c.pid else {visible.append(mark);continue}
@@ -59,6 +101,7 @@ struct LiveBoard {
             if let old=hints[key] {
                 if c.pace != old.pace || c.defense != old.defense || c.minutes != old.minutes {
                     mark.rate=nil
+                    mark.estimate=nil
                     mark.over=0
                     mark.n=0
                     mark.reason="Check hints"
@@ -68,15 +111,129 @@ struct LiveBoard {
                 line=target
                 hints[key]=c
             }
+            if duplicate.contains(key) {
+                mark.n=0;mark.over=0;mark.rate=nil;mark.estimate=nil;mark.reason="Check hints"
+            }
+            scores[key]=mark.rankedH
             visible.append(mark)
         }
         return visible
     }
 }
 
+// One line: the rate, or its count when a rate would mislead. A solved card has
+// its tag on the same line. The width between OCR anchors can be much smaller
+// than the width of the card, and the height is the gap between its texts.
+@MainActor
+struct BadgeLayout {
+    let text: NSAttributedString
+    let tag: NSAttributedString?
+    let width, height: CGFloat
+    static let green=NSColor(srgbRed:0.30,green:0.95,blue:0.45,alpha:1)
+    static let dark=NSColor(srgbRed:0.05,green:0.12,blue:0.08,alpha:1)
+
+    static func value(_ mark:Mark) -> String {
+        guard mark.validReading else {return "Invalid"}
+        guard mark.rate != nil, mark.n > 0 else {
+            return ["0 matches":"0 games","History unavailable":"No log","No games":"No data","Check hints":"Hints?"][mark.reason ?? ""] ?? "Name?"
+        }
+        // A percentage of one to four games would look like a rating. Show the count.
+        if mark.over>0 && mark.over<mark.n, let h=mark.rankedH {return String(h/10)+"."+String(h%10)+"%"}
+        return "\(mark.over)/\(mark.n)"
+    }
+
+    static func make(_ mark:Mark, space:CGFloat, size:CGFloat, color:NSColor,
+                     room:CGFloat = .infinity, solved:Bool=false) -> BadgeLayout? {
+        guard space >= 32 else {return nil}
+        func fit(_ value:String,_ ink:NSColor,_ tag:String? = nil) -> BadgeLayout? {
+            let tag=tag.map {NSAttributedString(string:$0,attributes:[.foregroundColor:dark,
+                .font:NSFont.systemFont(ofSize:9,weight:.heavy)])}
+            let extra=tag.map {ceil($0.size().width)+4} ?? 0
+            let sizes=Array(stride(from:size,through:9,by:-0.5))+[CGFloat(9)]
+            // Narrower letters only where 9 points still do not fit.
+            let fonts=sizes.map {(NSFont.monospacedDigitSystemFont(ofSize:$0,weight:.bold),CGFloat(8))} +
+                [(NSFont.systemFont(ofSize:9,weight:.bold,width:.condensed),CGFloat(4)),
+                 (NSFont.systemFont(ofSize:9,weight:.bold,width:.compressed),CGFloat(3))]
+            for (font,edges) in fonts where font.pointSize==9 || font.capHeight+5<=room {
+                let text=NSAttributedString(string:value,attributes:[.foregroundColor:ink,.font:font])
+                let w=ceil(text.size().width)+extra
+                if w+edges<=space {
+                    return BadgeLayout(text:text,tag:tag,width:min(space,w+10),
+                        height:floor(min(ceil(text.size().height)+3,max(10,room))))
+                }
+            }
+            return nil
+        }
+        let value=value(mark)
+        if solved {
+            // Without room for either tag the whole badge turns green.
+            return fit(value,color,"SOLVED") ?? fit(value,color,"✓") ?? fit(value,dark) ?? fit("—",dark)
+        }
+        return fit(value,color) ?? fit("—",color)
+    }
+
+    func draw(in rect:NSRect) {
+        // Center the digits themselves, so a low badge never clips them.
+        func draw(_ line:NSAttributedString,_ x:CGFloat) {
+            let font=line.attribute(.font,at:0,effectiveRange:nil) as! NSFont
+            line.draw(at:NSPoint(x:x,y:rect.midY+font.capHeight/2-font.ascender))
+        }
+        let pill=tag.map {ceil($0.size().width)+2} ?? 0, extra=tag==nil ? 0 : pill+2
+        let x=rect.midX-(text.size().width+extra)/2
+        if let tag {
+            let h=min(13,rect.height-4)
+            BadgeLayout.green.setFill()
+            NSBezierPath(roundedRect:NSRect(x:x,y:rect.midY-h/2,width:pill,height:h),xRadius:3,yRadius:3).fill()
+            draw(tag,x+1)
+        }
+        draw(text,x+extra)
+    }
+}
+
 final class BadgeView: NSView {
     override var isFlipped: Bool { true }
-    var marks: [Mark] = [] { didSet { needsDisplay = true } }
+    var bestH:Int?
+    var emphasize=true { didSet {needsDisplay=true} }
+    enum Outline {case top, near}
+    // Yellow is the panel's ★ and teal its ◆: within 5.0 points of the best H.
+    func outline(_ mark:Mark) -> Outline? {
+        guard emphasize,let bestH,let h=mark.rankedH,bestH-h<=50,h<=bestH else {return nil}
+        return h==bestH ? .top : .near
+    }
+    // A solved answer belongs to one set of marks. Every clear or new frame
+    // replaces the marks, so it can never outlive the cards it was read from.
+    var marks: [Mark] = [] { didSet { solved=[]; needsDisplay = true } }
+    var solved=Set<LiveCard.BookKey>() { didSet { if solved != oldValue {needsDisplay=true} } }
+    func isSolved(_ mark:Mark) -> Bool {
+        guard mark.reason != "Check hints", let key=mark.card.bookKey else {return false}
+        return solved.contains(where:key.shows)
+    }
+    // The last board the ladder book confirmed, and its answer. New marks that
+    // all belong to that board keep the tag while the panel checks the frame,
+    // so it does not blink. One card without a name beside them is allowed for
+    // 3 frames in a row. Any other published frame forgets the board.
+    struct SolvedBoard {let round:Int, line:Double, cards:Set<LiveCard.BookKey>, answer:Set<LiveCard.BookKey>}
+    private(set) var confirmed:SolvedBoard?
+    private var unnamed=0
+    private func shows(_ board:SolvedBoard) -> Bool {
+        let named=marks.filter {$0.card.pid != nil}, blank=marks.count-named.count
+        guard !named.isEmpty,blank<=1,marks.count<=10,marks.allSatisfy({$0.line==board.line}),
+              named.allSatisfy({$0.reason != "Check hints" && $0.card.bookKey.map {board.cards.contains(where:$0.shows)}==true})
+        else {return false}
+        unnamed=blank==0 ? 0 : unnamed+1
+        return unnamed<=3
+    }
+    func showSolved(_ board:SolvedBoard) {
+        guard !marks.isEmpty,marks.allSatisfy({$0.line==board.line}) else {return}
+        confirmed=board.cards.count==10 && board.answer.isSubset(of:board.cards) ? board : nil
+        solved=board.answer
+    }
+    // Right after new marks, before they are drawn.
+    func keepSolved(round:Int) {
+        guard let board=confirmed else {return}
+        if board.round==round,shows(board) {solved=board.answer} else {confirmed=nil}
+    }
+    func forgetSolved() {confirmed=nil;solved=[]}
     var hint:String? { didSet {needsDisplay=true} }
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
@@ -93,44 +250,75 @@ final class BadgeView: NSView {
             }
         }
         for mark in marks {
-            let edge = mark.n>0 && (mark.over==mark.n || mark.over==0)
-            let color = mark.rate == nil ? NSColor.lightGray :
-                (mark.n < 10 || edge ? NSColor.systemOrange : NSColor(srgbRed: 0.75, green: 1, blue: 0.57, alpha: 1))
-            let fallback=["0 matches":"0 games","History unavailable":"No log","No games":"No data","Check hints":"Hints?"]
-            let fraction="\(mark.over)/\(mark.n)"
-            let text = mark.rate.map { edge ? fraction : String(format: "≈%.1f%%", 100 * $0) }
-                ?? fallback[mark.reason ?? ""] ?? "Name?"
-            let space = (mark.right - mark.left) * bounds.width
-            guard space >= 32 else { continue }
-            var size = min(18, max(10, mark.height * bounds.height * 1.08))
-            var style: [NSAttributedString.Key:Any] = [.foregroundColor:color]
-            var extent = CGSize.zero
-            repeat {
-                style[.font] = NSFont.monospacedDigitSystemFont(ofSize:size, weight:.bold)
-                extent = (text as NSString).size(withAttributes:style)
-                size -= 0.5
-            } while extent.width+9 > space && size>=9
-            guard extent.width+6 <= space else { continue }
-            let count = (edge ? "history" : fraction) as NSString
-            let labelStyle: [NSAttributedString.Key: Any] = [
-                .foregroundColor: NSColor.white, .font: NSFont.monospacedDigitSystemFont(ofSize:9,weight:.medium)]
-            let countSize = count.size(withAttributes:labelStyle)
-            let showCount = mark.n > 0 && countSize.width+6 <= space
-            let w = min(space,ceil(max(extent.width,showCount ? countSize.width : 0))+11)
-            let h = ceil(extent.height)+3 + (showCount ? ceil(countSize.height) : 0)
-            let rect = NSRect(x:(mark.right*bounds.width-w).rounded(),y:(mark.y*bounds.height-h/2).rounded(),
-                              width:w,height:h)
-            guard bounds.contains(rect) else { continue }
-            let bubble = NSBezierPath(roundedRect:rect,xRadius:min(8,h/2),yRadius:min(8,h/2))
-            NSColor(srgbRed:0.057,green:0.106,blue:0.088,alpha:0.98).setFill()
+            guard let (rect,layout,color)=badge(mark) else {continue}
+            let outline=outline(mark), line=outline==nil ? 0.8 : 2.5
+            // The outline stays inside the badge, clear of the name and the hints.
+            let bubble = NSBezierPath(roundedRect:rect.insetBy(dx:line/2,dy:line/2),
+                                      xRadius:min(8,rect.height/2),yRadius:min(8,rect.height/2))
+            (isSolved(mark) && layout.tag==nil ? BadgeLayout.green :
+                NSColor(srgbRed:0.057,green:0.106,blue:0.088,alpha:0.98)).setFill()
             bubble.fill()
-            color.withAlphaComponent(0.68).setStroke()
-            bubble.lineWidth=0.8
-            bubble.stroke()
-            (text as NSString).draw(at:NSPoint(x:rect.midX-extent.width/2,y:rect.minY+1),withAttributes:style)
-            if showCount {
-                count.draw(at:NSPoint(x:rect.midX-countSize.width/2,y:rect.maxY-countSize.height-1),withAttributes:labelStyle)
+            switch outline {
+            case .top: NSColor.systemYellow.setStroke()
+            case .near: NSColor.systemTeal.setStroke()
+            case nil: color.withAlphaComponent(0.68).setStroke()
             }
+            bubble.lineWidth=line
+            bubble.stroke()
+            layout.draw(in:rect)
+        }
+    }
+    // Beside the years, inside the gap from the name to the first hint row. On
+    // the line of the years when the frame does not give that gap.
+    func badge(_ mark:Mark) -> (rect:NSRect,layout:BadgeLayout,color:NSColor)? {
+        let edge = mark.n>0 && (mark.over==mark.n || mark.over==0)
+        let color = mark.rate == nil ? NSColor.lightGray :
+            (mark.n < 10 || edge ? NSColor.systemOrange : NSColor(srgbRed: 0.75, green: 1, blue: 0.57, alpha: 1))
+        let space = mark.right*bounds.width - mark.left*bounds.width
+        let size = min(18, max(10, mark.height * bounds.height * 1.08))
+        var middle=mark.y*bounds.height, room=CGFloat.infinity
+        if let top=mark.top, let bottom=mark.bottom, bottom>top {
+            middle=(top+bottom)/2*bounds.height
+            room=(bottom-top)*bounds.height-2
+        }
+        guard let layout=BadgeLayout.make(mark,space:space,size:size,color:color,room:room,solved:isSolved(mark)) else {return nil}
+        let rect = NSRect(x:mark.right*bounds.width-layout.width,y:(middle-layout.height/2).rounded(),
+                          width:layout.width,height:layout.height)
+        return bounds.contains(rect) ? (rect,layout,color) : nil
+    }
+}
+
+// One accepted set of marks can expose one set of results in WebKit.
+// An animated menu, a failed read or more motion before the next result
+// must not restart the shield or supersede its pending acknowledgement.
+struct LivePresentation {
+    private(set) var generation = 0
+    private(set) var exposed = false
+    mutating func publish(hasMarks:Bool) {
+        if hasMarks {exposed=true}
+    }
+    mutating func invalidate() -> Int? {
+        guard exposed else {return nil}
+        exposed=false
+        generation+=1
+        return generation
+    }
+    mutating func stop() {exposed=false}
+}
+
+// Opt-in local QA only. Fixed event categories, never pixels, OCR strings,
+// identities or evaluations. No files. Keep I/O off the capture and main queues.
+final class LiveTrace {
+    static let active:LiveTrace? = CommandLine.arguments.contains("--lens-live-trace") ? LiveTrace():nil
+    private let lock=NSLock()
+    private let writer=DispatchQueue(label:"design.minime.chalklens.trace")
+    private var remaining=180
+    func note(_ tag:String) {
+        lock.withLock {
+            guard remaining>0 else {return}
+            remaining-=1
+            let line="Lens \(DispatchTime.now().uptimeNanoseconds/1_000_000)ms \(tag)\n"
+            writer.async {try? FileHandle.standardError.write(contentsOf:Data(line.utf8))}
         }
     }
 }
@@ -140,17 +328,42 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate {
     let queue = DispatchQueue(label:"design.minime.chalklens.video",qos:.userInitiated)
     private var previous = [UInt8]()
     private var previousSize = CGSize.zero
+    // A pixel buffer proves stream activity only. Never infer that the
+    // upstream board is current, or renew from a timer or an idle status.
+    static let maxGap:Duration = .seconds(15)
+    private var previousPixel:ContinuousClock.Instant?
+    private let received:(ContinuousClock.Instant)->Void
 
     // Compare against the last frame submitted for OCR, not the frame just
     // before this one. On this dark board, text and digits are bright. Ignore
     // dark pulses and tiny surface noise but catch even a single changed digit.
-    private static func sameBoard(_ pixels:[UInt8], _ reference:[UInt8]) -> Bool {
+    private static let width=216, height=360
+    // The fixed button bar (SUBMIT, CASH OUT) has a looping shine and holds no
+    // card, line or hint. Any change of the board itself also shows above it.
+    // The shine fills rows 327..<352 in the recordings. The margin allows for a
+    // layout that sits up to 6 rows higher or lower.
+    static let buttons=320..<360
+    // Suppress redraw only in one OCR-confirmed top-right clock. The
+    // previously masked corner also contained instructions and prices.
+    // The clock stays put between frames, so keep it until the next reading.
+    private var clock:CGRect?
+    func setClock(_ boxes:[[String:Any]],token:Int) {
+        let timer=Reader.clock(in:boxes).map { match in
+            let box=match.rect
+            return CGRect(x:box.minX*CGFloat(Self.width),y:box.minY*CGFloat(Self.height),
+                          width:box.width*CGFloat(Self.width),height:box.height*CGFloat(Self.height))
+                .insetBy(dx:-2,dy:-2)
+        }
+        lock.withLock {if token==serial {clock=timer}}
+    }
+    private static func sameBoard(_ pixels:[UInt8], _ reference:[UInt8],clock:CGRect?) -> Bool {
         guard pixels.count == reference.count else {return false}
         if pixels == reference {return true}
         var differences=0
-        for i in pixels.indices {
+        for i in pixels.indices where !buttons.contains(i/width) {
             let a=pixels[i], b=reference[i]
             if max(a,b)>=90 && abs(Int(a)-Int(b))>=16 {
+                if let clock,clock.contains(CGPoint(x:i%width,y:i/width)) {continue}
                 differences+=1
                 if differences>=3 {return false}
             }
@@ -160,13 +373,26 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate {
     // A newer frame can reach the stream queue while the main thread is
     // scoring the previous one. Invalidate its token before copying pixels.
     private let lock=NSLock()
+    #if STABILITY_CHECK
+    private var buffers=0
+    var observed:Int {lock.withLock { buffers }}
+    #endif
     private var serial=0
     var stamp: Int { lock.withLock { serial } }
-    private func advance() -> Int { lock.withLock { serial+=1; return serial } }
+    private let invalidate:(ContinuousClock.Instant)->Void
+    private func advance() -> Int {
+        let token=lock.withLock { serial+=1;return serial }
+        invalidate(.now)
+        return token
+    }
     private let deliver: (CGImage?, Int) -> Void
     private let ended: (Error) -> Void
 
-    init(deliver:@escaping (CGImage?, Int) -> Void, ended:@escaping (Error) -> Void) {
+    init(received:@escaping (ContinuousClock.Instant)->Void,
+         invalidate:@escaping (ContinuousClock.Instant)->Void,
+         deliver:@escaping (CGImage?, Int) -> Void, ended:@escaping (Error) -> Void) {
+        self.received=received
+        self.invalidate=invalidate
         self.deliver=deliver
         self.ended=ended
     }
@@ -186,21 +412,51 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate {
         guard VTCreateCGImageFromCVPixelBuffer(pixels,options:nil,imageOut:&image)==noErr, let image else {
             previous=[]; deliver(nil,advance()); return
         }
-        // Ignore the countdown in the top-right corner. A card, line or scroll
-        // change invalidates the old badges before starting another OCR pass.
-        let w=216,h=360
+        acceptImage(image)
+    }
+
+    // Window creation or a transition can produce placeholder surfaces.
+    // These are below Vision's minimum size and supply no freshness.
+    static func usable(_ image:CGImage) -> Bool {image.width>2 && image.height>2}
+    func acceptImage(_ image:CGImage) {
+        guard Self.usable(image) else {previous=[];deliver(nil,advance());return}
+        let w=Self.width,h=Self.height
         var thumb=[UInt8](repeating:0,count:w*h)
         thumb.withUnsafeMutableBytes { bytes in
             let ctx=CGContext(data:bytes.baseAddress,width:w,height:h,bitsPerComponent:8,bytesPerRow:w,
                               space:CGColorSpaceCreateDeviceGray(),bitmapInfo:0)
             ctx?.interpolationQuality = .low
             ctx?.draw(image,in:CGRect(x:0,y:0,width:w,height:h))
-            ctx?.setFillColor(gray:0,alpha:1)
-            ctx?.fill(CGRect(x:150,y:294,width:66,height:66))
+
         }
         let size=CGSize(width:image.width,height:image.height)
-        if size==previousSize && Self.sameBoard(thumb,previous) {return}
+        #if STABILITY_CHECK
+        lock.withLock {buffers+=1}
+        #endif
+        let now=ContinuousClock.now
+        if let previousPixel, now-previousPixel >= Self.maxGap {previous=[]}
+        previousPixel=now
+        received(now)
+        let timer=lock.withLock {clock}
+        if size==previousSize && Self.sameBoard(thumb,previous,clock:timer) {
+            if let trace=LiveTrace.active,timer != nil,!Self.sameBoard(thumb,previous,clock:nil) {
+                trace.note("clock-only suppressed token=\(stamp)")
+            }
+            return
+        }
         let token=advance()
+        if let trace=LiveTrace.active {
+            let reason=previous.isEmpty ? "start/gap" : (size==previousSize ? "pixels":"resize")
+            var bands=[0,0,0,0]
+            if previous.count==thumb.count {
+                for k in thumb.indices {
+                    guard max(thumb[k],previous[k])>=90,abs(Int(thumb[k])-Int(previous[k]))>=16 else {continue}
+                    let y=k/w
+                    bands[y<65 ? (k%w>=147 ? 0:1):(y<180 ? 2:3)]+=1
+                }
+            }
+            trace.note("change token=\(token) reason=\(reason) clockMask=\(timer != nil) pixelCounts=\(bands)")
+        }
         // A captured CGImage may still reference a reusable stream surface.
         // Detach changed frames before passing them to the slower Vision queue.
         guard let context=CGContext(data:nil,width:image.width,height:image.height,
@@ -224,6 +480,25 @@ final class Overlay {
     private let view=BadgeView()
     private var stream: SCStream?
     private var frames: Frames?
+    #if STABILITY_CHECK
+    var frameCounts:(Int,Int) {(frames?.observed ?? 0,frames?.stamp ?? 0)}
+    var lastImage:ContinuousClock.Instant? {lastPixel}
+    func injectPlaceholder() {
+        guard let frames else {return}
+        frames.queue.async {
+            let ctx=CGContext(data:nil,width:2,height:2,bitsPerComponent:8,bytesPerRow:0,
+                space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue)!
+            frames.acceptImage(ctx.makeImage()!)
+        }
+    }
+    func suspendDelivery(_ suspend:Bool) throws {
+        guard let stream, let frames else {throw CocoaError(.fileNoSuchFile)}
+        if suspend {try stream.removeStreamOutput(frames,type:.screen)}
+        else {try stream.addStreamOutput(frames,type:.screen,sampleHandlerQueue:frames.queue)}
+    }
+    #endif
+    private var lastPixel:ContinuousClock.Instant?
+    private var waitingForCards=false
     private var timer: Timer?
     private var watcher: Task<Void,Never>?
     private var activity: NSObjectProtocol?
@@ -234,6 +509,7 @@ final class Overlay {
     private var revision=0
     private var submitted=0
     private var worker: Task<Void,Never>?
+    private var clockRecovery: Task<Void,Never>?
     private var latest: CGImage?
     private var stopped=false
     private var board=LiveBoard()
@@ -244,6 +520,13 @@ final class Overlay {
     #endif
     // Publish only frames that survived the revision/connection checks.
     var accepted: (([Mark], [[String:Any]]) -> Void)?
+    var invalidated:(()->Void)?
+    var interrupted:(()->Void)?
+    #if STABILITY_CHECK
+    private(set) var detected:ContinuousClock.Instant?
+    private(set) var clearedAt:ContinuousClock.Instant?
+    var badgeCount:Int {view.marks.count}
+    #endif
     private let report: (String,Bool) -> Void
     private let analyze: Read
     private let isForeground: (pid_t) -> Bool
@@ -300,7 +583,8 @@ final class Overlay {
                         let window=try await locate()
                         self.clearTimeout()
                         guard !self.stopped && !Task.isCancelled else {return}
-                        if let window {try await self.start(window)}
+                        if let window, ChalkboardWindow.visibleFrame(id:window.windowID,
+                            owner:window.owningApplication?.processID) != nil {try await self.start(window)}
                         failures=0
                     } catch {
                         guard !self.stopped && !Task.isCancelled else {return}
@@ -343,8 +627,8 @@ final class Overlay {
         activity=nil
     }
 
-    // An idle window only sends one frame. Time out a pending operation,
-    // never an already-read board that happens to be stationary.
+    // Pending operations have separate deadlines. A healthy stream can
+    // deliver unchanged pixels without scheduling another OCR operation.
     private func watch(_ reason:String, seconds:Int=15) {
         timeout?.cancel()
         timeout=Task { [weak self] in
@@ -372,13 +656,16 @@ final class Overlay {
         snapshot=nil
         timer?.invalidate()
         timer=nil
+        lastPixel=nil
         targetID=nil
         owner=nil
         if let stream {Task {try? await stream.stopCapture()}}
         stream=nil
         frames=nil
         board=LiveBoard()
+        invalidated?()
         changed(nil)
+        interrupted?()
         accepted?([],[])
         waiting()
     }
@@ -388,7 +675,7 @@ final class Overlay {
         guard !stopped, watcher == nil, stream == nil else {return}
         isPickedWindow=true
         do {
-            try await start(choice.filter, id:choice.id, pid:choice.pid, frame:choice.bounds)
+            try await start(choice.filter, id:choice.id, pid:choice.pid)
         } catch {
             if !stopped && !handleStop(error) {exit("Could not start the shared window. " + error.localizedDescription)}
         }
@@ -396,22 +683,23 @@ final class Overlay {
 
     private func start(_ window:SCWindow) async throws {
         try await start(SCContentFilter(desktopIndependentWindow:window), id:window.windowID,
-                        pid:window.owningApplication?.processID, frame:window.frame)
+                        pid:window.owningApplication?.processID)
     }
 
-    private func start(_ filter:SCContentFilter, id:CGWindowID, pid:pid_t?, frame:CGRect) async throws {
+    private func start(_ filter:SCContentFilter, id:CGWindowID, pid:pid_t?) async throws {
+        guard let source=ChalkboardWindow.visibleFrame(id:id,owner:pid) else {disconnect();return}
         let current=UUID()
         connection=current
         targetID=id
-        owner=pid
+        owner=source.pid
         watch("Chalkboard sent no readable frames. Bring it to the front and reconnect.")
         report("Found Chalkboard. Waiting for the first frame…",false)
         item?.button?.title="◼ Lens · Connecting"
         item?.button?.toolTip="Click to stop historical rates"
         let cfg=SCStreamConfiguration()
         let scale=min(3,max(2,CGFloat(filter.pointPixelScale)))
-        cfg.width=max(2,Int(frame.width*scale))
-        cfg.height=max(2,Int(frame.height*scale))
+        cfg.width=max(3,Int(source.frame.width*scale))
+        cfg.height=max(3,Int(source.frame.height*scale))
         cfg.preservesAspectRatio=false
         cfg.scalesToFit=true
         cfg.showsCursor=false
@@ -422,9 +710,32 @@ final class Overlay {
         cfg.minimumFrameInterval=CMTime(value:1,timescale:24)
         cfg.queueDepth=4
         submitted=0
-        let sink=Frames(deliver:{ [weak self] image,token in
+        waitingForCards=false
+        let sink=Frames(received:{ [weak self] instant in
             DispatchQueue.main.async {
-                guard let self,self.connection==current else {return}
+                guard let self,!self.stopped,self.connection==current else {return}
+                self.expireIfSilent(at:instant)
+                self.lastPixel=instant
+            }
+        },invalidate:{ [weak self] instant in
+            // Enqueue before copying a full-resolution image. Never wait
+            // for debounce, Vision, scoring, or a change of status text.
+            DispatchQueue.main.async {
+                guard let self,!self.stopped,self.connection==current else {return}
+                self.revision+=1
+                self.latest=nil
+                self.view.marks=[]
+                self.view.hint=nil
+                if self.panel.isVisible {self.panel.orderOut(nil)}
+                self.invalidated?()
+                #if STABILITY_CHECK
+                self.detected=instant
+                self.clearedAt = .now
+                #endif
+            }
+        },deliver:{ [weak self] image,token in
+            DispatchQueue.main.async {
+                guard let self,!self.stopped,self.connection==current,self.frames?.stamp==token else {return}
                 self.submitted=token
                 self.changed(image)
             }
@@ -445,6 +756,7 @@ final class Overlay {
         activity=ProcessInfo.processInfo.beginActivity(options:.userInitiatedAllowingIdleSystemSleep,
                                                        reason:"Show player estimates while Chalkboard is visible")
         track()
+        guard !stopped,connection==current else {return}
         // Some windows are already idle when the stream starts. Seed just
         // that window once, and discard the result if newer pixels arrived.
         snapshot={try await SCScreenshotManager.captureImage(contentFilter:filter,configuration:cfg)}
@@ -462,6 +774,8 @@ final class Overlay {
             let seed=try? await snapshot()
             guard !Task.isCancelled,current==self.connection,self.revision==first,
                   self.frames?.stamp==token,let seed else {return}
+            guard Frames.usable(seed) else {self.changed(nil);return}
+            self.lastPixel = .now
             self.changed(seed)
         }
     }
@@ -520,10 +834,32 @@ final class Overlay {
     }
 
     private func track() {
-        timer=Timer.scheduledTimer(withTimeInterval:0.10,repeats:true){[weak self] _ in
+        let tick=Timer(timeInterval:0.10,repeats:true){[weak self] _ in
             Task { @MainActor in self?.position() }
         }
+        timer=tick
+        RunLoop.main.add(tick,forMode:.common)
         position()
+    }
+
+    // Check on the position timer, before publication, and when a buffer
+    // arrives after a gap (including wake). Never carry the old batch into
+    // a resumed stream, even if the pixels are identical.
+    private func expireIfSilent(at now:ContinuousClock.Instant = .now) {
+        guard let lastPixel, now-lastPixel >= Frames.maxGap else {return}
+        self.lastPixel=nil
+        revision+=1
+        latest=nil
+        board=LiveBoard()
+        view.marks=[]
+        view.hint=nil
+        panel.orderOut(nil)
+        invalidated?()
+        interrupted?()
+        accepted?([],[])
+        waitingForCards=false
+        report("Stream stale · no image for 15s · reset or rescan",false)
+        item?.button?.title="◼ Lens · Stale"
     }
 
     private func position() {
@@ -534,31 +870,15 @@ final class Overlay {
             return
         } else {
             guard let id=targetID else {return}
-            if let frames, submitted != frames.stamp {
+            expireIfSilent()
+            // Check source loss even while newer frames queue or a different
+            // app has focus. Covering the window alone leaves it connected.
+            guard let source=ChalkboardWindow.visibleFrame(id:id,owner:owner) else {disconnect();return}
+            if submitted != frames?.stamp || !isForeground(source.pid) {
                 if panel.isVisible {panel.orderOut(nil)}
                 return
             }
-            guard let top=NSScreen.screens.first?.frame.maxY,
-                  let rows=CGWindowListCopyWindowInfo(.optionIncludingWindow,id) as? [[String:Any]],
-                  let info=rows.first, let rect=info[kCGWindowBounds as String] as? NSDictionary,
-                  let r=CGRect(dictionaryRepresentation:rect) else {disconnect();return}
-            let pid=(info[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value ?? owner
-            if let owner,pid != owner {disconnect();return}
-            // An ordered-out window can survive after the app opens a
-            // replacement. Release it so the new window can be found.
-            if isPickedWindow && info[kCGWindowIsOnscreen as String] as? Bool != true {
-                panel.orderOut(nil)
-                return
-            }
-            guard let pid, pid>0, info[kCGWindowIsOnscreen as String] as? Bool == true else {
-                disconnect()
-                return
-            }
-            guard isForeground(pid) else {
-                if panel.isVisible {panel.orderOut(nil)}
-                return
-            }
-            frame=NSRect(x:r.minX,y:top-r.maxY,width:r.width,height:r.height)
+            frame=source.frame
         }
         guard !view.marks.isEmpty || view.hint != nil else {if panel.isVisible {panel.orderOut(nil)};return}
         if frame != panel.frame {panel.setFrame(frame,display:true)}
@@ -575,19 +895,25 @@ final class Overlay {
         #if STREAM_CHECK
         diagnostic="frame \(revision) · \(image?.width ?? 0) px"
         #endif
-        // Never leave percentages over a changed board. A non-numeric
-        // status can stay visible while the next frame is being processed.
+        // Hide the badges immediately. Idle status lives in the controls.
         view.marks=[]
         view.hint=nil
-        if panel.isVisible && view.hint == nil {panel.orderOut(nil)}
-        if demo == nil && targetID != nil && view.hint == nil {
+        if panel.isVisible {panel.orderOut(nil)}
+        if demo == nil && targetID != nil {
             if image == nil {
+                waitingForCards=false
                 item?.button?.title="◼ Lens · Paused"
                 report("Waiting for a readable frame from Chalkboard.",false)
-            } else {
-                item?.button?.title="◼ Lens · Reading"
-                report("Connected · Reading Chalkboard…",false)
+            } else if !waitingForCards {
+                waitingForCards=true
+                item?.button?.title="◼ Lens · Connected"
+                report("Connected · Waiting for cards",false)
             }
+        }
+        if image == nil, targetID != nil {
+            board=LiveBoard()
+            interrupted?()
+            accepted?([],[])
         }
         if image == nil, targetID != nil, timeout == nil {
             watch("Chalkboard stopped sending readable frames. Bring it to the front and reconnect.")
@@ -632,9 +958,14 @@ final class Overlay {
                     #endif
                     guard !self.stopped,link==self.connection else {continue}
                     self.demo?.title="Chalk Lens · Calculating…"
-                    if let frames=self.frames, token != frames.stamp {continue}
+                    if let frames=self.frames {
+                        guard token==frames.stamp, key==self.revision else {continue}
+                        // Do not wait for the scoring model or on-demand lookup.
+                        // Clock-only ticks can otherwise cancel that very lookup.
+                        frames.setClock(boxes,token:token)
+                    }
                     var marks=try await self.analyze(boxes)
-                    var acceptedBoxes=boxes
+                    let acceptedBoxes:[[String:Any]]
                     // A static board may never send a second frame. Re-read
                     // the SAME pixels once at a larger scale if Vision missed
                     // the line or hints. No new capture or permission request.
@@ -642,34 +973,56 @@ final class Overlay {
                        Reader.hint(for:boxes)=="Show names, years and all hints",
                        let enlarged=await Reader.magnifiedRead(frame),key==self.revision,
                        !self.stopped, link==self.connection {
+                        acceptedBoxes=Reader.retryEvidence(boxes,enlarged)
+                        self.frames?.setClock(acceptedBoxes,token:token)
                         marks=try await self.analyze(enlarged)
-                        acceptedBoxes=enlarged
-                    }
+                    } else {acceptedBoxes=boxes}
                     guard !self.stopped,link==self.connection else {continue}
                     self.clearTimeout()
                     if self.latest == nil && key != self.revision && self.targetID != nil && self.view.hint == nil {
                         self.watch("Chalkboard stopped sending readable frames. Bring it to the front and reconnect.")
                     }
-                    // If another substantially different frame arrived during
-                    // recognition, only a status is safe. Never reuse scores.
-                    if key != self.revision {
-                        guard self.demo == nil, self.latest != nil else {continue}
-                        let hint=marks.isEmpty ? (boxes.isEmpty ? "No text detected" : "Waiting for line and cards")
-                                              : "Waiting for steady cards"
-                        self.showHint(hint)
-                        self.position()
-                        continue
-                    }
+                    // No overlay or message from superseded recognition.
+                    guard key==self.revision else {continue}
                     guard self.frames == nil || self.frames?.stamp == token else {continue}
-                    if self.demo == nil {marks=self.board.accept(marks,boxes:acceptedBoxes)}
+                    self.expireIfSilent()
+                    guard key==self.revision else {continue}
+                    if self.demo == nil {
+                        // The window can move while Vision or scoring runs.
+                        guard let id=self.targetID,ChalkboardWindow.visibleFrame(id:id,owner:self.owner) != nil
+                            else {self.disconnect();continue}
+                        marks=self.board.accept(marks,boxes:acceptedBoxes)
+                        if !marks.isEmpty,Reader.clock(in:acceptedBoxes)==nil,
+                           let frames=self.frames,self.clockRecovery==nil {
+                            // Only a confirmed board can request the small fallback.
+                            // Do not delay showing it or queue multiple crop reads.
+                            self.clockRecovery=Task { [weak self,weak frames] in
+                                defer {self?.clockRecovery=nil}
+                                guard let evidence=await Reader.isolatedClock(frame,whole:acceptedBoxes),
+                                      let self,!self.stopped,self.connection==link,self.revision==key,
+                                      let frames,frames.stamp==token else {return}
+                                frames.setClock(evidence,token:token)
+                                LiveTrace.active?.note("isolated clock token=\(token)")
+                            }
+                        }
+                    }
                     self.view.hint=nil
+                    self.view.bestH=self.demo == nil ? self.board.bestH : marks.compactMap(\.rankedH).max()
                     self.view.marks=marks
                     if self.demo == nil {
-                        self.accepted?(marks,acceptedBoxes)
+                        if self.board.warning?.hasPrefix("Extra card")==true {
+                            self.accepted?([],[])
+                        } else {
+                            self.accepted?(marks,acceptedBoxes)
+                        }
                         let count=marks.compactMap { $0.rate }.count
                         if marks.isEmpty {
-                            self.showHint(self.board.warning ?? Reader.hint(for:acceptedBoxes))
+                            let hint=Reader.hint(for:acceptedBoxes)
+                            // Ordinary idle frames share one quiet state. Keep result
+                            // receipts and warnings available in the controls.
+                            self.showHint(self.board.warning ?? (hint.hasPrefix("Results") ? hint : "Waiting for cards"))
                         } else {
+                            self.waitingForCards=false
                             let line = String(format:"%g",marks[0].line)
                             let state=count==0 ? "Connected · Check the cards below" :
                                 "Connected · " + String(count) + (count==1 ? " rate" : " rates") + " over " + line
@@ -690,13 +1043,29 @@ final class Overlay {
         }
     }
     private func showHint(_ hint:String) {
-        let label="Lens · " + hint
-        if view.hint != label {view.hint=label}
+        // A source with no marks should never acquire a floating window
+        // just because OCR completed. Keep status in Lens itself.
+        view.hint=nil
+        if panel.isVisible {panel.orderOut(nil)}
+        #if STREAM_CHECK
+        diagnostic=hint
+        #endif
         let state="Connected · " + hint
         report(state,false)
         item?.button?.title="◼ Lens · Connected"
         panel.title="Chalk Lens · " + state
     }
+
+    func emphasizeHistory(_ on:Bool) {view.emphasize=on}
+
+    // Only for the marks on screen now, all on this line.
+    func showSolved(_ answer:[LiveCard],of board:[LiveCard],round:Int,line:Double) {
+        guard !stopped else {return}
+        view.showSolved(.init(round:round,line:line,cards:Set(board.compactMap(\.bookKey)),
+                              answer:Set(answer.compactMap(\.bookKey))))
+    }
+    func keepSolved(round:Int) {if !stopped {view.keepSolved(round:round)}}
+    func forgetSolved() {view.forgetSolved()}
 
     func resetBoard() {
         board=LiveBoard()
@@ -704,6 +1073,7 @@ final class Overlay {
         revision+=1
         latest=nil
         view.marks=[]
+        view.forgetSolved()
         showHint("Scroll to read the board")
         position()
         readIfIdle(after:100_000_000)

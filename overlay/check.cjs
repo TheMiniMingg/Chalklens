@@ -1,12 +1,14 @@
 const assert=require('node:assert/strict');
 const test=require('node:test');
 const C=require('./model.cjs');
-const {roster,boards,thresholds}=C.prepare(require('../build/overlay-data.json'));
+const corrected=require('./corrected.cjs');
+const payload=require('../build/overlay-data.json');
+const {roster,boards,thresholds}=C.prepare(payload);
 const sga={pid:1628983,name:'Shai Gilgeous-Alexander',era:2020,pace:'Med',defense:'Weak',minutes:'High'};
 test('SGA five-season boundaries use season end, not calendar year',()=>{
   const recent=C.analyze(roster,sga,17.5);
   const earlier=C.analyze(roster,{...sga,era:2015},17.5);
-  assert.deepEqual([recent.base.over,recent.base.n,recent.exact.over,recent.exact.n],[283,310,29,30]);
+  assert.deepEqual([recent.base.over,recent.base.n,recent.exact.over,recent.exact.n],[283,310,25,26]);
   assert.deepEqual([earlier.base.over,earlier.base.n,earlier.exact.over,earlier.exact.n],[52,152,9,16]);
   assert.deepEqual([recent.minutes.n,recent.withPace],[160,84]);
   assert.equal(C.analyze(roster,sga,17.5,'rs').base.n,310);
@@ -31,9 +33,8 @@ test('strict line clears, ties stay in denominator, estimates change with line',
   assert.ok(C.analyze(roster,sga,25.5).adjusted<C.analyze(roster,sga,17.5).adjusted);
 });
 test('recorded ten-card boards reproduce independent SQL counts in board order',()=>{
-  const {DatabaseSync}=require('node:sqlite');
-  const db=new DatabaseSync(require('node:path').join(__dirname,'../build/overlay.sqlite'),{readOnly:true});
-  const exact=db.prepare(`SELECT date,points FROM games WHERE phase='RS'
+  const db=corrected('overlay.sqlite');
+  const exact=db.prepare(`SELECT date,points FROM games WHERE phase='RS' AND seconds>=300
     AND player_id=? AND era=? AND pace=? AND defense=? AND minutes=? ORDER BY date DESC`);
   try {
     for(const b of Object.values(boards)) {
@@ -101,7 +102,7 @@ test('candidate games and opponents are independent of line, PPG and score',()=>
   const other=C.analyze(roster,{...sga,ppg:30},33.5);
   assert.deepEqual(r.games,other.games);
   assert.deepEqual(C.opponents(r.games).slice(0,3),[{opp:'DAL',n:5},{opp:'POR',n:4},{opp:'SAC',n:4}]);
-  assert.equal(C.spread(r.games).toFixed(3),'6.523');
+  assert.equal(C.spread(r.games).toFixed(3),'6.412');
   assert.equal(C.spread([r.games[0]]),null);
   assert.deepEqual(C.ranges(sga,thresholds[2020]),{minutes:'≥ 35',pace:'98.4 to < 103.5',defense:'≥ 112.6'});
   for(const g of r.games)assert.ok(g.secs>=2100 && g.paceValue>=98.4 && g.paceValue<103.5 && g.drtg>=112.6);
@@ -161,8 +162,16 @@ test('five two-column screenshots combine into ten cards without crossing the ce
     for(const [i,mark] of marks.entries()) {
       assert.ok(mark.left>i/2 && mark.right<=(i+1)/2 && mark.right-mark.left>.15);
       assert.equal(mark.rate,C.analyze(roster,boards[3].cards[2*j+i],15.5,'rs').exact.rate);
+      // The badge gets the gap from the bottom of the name to the top of the Pace row.
+      assert.deepEqual([mark.top,mark.bottom],[.55+.017,.61]);
     }
   }
+  const tall=pages[0].map(x=>x.t===boards[3].cards[0].name?{...x,h:.021}:x);
+  assert.deepEqual(C.overlayFrame(tall,roster,roster).marks.map(m=>m.top),[.55+.021,.55+.017]);
+  // A name read as one text with its years leaves no gap to measure.
+  const joined=pages[0].filter(x=>x.t!==boards[3].cards[0].name)
+    .map(x=>x.x<.1&&x.t.includes(' - ')?{...x,t:boards[3].cards[0].name+' '+x.t,w:.3}:x);
+  assert.deepEqual(C.overlayFrame(joined,roster,roster).marks.map(m=>m.top),[undefined,.55+.017]);
   const first=pages[0];
   for(const column of [0,1]) {
     const partial=first.filter(b=>!b.t.includes(' - ') || Math.floor(b.x*2)===column);
@@ -256,12 +265,11 @@ test('Lillard 2015–20 · each qualifying regular-season game counts once',()=>
 });
 
 test('all tracked player eras and all 27 hint cells agree with independent SQLite counts',()=>{
-  const {DatabaseSync}=require('node:sqlite');
-  const db=new DatabaseSync(require('node:path').join(__dirname,'../build/nba.sqlite'),{readOnly:true});
+  const db=corrected();
   try {
     const groups=new Map(db.prepare(`SELECT player_id,era,pace,defense,minutes,count(*) n,
         sum(points>17.5) clears, sum(points=18) ties, sum(points>18) high
-        FROM games WHERE phase='RS' GROUP BY 1,2,3,4,5`).all()
+        FROM games WHERE phase='RS' AND seconds>=300 GROUP BY 1,2,3,4,5`).all()
         .map(g=>[[g.player_id,g.era,g.pace,g.defense,g.minutes].join('/'),g]));
     for(const p of roster)for(const pace of C.bands.pace)for(const defense of C.bands.defense)for(const minutes of C.bands.minutes){
       const card={pid:p.id,name:p.name,era:p.era,pace,defense,minutes};
@@ -325,12 +333,12 @@ from pathlib import Path
 import json,sys
 print(json.dumps(lookup(Path('.'),json.load(open('build/history-index.json')),json.loads(sys.argv[1]))))`,
     JSON.stringify(keys)],{cwd:require('node:path').join(__dirname,'..')}));
-  const full=[...roster,...C.prepare({roster:extra}).roster];
+  const full=[...roster,...C.prepare({...payload,roster:extra}).roster];
   assert.equal(input.line,14.5);
   assert.deepEqual(input.cards.map(c=>{
     const {over,n}=C.analyze(full,c,input.line).exact;
     return [over,n];
-  }),[[3,6],[17,19],[12,15],[12,18],[10,11],[11,12],[23,28],[11,13],[16,20],[9,11]]);
+  }),[[5,8],[17,19],[16,19],[12,18],[10,11],[10,11],[21,26],[17,19],[16,20],[9,11]]);
   const b=(t,y,x=.07,w=.17)=>({t,x,y,w,h:.02});
   const clipped=[b('Line to beat 14.5',.1),b('2X',.31),b('2020 - 2025',.35),
     b('Pace Slow',.41),b('Opp Def Elite',.45),b('Minutes Med',.49)];
@@ -393,7 +401,7 @@ test('Kobe 2005–10: Dallas passes minutes and pace but misses the reconstructe
 test('Aldridge 2010–15: the 22-point Kings game is the one miss in 11/12',()=>{
   const card=C.readText('LaMarcus Aldridge 2010-15 Fast Weak High',roster).cards[0];
   const r=C.analyze(roster,card,22.5);
-  assert.deepEqual([r.base.n,r.exact.over,r.exact.n],[350,11,12]);
+  assert.deepEqual([r.base.n,r.exact.over,r.exact.n],[349,11,12]);
   assert.deepEqual(C.checkDate(r.player,card,'2014-04-09').excluded,[]);
   assert.deepEqual(r.games.filter(g=>g.points<=22.5).map(g=>[g.date,g.opp,g.points,g.secs]),
     [['2014-04-09','SAC',22,2225]]);

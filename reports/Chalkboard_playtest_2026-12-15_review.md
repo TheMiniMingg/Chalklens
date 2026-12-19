@@ -26,7 +26,7 @@ The playtester described choosing the first available cards for speed. I checked
 | Slot 1 in Rounds 2–8 | 36 of 38 single-pick rounds | 23/36 (63.9%) |
 | Slot 1 in Rounds 2–8, excluding the longest run | 30 of 31 single-pick rounds | 17/30 (56.7%) |
 
-All eight picks across the first seven rounds of the longest run cleared. In the second recording, the Round 8 board opens around 25:08. Chris Paul was first and briefly selected. The final choice was Paul Pierce in slot 6. Around 25:41 the winners panel lists four players in slots 5, 8, 4 and 3. Neither Paul nor Pierce appears. The displayed results indicate that keeping the first card would also have missed 22.5. Paul's exact score was hidden.
+All eight picks across the first seven rounds of the longest run cleared. In the second recording, the Round 8 board opens around 25:08. Chris Paul was first and briefly selected. The final choice was Paul Pierce in slot 6. Around 25:41 the winners panel lists four players in slots 5, 8, 4 and 3. Paul Pierce’s own result shows 17 against 22.5. Chris Paul’s score and outcome are unknown. Absence from the winners panel cannot establish what would have happened with the first card.
 
 The two later-round exceptions were Allen Iverson in slot 2 and Paul Pierce in slot 6. Both missed. With only two exceptions and incomplete results for the other cards, this playtest provides a baseline for fast selection. It cannot establish a first-slot advantage. The hint comparisons below describe the cards selected under this approach.
 

@@ -1,4 +1,5 @@
 // Compile factual game records. No credentials, live board access or contest actions.
+import {fields, shootingSeason, saveShooting} from './shooting.mjs'
 import {parquetReadObjects} from 'hyparquet'
 import {zstdDecompressSync, gzipSync} from 'node:zlib'
 import {createHash} from 'node:crypto'
@@ -41,7 +42,7 @@ async function season(year){
     &&t.measure_type==='advanced'&&t.per_mode==='pergame').map(t=>[t.team_id,t.def_rating]))
   const teams=Map.groupBy((await read('team_boxscores',year)).filter(t=>dates.has(t.game_id)),t=>t.game_id)
   const players=Map.groupBy(await read('player_boxscores',year,'player_boxscores',
-    ['game_id','person_id','first_name','family_name','team_id','minutes','points','comment']),p=>p.game_id)
+    ['game_id','person_id','first_name','family_name','team_id','minutes','points','comment','team_tricode',...fields]),p=>p.game_id)
   const last=new Map()
   {
     const lineups=await read('game_lineups',year,'nba_lineups')
@@ -91,7 +92,9 @@ async function season(year){
     games.push(game)
   }
   console.log(year,games.length,counts,issues.length,issues.slice(0,3))
-  return {year,counts,issues,names,games}
+  const snapshot=subset({year,counts,issues,names,games})
+  shooting.push(shootingSeason(snapshot,players,hashes))
+  return snapshot
 }
 
 // League-wide inputs are needed to validate team totals. Keep only roster lines.
@@ -114,12 +117,12 @@ function subset(source){
   }
   return {year,counts,issues,names,games}
 }
-const selected=[]
+const selected=[], shooting=[]
 const requested=new Set(active.map(p=>p.player_id+'/'+p.era))
 assert.equal(requested.size,active.length,'Duplicate player-era in roster')
 const found=new Set()
 for(let year=2001;year<=2025;year++){
-  const snapshot=subset(await season(year))
+  const snapshot=await season(year)
   assert(snapshot.issues.every(issue=>issue[1]==='unscored schedule row'),year+' inconsistent final team scores')
   for(const id of Object.keys(snapshot.names))found.add(id+'/'+(Math.floor((year-1)/5)*5))
   selected.push(snapshot)
@@ -128,3 +131,4 @@ assert.deepEqual(found,requested,'Missing player-era in source data')
 const temp='history/.roster-'+process.pid+'.tmp'
 fs.writeFileSync(temp,gzipSync(JSON.stringify(selected),{level:9}),{flag:'wx'})
 fs.renameSync(temp,'history/roster.json.gz')
+saveShooting(shooting)

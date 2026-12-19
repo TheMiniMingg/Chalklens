@@ -1,0 +1,680 @@
+from concurrent.futures import ThreadPoolExecutor
+import json
+import os
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import unittest
+from overlay import ladder_book as book
+
+PLAYERS = [(201, 'Andrea Bargnani', 2010, 17.1, 'Slow', 'Med', 'High'), (202, 'David Lee', 2010, 16.8, 'Slow', 'Avg', 'High'),
+           (203, 'LeBron James', 2020, 26.7, 'Med', 'Weak', 'High'), (204, "De'Aaron Fox", 2020, 24.8, 'Fast', 'Elite', 'Med'),
+           (205, 'P5', 2015, 12.0, 'Fast', 'Avg', 'Low'), (206, 'P6', 2005, 14.0, 'Med', 'Avg', 'Med'),
+           (207, 'P7', 2000, 15.0, 'Slow', 'Weak', 'Low'), (208, 'P8', 2000, 19.0, 'Med', 'Elite', 'High'),
+           (209, 'P9', 2015, 21.0, 'Fast', 'Weak', 'Med'), (210, 'P10', 2005, 11.0, 'Slow', 'Avg', 'Low')]
+
+
+def board(rnd, line=16.5, shift=0, players=PLAYERS):
+    cards = [dict(pid=p + shift, name=n, era=e, ppg=g, pace=a, defense=d, minutes=m) for p, n, e, g, a, d, m in players]
+    return dict(round=rnd, line=line, ordered=True, cards=cards)
+
+
+def token(i, shift=0):
+    p, _, e, _, a, d, m = PLAYERS[i]
+    return '%d@%d:%s/%s/%s' % (p + shift, e, a, 'Avg' if d == 'Med' else d, m)
+
+
+class LadderBookTest(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.path = os.path.join(self.dir.name, 'book.sqlite')
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def call(self, **command):
+        return book.handle(command, self.path)
+
+    def test_key_ignores_order_and_ppg_and_med_alias(self):
+        a = board(1)
+        b = board(1)
+        b['cards'] = list(reversed(b['cards']))
+        b['cards'][0] = dict(b['cards'][0], ppg=None)
+        self.assertEqual(book.board(a)[0], book.board(b)[0])
+        self.assertNotEqual(book.board(a)[0], book.board(board(1, line=17.5))[0])
+        self.assertNotEqual(book.board(a)[0], book.board(board(2))[0])
+        hint = board(1)
+        hint['cards'][3] = dict(hint['cards'][3], minutes='High')
+        self.assertNotEqual(book.board(a)[0], book.board(hint)[0])
+
+    def test_rejects_incomplete_boards(self):
+        short = board(1)
+        short['cards'].pop()
+        self.assertIn('error', self.call(op='sight', board=short, run=dict(id='x')))
+        bad = board(1)
+        bad['cards'][0] = dict(bad['cards'][0], pace='?')
+        self.assertIn('error', self.call(op='sight', board=bad, run=dict(id='x')))
+        self.assertIn('error', self.call(op='sight', board=board(1, line=16.3), run=dict(id='x')))
+
+    def test_repeat_seed_returns_the_solved_path(self):
+        # Run A: pass R1 with two picks, lose R2, then learn who would have cleared R2.
+        r1 = self.call(op='sight', board=board(1), run=dict(id='A'))
+        self.assertEqual((r1['seen'], r1['earlier'], r1['answer']), (1, 0, []))
+        self.call(op='record', board=board(1), run=dict(id='A'), picks=[token(2), token(3)], outcome='unknown')
+        self.call(op='sight', board=board(2, 20.5, 100), run=dict(id='A'))  # reaching R2 passes R1
+        lost = self.call(op='record', board=board(2, 20.5, 100), run=dict(id='A'), picks=[token(0, 100)], outcome='lost',
+                         results={token(7, 100): 'cleared'}, points={token(7, 100): 27})
+        self.assertEqual(lost['avoid'], ['Andrea Bargnani'])
+        self.assertEqual(lost['answer'], ['P8'])
+        # Run B: the same seed. Each rung reports the answer.
+        again = self.call(op='sight', board=board(1), run=dict(id='B'))
+        self.assertEqual((again['seen'], again['earlier']), (2, 1))
+        self.assertEqual(again['answer'], ['LeBron James', "De'Aaron Fox"])
+        self.assertEqual(again['seed']['runs'], 1)
+        self.assertEqual(again['seed']['deepest'], 1)  # R2 was lost
+        self.assertEqual([(p['round'], p['passed'], p['lost']) for p in again['seed']['path']], [(1, True, False), (2, False, True)])
+        r2 = self.call(op='sight', board=board(2, 20.5, 100), run=dict(id='B'))
+        self.assertEqual(r2['answer'], ['P8'])
+        self.assertEqual(r2['cards'][7]['points'], [27])
+        stats = self.call(op='stats')
+        self.assertEqual((stats['runs'], stats['rungs'], stats['repeated_rungs'], stats['repeated_seeds']), (2, 2, 2, 1))
+        self.assertEqual((stats['rungs_with_answer'], stats['conflicting_cards']), (2, 0))
+
+    def test_resighting_does_not_double_count(self):
+        for _ in range(3):
+            self.call(op='sight', board=board(1), run=dict(id='A'))
+        self.assertEqual(self.call(op='lookup', board=board(1))['seen'], 1)
+
+    def test_corrected_reading_replaces_the_rung(self):
+        wrong = board(1)
+        wrong['cards'][0] = dict(wrong['cards'][0], pace='Fast')
+        self.call(op='sight', board=wrong, run=dict(id='A'))
+        self.call(op='sight', board=board(1), run=dict(id='A'))
+        self.assertFalse(self.call(op='lookup', board=wrong)['known'])
+        self.assertEqual(self.call(op='lookup', board=board(1))['seen'], 1)
+        # The misread board is gone and the run is filed under the right seed.
+        db = book.connect(self.path)
+        counts = [db.execute('SELECT COUNT(*) FROM ' + t).fetchone()[0] for t in ('rungs', 'rung_cards', 'run_rungs', 'run_reads')]
+        seeds = [r[0] for r in db.execute('SELECT seed FROM runs')]
+        db.close()
+        self.assertEqual((counts, seeds), ([1, 10, 1, 1], [book.board(board(1))[0]]))
+        # A board that another run has shown stays.
+        self.call(op='sight', board=wrong, run=dict(id='B'))
+        self.call(op='sight', board=wrong, run=dict(id='C'))
+        self.call(op='sight', board=board(1), run=dict(id='C'))
+        self.assertEqual(self.call(op='lookup', board=wrong)['seen'], 1)
+
+    def test_a_replaced_board_takes_the_picks_and_marks_along(self):
+        wrong = board(1)
+        wrong['cards'][2] = dict(wrong['cards'][2], minutes='Low')
+        misread = token(2).replace('High', 'Low')
+        def start(run, outcome, **more):
+            self.call(op='record', board=wrong, run=dict(id=run), picks=[misread, token(3)], outcome=outcome, **more)
+        marks = dict(results={misread: 'missed', token(7): 'cleared'}, points={misread: 12})
+        start('A', 'lost', **marks)
+        out = self.call(op='sight', board=board(1), run=dict(id='A'))
+        self.assertEqual((out['current']['picks'], out['current']['outcome']), ([token(2), token(3)], 'lost'))
+        self.assertEqual(out['current']['results'], {token(2): dict(result='missed', points=12), token(7): dict(result='cleared', points=None)})
+        self.assertFalse(self.call(op='lookup', board=wrong)['known'])
+        # Inferred results belong to the right board only.
+        start('B', 'passed')
+        self.call(op='sight', board=wrong, run=dict(id='C'))
+        self.call(op='sight', board=board(1), run=dict(id='B'))
+        left = self.call(op='lookup', board=wrong)
+        self.assertEqual((left['seen'], left['answer'], [h['run'] for h in left['history']]), (1, [], ['C']))
+        db = book.connect(self.path)
+        rows = [tuple(r) for r in db.execute("SELECT token, result, source FROM card_results WHERE run='B' ORDER BY token")]
+        db.close()
+        self.assertEqual(rows, [(token(2), 'cleared', 'pick'), (token(3), 'cleared', 'pick')])
+        # A pick that is not on the right board is dropped, and the rung is open again.
+        other = board(1)
+        other['cards'][3] = dict(other['cards'][3], pid=999)
+        self.call(op='record', board=board(1), run=dict(id='D'), picks=[token(2), token(3)], outcome='passed')
+        out = self.call(op='sight', board=other, run=dict(id='D'))
+        self.assertEqual((out['current']['picks'], out['current']['outcome'], out['answer']), ([token(2)], 'unknown', []))
+
+    def test_a_board_in_doubt_is_never_marked_passed(self):
+        picks = [token(2), token(3)]
+        outcome = lambda run: next(h['outcome'] for h in self.call(op='lookup', board=board(1))['history'] if h['run'] == run)
+        for run, doubt, want in (('A', [1], 'unknown'), ('B', [2, '1', True], 'passed'), ('C', None, 'passed')):
+            self.call(op='record', board=board(1), run=dict(id=run), picks=picks, outcome='unknown')
+            for op in ('sight', 'record'):
+                self.call(op=op, board=board(2, 20.5, 100), run=dict(id=run), doubt=doubt)
+            self.assertEqual(outcome(run), want, run)
+        # Saving its picks again does not pass it either. Saying so does.
+        self.call(op='record', board=board(1), run=dict(id='A'), picks=picks, outcome='unknown', doubt=[1])
+        self.assertEqual(outcome('A'), 'unknown')
+        self.call(op='record', board=board(1), run=dict(id='A'), picks=picks, outcome='passed', doubt=[1])
+        self.assertEqual(outcome('A'), 'passed')
+
+    def test_a_run_can_be_joined_to_the_one_before(self):
+        look = lambda rnd, shift, line=16.5: self.call(op='lookup', board=board(rnd, line, shift))
+        join = lambda rnd, shift, line=16.5, **more: self.call(op='link', into='A', run=dict(id='B'), board=board(rnd, line, shift), **more)
+        rows = lambda: [tuple(r) for r in sqlite3.connect(self.path).execute('SELECT run, round, outcome FROM run_rungs ORDER BY run, round')]
+        self.rec('A', [2, 3], 'unknown')
+        self.call(op='sight', board=board(2, 20.5, 100), run=dict(id='B'))
+        self.rec('B', [], 'unknown', results={})  # run B also shows the same R1, which makes the order wrong
+        self.assertEqual(look(1, 0)['seen'], 2)
+        self.assertEqual(look(1, 0)['answer'], [])  # two runs, nothing is inferred
+        reply = join(2, 100, 20.5)
+        self.assertEqual(rows(), [('A', 1, 'passed'), ('A', 2, 'unknown')])
+        self.assertEqual((look(1, 0)['answer'], look(1, 0)['seen']), (['LeBron James', "De'Aaron Fox"], 1))
+        self.assertEqual((reply['current']['run'], reply['earlier'], reply['unlogged']), ('A', 0, []))
+        self.assertEqual(self.call(op='stats')['runs'], 1)
+        # A third run on this seed sees one earlier run with the proven answer.
+        again = self.call(op='sight', board=board(1), run=dict(id='C'))
+        self.assertEqual((again['exact'], self.verified(again)), (True, ['LeBron James', "De'Aaron Fox"]))
+
+    def test_a_join_that_cannot_be_right_changes_nothing(self):
+        self.rec('A', [2, 3], 'unknown')
+        cases = {'skips a round': board(3, 20.5, 100), 'another board of the same round': board(1, 18.5, 100)}
+        for name, b in cases.items():
+            self.call(op='sight', board=b, run=dict(id=name))
+            self.assertIn('error', self.call(op='link', into='A', run=dict(id=name), board=b), name)
+        r2 = board(2, 20.5, 200)
+        self.call(op='sight', board=r2, run=dict(id='B'))
+        self.assertIn('error', self.call(op='link', into='nobody', run=dict(id='B'), board=r2))
+        self.assertIn('error', self.call(op='link', into='B', run=dict(id='B'), board=r2))
+        self.assertIn('error', self.call(op='link', into='A', run=dict(id='B'), board=board(2, 21.5, 200)))
+        # A round whose recorded board is in doubt is not marked passed by a join.
+        self.call(op='link', into='A', run=dict(id='B'), board=r2, doubt=[1])
+        self.assertEqual(self.call(op='lookup', board=board(1))['answer'], [])
+        self.rec('L', [2, 3], 'lost')
+        self.call(op='sight', board=r2, run=dict(id='M'))
+        before = self.call(op='stats')
+        self.assertIn('error', self.call(op='link', into='L', run=dict(id='M'), board=r2))
+        self.assertEqual(self.call(op='stats'), before)
+
+    def test_a_passed_round_is_never_overwritten_by_a_join(self):
+        rows = lambda: [tuple(r) for r in sqlite3.connect(self.path).execute(
+            'SELECT run, round, picks, outcome FROM run_rungs ORDER BY run, round')]
+        join = lambda: self.call(op='link', into='A', run=dict(id='B'), board=board(1))
+        for old, picks, outcome, why in (('passed', [0, 1], 'lost', 'passed'), ('passed', [], 'unknown', 'passed'),
+                                         ('passed', [2, 3], 'passed', 'passed'), ('unknown', [0, 1], 'unknown', 'other picks'),
+                                         ('unknown', [2], 'unknown', 'other picks')):
+            self.path = os.path.join(self.dir.name, '%s%s%s.sqlite' % (old, picks, outcome))
+            self.rec('A', [2, 3], old)
+            self.rec('B', picks, outcome)
+            before = rows()
+            self.assertIn(why, join()['error'])
+            self.assertEqual(rows(), before)
+        # The same two picks, or none yet on one side, can be one game.
+        for mine, theirs in (([3, 2], [2, 3]), ([], [2, 3]), ([2, 3], [])):
+            self.path = os.path.join(self.dir.name, '%s%s.sqlite' % (mine, theirs))
+            self.rec('A', theirs, 'unknown')
+            self.rec('B', mine, 'unknown')
+            self.assertNotIn('error', join())
+            self.assertEqual([(r[0], len(json.loads(r[2]))) for r in rows()], [('A', 2)])
+
+    def test_the_best_round_is_the_highest_one_passed(self):
+        best = lambda: self.call(op='lookup', board=board(1), run=dict(id='now'))['seed']['deepest']
+        self.call(op='sight', board=board(1), run=dict(id='A'))
+        self.assertEqual(best(), 0)
+        self.rec('B', [2, 3], 'lost')
+        self.assertEqual(best(), 0)
+        self.call(op='sight', board=board(2, 20.5, 100), run=dict(id='A'))
+        self.assertEqual(best(), 1)
+        self.call(op='sight', board=board(3, 18.5, 200), run=dict(id='A'))
+        self.call(op='record', board=board(3, 18.5, 200), run=dict(id='A'), picks=[token(0, 200)], outcome='lost')
+        self.assertEqual(best(), 2)
+
+    def test_conflicting_outcomes_are_flagged(self):
+        self.call(op='record', board=board(2), run=dict(id='A'), picks=[token(2)], outcome='passed')
+        out = self.call(op='record', board=board(2), run=dict(id='B'), picks=[token(2)], outcome='lost')
+        self.assertEqual(out['conflicts'], ['LeBron James'])
+        self.assertEqual(out['answer'], [])
+        self.assertEqual(self.call(op='stats')['conflicting_cards'], 1)
+
+    def test_explicit_entry_beats_inference(self):
+        out = self.call(op='record', board=board(1), run=dict(id='A'), picks=[token(2), token(3)], outcome='lost',
+                        results={token(2): 'cleared', token(3): 'missed'})
+        self.assertEqual((out['answer'], out['avoid']), (['LeBron James'], ["De'Aaron Fox"]))
+        self.assertIn('error', self.call(op='record', board=board(1), run=dict(id='A'), picks=['nope', token(2)], outcome='lost'))
+
+    def solve(self, run='A', board_=None):
+        """One finished run whose two R1 picks cleared."""
+        b = board_ or board(1)
+        return self.call(op='record', board=b, run=dict(id=run), picks=[token(2), token(3)], outcome='passed')
+
+    def verified(self, reply):
+        return [c['name'] for c in reply['cards'] if c['verified']]
+
+    def test_exact_needs_the_same_order_and_every_ppg(self):
+        first = self.solve()  # its own reading is not a match
+        self.assertEqual((first['exact'], first['positions'], first['ppg']), (False, 'same', 'same'))
+        same = self.call(op='sight', board=board(1), run=dict(id='B'))
+        self.assertEqual((same['exact'], same['same_positions'], same['same_ppg'], same['ppg']), (True, True, True, 'same'))
+        self.assertEqual(self.verified(same), ['LeBron James', "De'Aaron Fox"])
+        moved, missing, other = board(1), board(1), board(1)
+        moved['cards'][0], moved['cards'][1] = moved['cards'][1], moved['cards'][0]
+        missing['cards'][5]['ppg'] = None
+        other['cards'][5]['ppg'] += 0.1
+        for run, b, positions, ppg in (('C', moved, False, 'same'), ('D', missing, True, 'unread'), ('E', other, True, 'differs')):
+            near = self.call(op='sight', board=b, run=dict(id=run))
+            self.assertEqual((near['exact'], near['same_positions'], near['ppg']), (False, positions, ppg))
+            self.assertEqual(near['same_ppg'], ppg == 'same')
+            self.assertEqual(self.verified(near), [])
+            self.assertEqual(len(near['answer']), 2)  # known, but never trusted here
+            again = self.call(op='record', board=b, run=dict(id=run), picks=[], outcome='unknown')
+            self.assertFalse(again['exact'])
+
+    def test_answers_from_a_lookalike_board_are_never_verified(self):
+        # B has the same players, hints and line, but one PPG differs: another
+        # game. Its answer must not reach a later run that shows board A.
+        self.call(op='sight', board=board(1), run=dict(id='A'))
+        other = board(1)
+        other['cards'][5]['ppg'] += 1
+        self.solve('B', other)
+        c = self.call(op='sight', board=board(1), run=dict(id='C'))
+        self.assertTrue(c['exact'])
+        self.assertEqual((len(c['answer']), self.verified(c)), (2, []))
+        # The other game itself is recognized, even though A was stored first.
+        d = self.call(op='sight', board=other, run=dict(id='D'))
+        self.assertEqual((d['exact'], len(self.verified(d))), (True, 2))
+
+    def test_a_blank_ppg_in_the_book_matches_the_known_value_read_now(self):
+        partial = board(1)
+        partial['cards'][5]['ppg'] = None  # P6 averages 14.0
+        self.solve('A', partial)
+        def read(known, ppg=14.0):
+            b = board(1)
+            b['cards'][5].update(ppg=ppg, known_ppg=known)
+            return self.call(op='lookup', board=b, run=dict(id='B'))
+        for known, names in (([14.0], 2), ([14.1], 2), ([13.9], 2), ([14.2], 0), ([], 0)):
+            found = read(known)
+            self.assertEqual((found['exact'], len(self.verified(found))), (bool(names), names), known)
+        self.assertEqual(self.verified(read([14.0], None)), [])
+
+    def test_a_later_sight_fills_a_missing_ppg_and_never_changes_one(self):
+        stored = lambda: [r[0] for r in sqlite3.connect(self.path).execute('SELECT ppg FROM rung_cards ORDER BY slot')]
+        want = [p[3] for p in PLAYERS]
+        partial = board(1)
+        for i in (4, 5):
+            partial['cards'][i]['ppg'] = None
+        self.call(op='sight', board=partial, run=dict(id='A'))
+        self.assertEqual(stored(), want[:4] + [None, None] + want[6:])
+        # A value that contradicts Lens data could never be corrected, so it stays out.
+        later = board(1)
+        later['cards'][4].update(ppg=72.0, known_ppg=[12.0])
+        later['cards'][5].update(ppg=14.0, known_ppg=[14.1])
+        later['cards'][0]['ppg'] = 99.0
+        self.call(op='lookup', board=later)
+        self.assertEqual(stored()[4:6], [None, None])
+        self.call(op='sight', board=later, run=dict(id='B'))
+        self.assertEqual(stored(), want[:4] + [None] + want[5:])
+        # Nor is a value stored that Lens data has not confirmed.
+        self.call(op='sight', board=board(1), run=dict(id='C'))
+        self.assertEqual(stored(), want[:4] + [None] + want[5:])
+        sure = board(1)
+        sure['cards'][4]['known_ppg'] = [12.0]
+        self.call(op='sight', board=sure, run=dict(id='D'))
+        self.assertEqual(stored(), want)
+
+    def test_a_reading_never_matches_itself(self):
+        # Tyrese Maxey averages 20.0 and the card shows 20.1. Norman Powell averages 17.8.
+        def reading(maxey=20.1, powell=17.8, maxey_known=(20.0,), powell_known=(17.8,), ordered=True, turned=False):
+            b = board(1, 22.5)
+            b['round'], b['ordered'] = 8, ordered
+            b['cards'][0].update(name='Tyrese Maxey', ppg=maxey, known_ppg=list(maxey_known))
+            b['cards'][1].update(name='Norman Powell', ppg=powell, known_ppg=list(powell_known))
+            if turned:
+                b['cards'].reverse()
+            return b
+        whole = reading()
+        cases = (
+            # the earlier run's reading, this one, what is told about order and PPG
+            ('Maxey blank, Lens 19.5', whole, reading(maxey=None, maxey_known=[19.5]), ('same', 'unread')),
+            ('Powell blank both times', reading(powell=None), reading(powell=None), ('same', 'unread')),
+            ('Maxey 20.2, stored 20.1', whole, reading(maxey=20.2), ('same', 'differs')),
+            ('Powell blank, no Lens value', whole, reading(powell=None, powell_known=[]), ('same', 'unread')),
+            ('Powell stored blank, read 18.9', reading(powell=None), reading(powell=18.9), ('same', 'unread')),
+            ('Powell stored blank, read 18.3', reading(powell=None), reading(powell=18.3), ('same', 'unread')),
+            ('Powell stored blank, no Lens value', reading(powell=None), reading(powell_known=[]), ('same', 'unread')),
+            ('card order proven only now', reading(ordered=None), whole, ('unknown', 'same')),
+            ('another card order, proven only now', reading(ordered=None), reading(turned=True), ('unknown', 'same')),
+            ('the same reading', whole, whole, None),
+            ('Maxey blank, Lens 20.0', whole, reading(maxey=None), None),
+            ('Maxey stored blank, Lens 20.0', reading(maxey=None), whole, None),
+            ('Powell stored blank, Lens 17.8', reading(powell=None), whole, None),
+        )
+        path = self.path
+        for i, (name, before, now, near) in enumerate(cases):
+            with self.subTest(name):
+                self.path = os.path.join(self.dir.name, 'case%d.sqlite' % i)
+                self.call(op='record', board=before, run=dict(id='A'), picks=[token(2)], outcome='passed')
+                # First sight, the next frames, Record, and the same reading in later runs.
+                for call in (dict(op='lookup', run=dict(id='B')), dict(op='sight', run=dict(id='B')), dict(op='sight', run=dict(id='B')),
+                             dict(op='record', run=dict(id='B'), picks=[], outcome='unknown'), dict(op='lookup', run=dict(id='B'))):
+                    reply = self.call(board=now, **call)
+                    self.assertEqual(reply['exact'], near is None, call)
+                    self.assertEqual(self.verified(reply), [] if near else ['LeBron James'], call)
+                    self.assertEqual((reply['positions'], reply['ppg']), near or ('same', 'same'), call)
+                # A later run may match B, which has no result. It is still not told A's.
+                self.assertEqual(self.verified(self.call(op='sight', board=now, run=dict(id='C'))), [] if near else ['LeBron James'])
+        self.path = path
+
+    def test_record_fills_only_missing_ppg(self):
+        partial = board(1)
+        partial['cards'][5]['ppg'] = None
+        self.solve('A', partial)
+        self.assertEqual(self.verified(self.call(op='sight', board=board(1), run=dict(id='B'))), [])
+        changed = board(1)
+        changed['cards'][4]['ppg'] = 99.0
+        changed['cards'][5]['known_ppg'] = [14.0]
+        self.call(op='record', board=changed, run=dict(id='C'), picks=[], outcome='unknown')
+        db = book.connect(self.path)
+        ppg = [r[0] for r in db.execute('SELECT ppg FROM rung_cards ORDER BY slot')]
+        db.close()
+        self.assertEqual(ppg, [p[3] for p in PLAYERS])
+        # The stored board is complete now, but run A never read that PPG.
+        later = self.call(op='sight', board=board(1), run=dict(id='D'))
+        self.assertEqual((later['exact'], self.verified(later)), (True, []))
+
+    def test_a_missed_frame_keeps_the_ppg_this_run_already_read(self):
+        self.call(op='sight', board=board(1), run=dict(id='A'))
+        blurred = board(1)
+        blurred['cards'][5]['ppg'] = None
+        self.assertFalse(self.solve('A', blurred)['exact'])
+        self.assertEqual(len(self.verified(self.call(op='sight', board=board(1), run=dict(id='B')))), 2)
+
+    def test_a_blank_ppg_matches_only_the_known_value_in_the_book(self):
+        self.solve()
+        def blank(known, i=2):
+            b = board(1)
+            b['cards'][i].update(ppg=None, known_ppg=known)
+            return b
+        # LeBron James is stored at 26.7. Lens data may give two means.
+        ok = self.call(op='sight', board=blank([26.6, 26.7]), run=dict(id='B'))
+        self.assertEqual((ok['exact'], ok['ppg'], len(self.verified(ok))), (True, 'same', 2))
+        # The game rounds some averages the other way: 0.1 is the same PPG.
+        for run, known in (('F', [26.6]), ('G', [26.8])):
+            self.assertEqual(len(self.verified(self.call(op='sight', board=blank(known), run=dict(id=run)))), 2)
+        for run, known in (('C', []), ('D', [26.5, 26.9])):
+            near = self.call(op='sight', board=blank(known), run=dict(id=run))
+            self.assertEqual((near['exact'], near['ppg'], self.verified(near)), (False, 'unread', []))
+        # A value that was read is compared as read, whatever the known value is.
+        wrong = blank([26.7])
+        wrong['cards'][2]['ppg'] = 26.8
+        near = self.call(op='sight', board=wrong, run=dict(id='E'))
+        self.assertEqual((near['exact'], near['ppg']), (False, 'differs'))
+        # Known values are never stored as if they had been read.
+        db = book.connect(self.path)
+        reads = [r[0] for r in db.execute("SELECT ppg FROM run_reads WHERE run='B'")]
+        db.close()
+        self.assertIn('"%s": null' % token(2), reads[0])
+
+    def test_two_blank_ppgs_prove_nothing(self):
+        b = board(1)
+        b['cards'][5].update(ppg=None, known_ppg=[14.0])
+        self.solve('A', b)
+        again = self.call(op='sight', board=b, run=dict(id='B'))
+        self.assertEqual((again['exact'], again['ppg'], self.verified(again)), (False, 'unread', []))
+
+    def test_an_unproven_order_is_only_a_near_match(self):
+        self.solve()
+        for run, flag in (('B', None), ('C', False), ('D', 1), ('E', 'true')):
+            near = self.call(op='sight', board=dict(board(1), ordered=flag), run=dict(id=run))
+            self.assertEqual((near['exact'], near['positions'], self.verified(near)), (False, 'unknown', []))
+        # The answer itself came from a run that never proved the order.
+        path = self.path
+        self.path = os.path.join(self.dir.name, 'other.sqlite')
+        self.solve('A', dict(board(1), ordered=None))
+        near = self.call(op='sight', board=board(1), run=dict(id='B'))
+        self.assertEqual(self.verified(near), [])
+        self.path = path
+
+    def test_the_first_proven_order_replaces_a_guess_and_survives_a_partial_reread(self):
+        guess = dict(board(1), ordered=None)
+        guess['cards'].reverse()
+        self.call(op='sight', board=guess, run=dict(id='A'))
+        self.solve('A')
+        self.call(op='sight', board=guess, run=dict(id='A'))  # scrolled back, top not seen
+        names = [c['name'] for c in self.call(op='lookup', board=board(1))['cards']]
+        self.assertEqual(names, [p[1] for p in PLAYERS])
+        self.assertEqual(len(self.verified(self.call(op='sight', board=board(1), run=dict(id='B')))), 2)
+        # A contradiction withdraws the proof.
+        self.call(op='sight', board=dict(board(1), ordered=False), run=dict(id='A'))
+        self.assertEqual(self.verified(self.call(op='sight', board=board(1), run=dict(id='C'))), [])
+
+    def test_an_older_book_gains_the_column_and_keeps_its_rows(self):
+        self.solve()
+        db = sqlite3.connect(self.path)
+        for table, column in book.ADDED:
+            db.execute('ALTER TABLE %s DROP COLUMN %s' % (table, column))
+        db.commit()
+        dump = lambda: {t: db.execute('SELECT * FROM %s ORDER BY 1,2' % t).fetchall()
+                        for t in ('rungs', 'rung_cards', 'runs', 'card_results', 'run_rungs', 'run_reads')}
+        before = dump()
+        # An answer whose card order was never proven is not listed as solved.
+        self.assertEqual(self.call(op='stats')['rungs_with_answer'], 0)
+        after = dump()
+        for table in {t for t, _ in book.ADDED}:
+            new = sum(t == table for t, _ in book.ADDED)
+            self.assertEqual([r[:-new] for r in after[table]], before.pop(table))
+            self.assertEqual({v for r in after.pop(table) for v in r[-new:]}, {None})
+        self.assertEqual(after, before)
+        db.close()
+        # Rows from before the column never proved their order.
+        old = self.call(op='sight', board=board(1), run=dict(id='B'))
+        self.assertEqual((old['known'], old['exact'], old['positions'], self.verified(old)), (True, False, 'unknown', []))
+
+    def test_unlogged_rounds_and_late_picks(self):
+        r1 = self.call(op='sight', board=board(1), run=dict(id='A'))
+        self.assertEqual(r1['unlogged'], [])
+        r2 = self.call(op='sight', board=board(2, 20.5, 100), run=dict(id='A'))
+        self.assertEqual(r2['unlogged'], [1])
+        r3 = self.call(op='sight', board=board(3, 18.5, 200), run=dict(id='A'))
+        self.assertEqual(r3['unlogged'], [1, 2])
+        # Logged late: the run already reached R2, so the picks cleared.
+        late = self.call(op='record', board=board(1), run=dict(id='A'), picks=[token(2), token(3)], outcome='unknown')
+        self.assertEqual((late['answer'], late['current']['outcome']), (['LeBron James', "De'Aaron Fox"], 'passed'))
+        self.assertEqual(self.call(op='sight', board=board(3, 18.5, 200), run=dict(id='A'))['unlogged'], [2])
+        self.assertEqual(self.call(op='sight', board=board(3, 18.5, 200), run=dict(id='B'))['unlogged'], [])
+        # One of two picks is not enough, also while the round is on screen.
+        for rnd, shift in ((1, 0), (2, 100)):
+            self.call(op='sight', board=board(rnd, 16.5, shift), run=dict(id='C'))
+            part = self.call(op='record', board=board(1), run=dict(id='C'), picks=[token(2)], outcome='unknown')
+            self.assertEqual(part['unlogged'], [1])
+        both = self.call(op='record', board=board(1), run=dict(id='C'), picks=[token(2), token(3)], outcome='unknown')
+        self.assertEqual(both['unlogged'], [])
+        # A correction that drops a misread pick asks again.
+        self.rec('D', [2, 3], 'unknown')
+        other = board(1)
+        other['cards'][3]['pid'] = 999
+        fixed = self.call(op='sight', board=other, run=dict(id='D'))
+        self.assertEqual((len(fixed['current']['picks']), fixed['unlogged']), (1, [1]))
+        self.assertEqual(self.call(op='sight', board=board(2, 20.5, 100), run=dict(id='D'))['unlogged'], [1])
+
+
+    def test_known_answer_that_loses_becomes_conflict(self):
+        # Run A passes R1 with two picks. Run B plays the same two picks and loses
+        # without marking which one missed. The answer must no longer show as solved.
+        self.call(op='record', board=board(1), run=dict(id='A'), picks=[token(2), token(3)], outcome='passed')
+        self.assertEqual(self.call(op='lookup', board=board(1))['answer'], ['LeBron James', "De'Aaron Fox"])
+        out = self.call(op='record', board=board(1), run=dict(id='B'), picks=[token(2), token(3)], outcome='lost')
+        self.assertEqual(out['answer'], [])
+        self.assertEqual(out['conflicts'], ['LeBron James', "De'Aaron Fox"])
+        # Both outcomes are kept.
+        self.assertEqual([h['outcome'] for h in out['history']], ['passed', 'lost'])
+
+    def test_a_lost_answer_stays_a_conflict_everywhere(self):
+        def rec(run, picks, outcome, rnd=1, **more):
+            return self.call(op='record', board=board(rnd), run=dict(id=run), picks=[token(i) for i in picks], outcome=outcome, **more)
+        for rnd, picks in ((1, [2, 3]), (2, [2])):
+            names = [PLAYERS[i][1] for i in picks]
+            cleared = {token(i): 'cleared' for i in picks}
+            rec('A', picks, 'passed', rnd)
+            rec('B', picks, 'lost', rnd)
+            # Later runs mark the same cards cleared. The losing run cannot.
+            for run, outcome in (('C', 'passed'), ('D', 'unknown')):
+                out = rec(run, picks, outcome, rnd, results=cleared)
+                self.assertEqual((out['answer'], out['conflicts']), ([], names), (rnd, run))
+                self.assertEqual(self.verified(out), [])
+            self.assertIn('not lost', rec('B', picks, 'lost', rnd, results=cleared)['error'])
+            self.assertEqual(self.call(op='lookup', board=board(rnd))['conflicts'], names)
+        # The seed path, the stats and the solved list agree.
+        seen = self.call(op='sight', board=board(1), run=dict(id='E'))
+        self.assertEqual([p['answer'] for p in seen['seed']['path']], [[], []])
+        stats = self.call(op='stats')
+        self.assertEqual((stats['rungs_with_answer'], stats['conflicting_cards']), (0, 3))
+
+    def test_every_loss_on_known_answers_counts(self):
+        for run, picks, outcome in (('A', [2, 3], 'passed'), ('B', [4, 5], 'passed'), ('C', [2, 3], 'lost'),
+                                    ('D', [2, 3], 'lost'), ('E', [3, 4], 'lost'), ('F', [5, 6], 'lost')):
+            out = self.call(op='record', board=board(1), run=dict(id=run), picks=[token(i) for i in picks], outcome=outcome)
+        self.assertEqual(out['conflicts'], ['LeBron James', "De'Aaron Fox", 'P5'])
+        self.assertEqual([c.get('lost_with') for c in out['cards']][2:7], [2, 3, 1, None, None])
+        self.assertEqual(out['answer'], ['P6'])  # lost beside an unknown pick proves nothing
+        self.assertEqual(self.call(op='stats')['rungs_with_answer'], 0)
+
+    def test_a_reply_returns_the_marks_this_run_typed_in(self):
+        mark = dict(results={token(2): 'missed', token(7): 'cleared'}, points={token(2): 12})
+        self.call(op='record', board=board(1), run=dict(id='A'), picks=[token(2), token(3)], outcome='lost', **mark)
+        mine = self.call(op='sight', board=board(1), run=dict(id='A'))['current']['results']
+        self.assertEqual(mine, {token(2): dict(result='missed', points=12), token(7): dict(result='cleared', points=None)})
+        self.assertEqual(self.call(op='sight', board=board(1), run=dict(id='B'))['current']['results'], {})
+
+    def rec(self, run, picks, outcome, rnd=1, **more):
+        return self.call(op='record', board=board(rnd), run=dict(id=run), picks=[token(i) for i in picks], outcome=outcome, **more)
+
+    def test_saving_again_keeps_every_mark_that_was_not_changed(self):
+        self.rec('A', [2, 3], 'lost', results={token(2): 'missed', token(7): 'cleared'}, points={token(2): 12, token(7): 30})
+        same = self.rec('A', [2, 3], 'lost')['current']['results']
+        self.assertEqual(same, {token(2): dict(result='missed', points=12), token(7): dict(result='cleared', points=30)})
+        # One card changed, one erased, one new.
+        out = self.rec('A', [2, 3], 'lost', results={token(2): 'cleared', token(7): '', token(3): 'missed'}, points={token(2): 25})
+        self.assertEqual(out['current']['results'], {token(2): dict(result='cleared', points=25), token(3): dict(result='missed', points=None)})
+        # A rejected save changes nothing.
+        self.assertIn('error', self.rec('A', [2], 'passed', results={token(2): ''}))
+        self.assertEqual(self.call(op='sight', board=board(1), run=dict(id='A'))['current'], out['current'])
+
+    def test_the_pick_count_is_enforced(self):
+        for rnd, need, picks, ok in ((1, None, [2], False), (1, 1, [2], False), (1, None, [2, 3], True), (1, 2, [2, 3, 4], False),
+                                     (1, 3, [2, 3, 4], True), (2, None, [2], True), (2, 1, [2, 3], False), (2, 2, [2], False),
+                                     (2, 2, [2, 3], True), (2, None, [], False), (8, 0, [2], True), (8, 'x', [2], True), (8, True, [2], True)):
+            for outcome in ('passed', 'lost'):
+                out = self.rec('%s%s%s%d%s' % (rnd, need, picks, ok, outcome), picks, outcome, rnd, need=need)
+                self.assertEqual('error' not in out, ok, (rnd, need, picks, outcome, out.get('error')))
+        # The error names the count, and nothing was written for that run.
+        self.assertIn('R1 needs exactly 2 picks', self.rec('Z', [2], 'lost')['error'])
+        self.assertNotIn('Z', [h['run'] for h in self.call(op='lookup', board=board(1))['history']])
+
+    def test_results_are_inferred_only_for_the_picks_that_were_needed(self):
+        missed = lambda out: [c['name'] for c in out['cards'] if c['missed']]
+        self.assertEqual(missed(self.rec('A', [2, 3], 'lost')), [])
+        self.assertEqual(missed(self.rec('B', [2], 'lost', 2)), ['LeBron James'])
+        self.assertEqual(missed(self.rec('C', [4, 5], 'lost', 3, need=2)), [])
+        # Too many picks on a rung that the next round proves passed.
+        self.rec('D', [2, 3], 'unknown', 4)
+        self.call(op='sight', board=board(5, 20.5, 100), run=dict(id='D'))
+        out = self.call(op='lookup', board=board(4))
+        self.assertEqual((out['answer'], out['history'][-1]['outcome']), ([], 'passed'))
+        # A later frame can raise the count, never lower it.
+        self.call(op='sight', board=board(6), run=dict(id='E'), need=2)
+        self.call(op='sight', board=board(6), run=dict(id='E'), need=1)
+        db = book.connect(self.path)
+        self.assertEqual(db.execute("SELECT need FROM run_rungs WHERE run='E'").fetchone()[0], 2)
+        db.close()
+
+    def test_contradictory_outcomes_are_rejected(self):
+        self.assertIn('not passed', self.rec('A', [2, 3], 'passed', results={token(3): 'missed'})['error'])
+        self.assertIn('not lost', self.rec('A', [2, 3], 'lost', results={token(2): 'cleared', token(3): 'cleared'})['error'])
+        self.assertIn('not lost', self.rec('A', [2], 'lost', 2, results={token(2): 'cleared'})['error'])
+        self.assertFalse(self.call(op='lookup', board=board(1))['known'])
+        # The mark can also be an earlier one of the same run.
+        self.rec('B', [2, 3], 'lost', results={token(3): 'missed'})
+        self.assertIn('not passed', self.rec('B', [2, 3], 'passed')['error'])
+        # A pick marked Missed is not called passed because a next round was seen.
+        self.rec('C', [4, 5], 'unknown', results={token(4): 'missed'})
+        self.call(op='sight', board=board(2, 20.5, 100), run=dict(id='C'))
+        out = self.call(op='lookup', board=board(1), run=dict(id='C'))
+        self.assertEqual((out['current']['outcome'], 'P6' in out['answer']), ('unknown', False))
+
+    def test_a_run_never_verifies_its_own_board(self):
+        out = self.rec('A', [2, 3], 'passed', results={token(7): 'cleared'})
+        self.assertEqual((out['exact'], out['earlier'], self.verified(out)), (False, 0, []))
+        self.assertEqual([c['name'] for c in out['cards'] if c['earlier']], [])
+        self.assertEqual(self.verified(self.call(op='sight', board=board(1), run=dict(id='A'))), [])
+        for op in ('sight', 'lookup'):
+            later = self.call(op=op, board=board(1), run=dict(id='B'))
+            self.assertEqual(self.verified(later), ['LeBron James', "De'Aaron Fox", 'P8'])
+        # Its own loss still contradicts an earlier answer.
+        self.assertEqual(self.rec('B', [2, 3], 'lost')['conflicts'], ['LeBron James', "De'Aaron Fox"])
+
+    def test_a_lookup_writes_nothing_and_answers_like_a_sighting(self):
+        self.rec('A', [2, 3], 'passed')
+        dump = lambda: '\n'.join(sqlite3.connect(self.path).iterdump())
+        before = dump()
+        found = self.call(op='lookup', board=board(1))
+        new = self.call(op='lookup', board=board(3))
+        self.assertEqual(dump(), before)
+        self.assertEqual((new['known'], new['exact'], new['cards'], new['conflicts'], new['earlier']), (False, False, [], [], 0))
+        seen = self.call(op='sight', board=board(1), run=dict(id='B'))
+        for field in ('exact', 'cards', 'answer', 'conflicts', 'earlier', 'unlogged'):
+            self.assertEqual(found[field], seen[field], field)
+
+    def test_the_newest_run_comes_back_as_it_was_read(self):
+        self.assertEqual(self.call(op='recent'), dict(run=None, rungs=[]))
+        flipped = board(1)
+        flipped['cards'].reverse()
+        flipped['cards'][0]['ppg'] = None
+        self.rec('A', [2, 3], 'passed')
+        self.call(op='sight', board=flipped, run=dict(id='B'))  # the same board, read in another order
+        self.call(op='record', board=flipped, run=dict(id='B'), picks=[token(0), token(1)], outcome='unknown')
+        self.call(op='sight', board=board(2, 20.5, 100), run=dict(id='B'), need=1)
+        self.call(op='doubt', run=dict(id='B'), round=2, on=True)
+        # Logging an older run does not make it the newest one.
+        self.rec('A', [2, 3], 'passed')
+        dump = lambda: '\n'.join(sqlite3.connect(self.path).iterdump())
+        before = dump()
+        found = self.call(op='recent')
+        self.assertEqual(dump(), before)
+        self.assertEqual((found['run']['id'], found['run']['outcome']), ('B', 'unknown'))
+        first, second = found['rungs']
+        strip = lambda b: [(c['pid'], c['era'], c['ppg'], c['pace'], 'Avg' if c['defense'] == 'Med' else c['defense'], c['minutes']) for c in b['cards']]
+        self.assertEqual(strip(first['board']), strip(flipped))
+        self.assertEqual((first['board']['ordered'], first['need'], first['doubt']), (True, 2, False))
+        self.assertEqual((first['reply']['current']['picks'], first['reply']['current']['outcome']), ([token(0), token(1)], 'passed'))
+        self.assertEqual(strip(second['board']), strip(board(2, 20.5, 100)))
+        self.assertEqual((second['need'], second['doubt'], second['reply']['current']['outcome']), (1, True, 'unknown'))
+        self.assertEqual(first['reply'], self.call(op='lookup', board=first['board'], run=dict(id='B')))
+        self.call(op='doubt', run=dict(id='B'), round=2, on=False)
+        self.assertFalse(self.call(op='recent')['rungs'][1]['doubt'])
+
+    def test_the_solved_list_follows_the_panel(self):
+        def solved():
+            env = dict(os.environ, CHALK_LADDER_BOOK=self.path)
+            return subprocess.run([sys.executable, book.__file__, 'solved'], env=env, capture_output=True, text=True, check=True).stdout
+        self.rec('A', [2, 3], 'lost', results={token(2): 'cleared', token(3): 'missed'})
+        self.assertEqual(solved(), '')  # R1 needs two
+        self.rec('B', [2, 7], 'passed')
+        self.assertIn('LeBron James, P8', solved())
+        guess = dict(board(2), ordered=None)
+        self.call(op='record', board=guess, run=dict(id='C'), picks=[token(4)], outcome='passed')
+        blank = board(3)
+        blank['cards'][5]['ppg'] = None
+        self.call(op='record', board=blank, run=dict(id='D'), picks=[token(4)], outcome='passed')
+        self.assertEqual(solved().count('cleared:'), 1)  # order or PPG never proven
+        self.rec('E', [2, 7], 'lost')
+        self.assertEqual(solved(), '')
+
+    def test_calls_at_the_same_time_wait_for_each_other(self):
+        env = dict(os.environ, CHALK_LADDER_BOOK=self.path)
+        jobs = []
+        for i in range(48):
+            command = dict(op='sight', board=board(1 + i % 8), run=dict(id='run%d' % (i // 8)))
+            jobs.append(json.dumps(command))
+        def one(text):
+            out = subprocess.run([sys.executable, '-I', book.__file__], input=text, env=env, capture_output=True, text=True)
+            return out.returncode, out.stderr[-200:], 'error' in (out.stdout or 'error')
+        with ThreadPoolExecutor(12) as pool:
+            done = list(pool.map(one, jobs))
+        self.assertEqual([d for d in done if d != (0, '', False)], [])
+        stats = self.call(op='stats')
+        self.assertEqual((stats['rungs'], stats['runs']), (8, 6))
+        self.assertEqual([self.call(op='lookup', board=board(r))['seen'] for r in range(1, 9)], [6] * 8)
+
+
+if __name__ == '__main__':
+    unittest.main()

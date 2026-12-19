@@ -1,4 +1,6 @@
-// Internal diagnostics. All hints are known, and observed board outcomes are unavailable.
+// Legacy folds are retrospective only. See validate-shooting.cjs for the
+// chronological control where no target measurements supply the grades.
+console.log('Legacy folds include realized hints and full-season ratings. Retrospective only.');
 const {createHash} = require('node:crypto');
 const C = require('./model.cjs');
 const data = C.prepare(require('../build/overlay-data.json'));
