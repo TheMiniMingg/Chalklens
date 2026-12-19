@@ -186,7 +186,7 @@ test('a one-match card keeps its rate and flag but never gets the star, on the b
   live.window.overlayStatus('Connected');
   live.window.liveFrame(rows,2,false,{picks:[1]},0);
   const [a,b]=live.el('liveRows').innerHTML.split('class="liveRow"').slice(1);
-  assert.match(a,/Stoudemire/);assert.match(a,/1\/1/);assert.match(a,/gold/);
+  assert.match(a,/Stoudemire/);assert.match(a,/1 \/ 1/);assert.match(a,/gold/);
   assert.doesNotMatch(a,/data-rank|★|◆/);
   assert.match(b,/data-rank="top"/);assert.match(b,/★/);
   // Alone on the board, nothing is ranked and nothing is compared.

@@ -753,6 +753,17 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
                 let revision=self.runs.state.revision
                 self.runs.observe(boxes,offer:marks.contains { $0.identity != nil })
                 if self.runs.state.revision != revision {self.sendRuns()}
+                // Lens reads a still screen once. A Game Over read once (or a
+                // tie) settles after a second with no new reading of it.
+                if self.runs.unsettled {
+                    let mark=self.runs.readingsSeen
+                    DispatchQueue.main.asyncAfter(deadline:.now()+1.2) { [weak self] in
+                        guard let self,self.session==key else {return}
+                        let revision=self.runs.state.revision
+                        self.runs.settle(after:mark)
+                        if self.runs.state.revision != revision {self.sendRuns()}
+                    }
+                }
             }
             // A reloaded WebKit document starts at generation zero.
             web.callAsyncJavaScript("window.invalidateLive(generation)",arguments:["generation":frameGeneration],
@@ -812,6 +823,12 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
         return true
     }
     func applicationWillTerminate(_ notification:Notification) {
+        // A Game Over read only once still counts when Lens quits on it.
+        if runs.unsettled {
+            let revision=runs.state.revision
+            runs.settle()
+            if runs.state.revision != revision {sendRuns()}
+        }
         area.cancel()
         overlay?.stop()
         closePicker()
