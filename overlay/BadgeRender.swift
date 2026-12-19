@@ -187,7 +187,7 @@ import AppKit
         moved.typical=0.6
         let hinted=ordered.accept([moved],boxes:round)
         precondition(hinted[0].typical==nil && hinted[0].validReading && BadgeLayout.make(hinted[0],space:88,size:13,color:.white)?.text.string=="Hints?")
-        print("Typical badges: whole percent like the panel, invalid values refused, outline still on H")
+        print("Typical badges: whole percent like the panel, invalid values refused, outline follows Typical")
         // SOLVED needs the same player, era, hints and PPG, and any change of
         // marks removes it.
         func solvedCard(_ pid:Int,_ ppg:Double?,_ minutes:String="Med") -> LiveCard {
