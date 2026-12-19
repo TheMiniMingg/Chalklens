@@ -1,5 +1,8 @@
 #!/bin/bash
 set -euo pipefail
+# Never let a check reach the user's own ladder book or win record.
+export CHALK_LADDER_BOOK="${CHALK_LADDER_BOOK:-$(mktemp -d)/ladder-book.sqlite}"
+export CHALK_RUN_RECORD="${CHALK_RUN_RECORD:-$(mktemp -d)/run-record.json}"
 cd "$(dirname "$0")/.."
 app=build/RecoveryFocusCheck.app
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" checks

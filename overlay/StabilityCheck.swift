@@ -358,6 +358,11 @@ import ScreenCaptureKit
             draw(i,round:3)
             try await wait("R3 fresh \(i)","!paused&&liveRound===3&&liveCards.length===\(n)")
         }
+        // The need line waits for the same ten cards to hold for a second.
+        for i in [4,5] {
+            draw(i,round:3)
+            try await Task.sleep(for:.milliseconds(1200))
+        }
         try await wait("R3 need line holding $10",confirmed+"&&/Holding \\$10 · |cashing out at 2x/.test($('liveCash').innerText)")
         try await changed("uncovered R3 to R4"){draw(5,round:4)}
         try await wait("R4 two only","!paused&&liveRound===4&&liveCards.length===2&&$('liveCash').hidden&&/^(Typical|H) 2\\/10$/.test($('liveBasis').innerText)&&!$('liveStep').textContent")

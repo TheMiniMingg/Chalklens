@@ -165,7 +165,11 @@ import WebKit
           check(noVerdict('step')&&!needLine('step'),'board reset');
           showBoard(boards[3]);change('offerRound','2');
           check(needLine('step'),'need line again');
-          check($('rows').scrollHeight<=$('scroller').clientHeight+1,'ten cards fit default size');
+          // Since 1.14.0 the ten cards scroll at the default size. The last one must be reachable.
+          console.log('ten cards',$('rows').scrollHeight,'in',$('scroller').clientHeight);
+          $('scroller').scrollTop=9999;
+          check($('rows').lastChild.getBoundingClientRect().bottom<=$('scroller').getBoundingClientRect().bottom+1,'last card reachable at default size');
+          $('scroller').scrollTop=0;
         """)
         try await snapshot("ten")
         window.setContentSize(NSSize(width:334,height:440))
