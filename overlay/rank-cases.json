@@ -5,4 +5,12 @@
  {"name":"ties share the star","counts":[[10,20],[5,10],[2,4]],"marks":["top","top",""]},
  {"name":"nobody has five games","counts":[[1,1],[2,3],[0,4],[0,0]],"marks":["","","",""]},
  {"name":"no card cleared","counts":[[0,12],[0,3],[0,5]],"marks":["top","","top"]}
+],"typical":[
+ {"name":"a tie on whole percent goes to the higher H, the other is near","counts":[[9,12],[8,10],[15,20],[3,4]],"typical":[0.652,0.648,0.6,0.9],"marks":["near","top","",""]},
+ {"name":"an exact tie on both shares the star","counts":[[9,12],[18,24],[6,10]],"typical":[0.7,0.7049,0.69],"marks":["top","top","near"]},
+ {"name":"2 points is near and 3 is not","counts":[[6,10],[6,10],[6,10],[6,10]],"typical":[0.66,0.64,0.63,0.6449],"marks":["top","near","","near"]},
+ {"name":"a 4-game card with a high Typical is never marked","counts":[[4,4],[7,10]],"typical":[0.95,0.6],"marks":["","top"]},
+ {"name":"a board with no Typical falls back to H","counts":[[9,12],[8,10],[1,10]],"typical":[null,null,null],"marks":["near","top",""]},
+ {"name":"a ranked card without Typical is not marked when others have one","counts":[[19,20],[6,10]],"typical":[null,0.55],"marks":["","top"]},
+ {"name":"halves round up like the badge","counts":[[6,10],[6,10]],"typical":[0.645,0.6449999999],"marks":["top","top"]}
 ]}

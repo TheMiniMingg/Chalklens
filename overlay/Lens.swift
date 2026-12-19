@@ -545,11 +545,18 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
     private func probabilities(_ boxes:[[String:Any]]) async throws -> [Mark] {
         if scorer == nil, let model=Bundle.main.url(forResource:"model",withExtension:"cjs"),
            let data=Bundle.main.url(forResource:"overlay-data",withExtension:"json") {
-            scorer=try Scoring(modelURL:model,dataURL:data)
+            let made=try Scoring(modelURL:model,dataURL:data)
+            // The badges show the panel's Typical, so its code must be here.
+            guard made.typical else {throw CocoaError(.fileReadUnknown)}
+            scorer=made
         }
         guard let scorer else {throw CocoaError(.fileReadUnknown)}
+        // The round on these same boxes, as publish() reads it for the panel.
+        // Without one there is no Typical, and the badges keep H.
+        let round:Int
+        if case .known(let number)=Reader.round(in:boxes) {round=number} else {round=0}
         // The editable board's sample belongs to manual review only.
-        var result=try scorer.score(boxes:boxes,extra:[],sample:"rs")
+        var result=try scorer.score(boxes:boxes,extra:[],sample:"rs",round:round)
         let keys=result.missing
         if (1...10).contains(keys.count),keys.allSatisfy({$0.count==2}),
            let helper=Bundle.main.url(forResource:"history",withExtension:"py") {
@@ -561,7 +568,7 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
                 // Journal evidence only. Keep the editable roster independent.
                 web.callAsyncJavaScript("window.lensArchive(entries)",arguments:["entries":extra],
                     in:nil,in:.page,completionHandler:nil)
-                result=try scorer.score(boxes:boxes,extra:extra,sample:"rs")
+                result=try scorer.score(boxes:boxes,extra:extra,sample:"rs",round:round)
             }
         }
         return result.marks

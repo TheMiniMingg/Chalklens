@@ -50,7 +50,8 @@ function marker(mark){
   return '<span class="rank" aria-label="'+(mark==='top'?'Highest':'Within five percentage points')+'">'+
     (mark==='top'?'★':'◆')+'</span>';
 }
-function showScenario(live,ranking,items,blocked=''){
+// stars: the ranking behind ★ and ◆, Typical unless Est is compared.
+function showScenario(live,ranking,items,blocked='',stars=ranking){
   if(sheet.open&&$('comparisonMath')?.dataset?.scope===(live?'live':'board'))sheet.close();
   const {metric,best,rated}=ranking;
   const ack=live?'confirmLive':'confirmOffers';
@@ -97,7 +98,7 @@ function showScenario(live,ranking,items,blocked=''){
   const assumption=!live&&picks===null&&now&&!blocked?'Assume 1 pick · ':'';
   note.textContent='Ladder only · '+assumption+formula+key+' '+rated+'/10';
   $(live?'liveCondition':'condition').textContent=!blocked&&now&&!ready?'Check all offers before comparing':'';
-  $(live?'liveKey':'rankKey').textContent='★ Best '+key+'   ◆ ≤5 pp';
+  $(live?'liveKey':'rankKey').textContent=stars.metric==='Typical'?'★ Best Typical   ◆ ≤2 pts':'★ Best '+stars.metric+'   ◆ ≤5 pp';
   $(live?'liveKey':'rankKey').title='Ranked cards need '+Ladder.leastMatches+'+ matched games';
   const control=$(live?'liveMath':'ladderMath');
   const show=()=>{

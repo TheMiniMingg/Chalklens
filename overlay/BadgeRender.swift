@@ -47,7 +47,7 @@ import AppKit
         NSRect(x:0,y:0,width:w,height:h).fill()
         let view=BadgeView(frame:NSRect(x:0,y:0,width:w,height:h))
         let card=LiveCard(name:"Player",pace:"Med",defense:"Avg",minutes:"Med",era:2015,pid:1,ppg:nil)
-        view.bestH=1000
+        view.best=Mark.Rank(typical:nil,h:1000)
         for (i,width) in widths.enumerated() {
             let x=CGFloat(i*90+45)
             ("\(width) pt" as NSString).draw(at:NSPoint(x:x-14,y:4),withAttributes:[.foregroundColor:NSColor.white,.font:NSFont.systemFont(ofSize:11)])
@@ -61,13 +61,13 @@ import AppKit
         let round=[["t":"Round 2"]]
         var mark=Mark(card:card,reason:nil,left:0,right:1,y:0.5,height:0.05,rate:0.68,line:22.5,over:17,n:25)
         _=board.accept([mark],boxes:round)
-        precondition(board.bestH==680)
+        precondition(board.best==Mark.Rank(typical:nil,h:680))
         for v in [Double.nan,Double.infinity,-0.1,1.25,0.5] {
             mark.rate=v
             let layout=BadgeLayout.make(mark,space:88,size:13,color:.white)
             precondition(layout?.text.string=="Invalid")
             _=board.accept([mark],boxes:round)
-            precondition(board.bestH==nil)
+            precondition(board.best==nil)
         }
         mark.over=1;mark.n=16;mark.rate=1.0/16
         precondition(mark.displayedH==63)
@@ -89,13 +89,13 @@ import AppKit
             var live=LiveBoard()
             outlined.emphasize=true
             outlined.marks=live.accept(dealt,boxes:round)
-            outlined.bestH=live.bestH
+            outlined.best=live.best
             let found=outlined.marks.map {m in outlined.outline(m).map {$0 == .top ? "top":"near"} ?? ""}
             precondition(found==board["marks"] as! [String],"\(board["name"]!) \(found)")
             // Cards scrolled away still hold the best rate of their board.
             for one in dealt {
                 outlined.marks=live.accept([one],boxes:round)
-                precondition(outlined.bestH==live.bestH)
+                precondition(outlined.best==live.best)
             }
             outlined.emphasize=false            // the panel compares estimates
             precondition(outlined.marks.allSatisfy {outlined.outline($0)==nil})
@@ -107,10 +107,87 @@ import AppKit
         precondition(!mark.validReading)
         mark.estimate=nil
         _=board.accept([mark],boxes:round)
-        precondition(board.bestH==750)
+        precondition(board.best?.h==750)
         _=board.accept([],boxes:round)
-        precondition(board.bestH==nil)
+        precondition(board.best==nil)
         print("Invalid count, rate, estimate and stale badge checks passed")
+        // Typical: the badge shows the panel's whole percent (Realistic.whole,
+        // halves up after six decimals). The star and outline stay on H.
+        var real=Mark(card:card,reason:nil,left:0,right:1,y:0.5,height:0.05,rate:0.75,line:22.5,over:9,n:12)
+        for (value,shown) in [(0.645,"65%"),(0.6449999999,"65%"),(0.644999,"64%"),(0.6449,"64%"),(0.0,"0%"),(1.0,"100%"),(0.005,"1%"),(0.61499,"61%")] {
+            real.typical=value
+            precondition(real.validReading && BadgeLayout.make(real,space:88,size:13,color:.white)?.text.string==shown,"\(value)")
+            precondition(real.rankedH==750)
+        }
+        // All or none cleared: still the realistic chance, not 12/12.
+        real.over=12;real.rate=1;real.typical=0.88
+        precondition(BadgeLayout.make(real,space:88,size:13,color:.white)?.text.string=="88%")
+        real.over=9;real.rate=0.75
+        for bad in [Double.nan,.infinity,-0.01,1.01] {
+            real.typical=bad
+            precondition(!real.validReading && BadgeLayout.make(real,space:88,size:13,color:.white)?.text.string=="Invalid")
+        }
+        // Only a ranked card without a problem may carry one.
+        real.typical=0.6
+        real.n=4;real.over=3;real.rate=0.75
+        precondition(!real.validReading)
+        real.n=12;real.over=9;real.reason="0 matches"
+        precondition(!real.validReading)
+        real.reason=nil
+        // Typical reversed against H: the outline follows the badge number.
+        var other=Mark(card:LiveCard(name:"Other",pace:"Med",defense:"Avg",minutes:"Med",era:2015,pid:2,ppg:nil),reason:nil,
+                   left:0,right:1,y:0.5,height:0.05,rate:0.7,line:22.5,over:7,n:10)
+        other.typical=0.66
+        var ordered=LiveBoard()
+        let shown=ordered.accept([real,other],boxes:round)
+        let rings=BadgeView(frame:NSRect(x:0,y:0,width:w,height:h))
+        rings.best=ordered.best
+        precondition(ordered.best==Mark.Rank(typical:66,h:700) && rings.outline(shown[0])==nil && rings.outline(shown[1]) == .top)
+        precondition(shown.map {BadgeLayout.make($0,space:88,size:13,color:.white)!.text.string}==["60%","66%"])
+        // The same Typical boards go through Ladder.rank 'Typical' in check-ladder.cjs.
+        for board in cases["typical"] as! [[String:Any]] {
+            let values=board["typical"] as! [Any]
+            let dealt=(board["counts"] as! [[Int]]).enumerated().map {i,c in
+                var m=Mark(card:LiveCard(name:"Player",pace:"Med",defense:"Avg",minutes:"Med",era:2015,pid:200+i,ppg:nil),
+                     reason:c[1]==0 ? "0 matches":nil,left:0,right:1,y:0.5,height:0.05,
+                     rate:c[1]==0 ? nil:Double(c[0])/Double(c[1]),line:22.5,over:c[0],n:c[1])
+                if c[1]>=Mark.leastMatches {m.typical=(values[i] as? NSNumber)?.doubleValue}
+                return m
+            }
+            var live=LiveBoard()
+            let marks=live.accept(dealt,boxes:round)
+            rings.best=live.best
+            let found=marks.map {m in rings.outline(m).map {$0 == .top ? "top":"near"} ?? ""}
+            precondition(found==board["marks"] as! [String],"\(board["name"]!) \(found)")
+        }
+        // No card outside the star shows a higher badge % than a starred one.
+        var seed:UInt64=0x9E3779B97F4A7C15
+        func next(_ k:Int) -> Int {seed=seed &* 6364136223846793005 &+ 1442695040888963407;return Int((seed>>33)%UInt64(k))}
+        for _ in 0..<4000 {
+            let dealt=(0..<10).map {i -> Mark in
+                let n=next(30), over=n==0 ? 0:next(n+1)
+                var m=Mark(card:LiveCard(name:"Player",pace:"Med",defense:"Avg",minutes:"Med",era:2015,pid:300+i,ppg:nil),
+                     reason:n==0 ? "0 matches":nil,left:0,right:1,y:0.5,height:0.05,
+                     rate:n==0 ? nil:Double(over)/Double(n),line:22.5,over:over,n:n)
+                if n>=Mark.leastMatches && next(10)>0 {m.typical=Double(next(1001))/1000}
+                return m
+            }
+            var live=LiveBoard()
+            let marks=live.accept(dealt,boxes:round)
+            rings.best=live.best
+            let starred=marks.filter {rings.outline($0) == .top}
+            if marks.contains(where:{$0.shownTypical != nil}) {
+                let top=starred.compactMap(\.shownTypical).min()!
+                precondition(marks.filter {rings.outline($0) != .top}.allSatisfy {($0.shownTypical ?? -1)<=top})
+            }
+        }
+        // Changed hints clear the Typical with the rate.
+        var moved=Mark(card:LiveCard(name:"Player",pace:"Fast",defense:"Avg",minutes:"Med",era:2015,pid:1,ppg:nil),reason:nil,
+                   left:0,right:1,y:0.5,height:0.05,rate:0.75,line:22.5,over:9,n:12)
+        moved.typical=0.6
+        let hinted=ordered.accept([moved],boxes:round)
+        precondition(hinted[0].typical==nil && hinted[0].validReading && BadgeLayout.make(hinted[0],space:88,size:13,color:.white)?.text.string=="Hints?")
+        print("Typical badges: whole percent like the panel, invalid values refused, outline still on H")
         // SOLVED needs the same player, era, hints and PPG, and any change of
         // marks removes it.
         func solvedCard(_ pid:Int,_ ppg:Double?,_ minutes:String="Med") -> LiveCard {

@@ -1287,8 +1287,8 @@ test('the cash-out tip works with the ladder book off and keeps every other rule
   assert.match(tip(p),weak);
   // Asking again on later frames does not make it blink.
   for(let i=0;i<3;i++){read(p,{times:1});assert.match(tip(p),weak);await down(p);assert.match(tip(p),weak);}
-  // Max EV wants 40% here, so 40% is no reason to cash.
-  p.el('tipEV').checked=true;p.el('tipEV').onchange();assert.equal(tip(p),'');
+  // Max EV wants 40% here, so 40% is no reason to cash: the need line stands instead.
+  p.el('tipEV').checked=true;p.el('tipEV').onchange();assert.equal(tip(p),'Holding $100 · Max EV goes on at 40%+');
   p.el('tipEV').checked=false;p.el('tipSafe').onchange();assert.match(tip(p),weak);
   assert.deepEqual(p.marks.filter(m=>m.cards.length),[]);
   // The other rules still hold: a steady read, ten cards, every PPG and a round after R1.
@@ -1296,7 +1296,7 @@ test('the cash-out tip works with the ladder book off and keeps every other rule
   for(const [why,change] of [['nine cards',{list:cards().slice(0,9)}],['no PPG',{list:cards().map((c,i)=>i===5?{...c,ppg:null}:c)}],['R1',{round:1}]]){
     const q=start();
     for(let i=0;i<3;i++){read(q,change);await down(q);}
-    assert.equal(tip(q),'',why);
+    assert.doesNotMatch(tip(q),/suggest|goes on/,why);
   }
 
   // On and SOLVED or in conflict: hidden. On and not solved: the same words as with the book off.

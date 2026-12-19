@@ -18,7 +18,7 @@ build/fixture --pages
 # when only the self-test changed or the packaged inputs are identical.
 identity="${CHALK_LENS_SIGN_IDENTITY:--}"
 sources=(overlay/AreaCapture.swift overlay/DatabaseWindow.swift overlay/Reader.swift overlay/ChalkboardWindow.swift overlay/Overlay.swift overlay/Scoring.swift overlay/SessionRuns.swift overlay/Lens.swift overlay/Launcher.swift)
-resources=(build/league.zip build/Chalkboard.html build/ChalkLens.html build/overlay-data.json overlay/model.cjs build/history-index.json overlay/history.py overlay/ladder_book.py)
+resources=(build/league.zip build/Chalkboard.html build/ChalkLens.html build/overlay-data.json overlay/model.cjs overlay/ladder.cjs overlay/realistic.cjs build/history-index.json overlay/history.py overlay/ladder_book.py)
 stamp=build/.chalklens-build
 binary="$app/Contents/MacOS/ChalkLens"
 fingerprint=$(
@@ -45,7 +45,7 @@ fi
 if [[ "${1:-}" == "--check" ]]; then
     check="build/ChalkLensSelfTest.app"
     mkdir -p "$check/Contents/MacOS" "$check/Contents/Resources"
-    cp build/test-pages/page-*.png build/overlay-data.json overlay/model.cjs "$check/Contents/Resources/"
+    cp build/test-pages/page-*.png build/overlay-data.json overlay/model.cjs overlay/ladder.cjs overlay/realistic.cjs "$check/Contents/Resources/"
     # Include a local replay only on explicit opt-in, never in the main app.
     for ext in png matched.json; do
         name="lens-replay-test.$ext"

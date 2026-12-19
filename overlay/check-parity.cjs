@@ -25,8 +25,8 @@ assert.equal(Object.values(data.trueMinutes).reduce((n,days)=>n+Object.keys(days
 console.log('Exact HTML parity including inline model, JS, CSS and data');
 if(process.argv.includes('--app')){
   const resources=path.join(build,'ChalkLens.app/Contents/Resources');
-  for(const name of ['ChalkLens.html','Chalkboard.html','overlay-data.json','league.zip','history-index.json','model.cjs','history.py','ladder_book.py']){
-    const source=['history.py','model.cjs','ladder_book.py'].includes(name)?__dirname:build;
+  for(const name of ['ChalkLens.html','Chalkboard.html','overlay-data.json','league.zip','history-index.json','model.cjs','ladder.cjs','realistic.cjs','history.py','ladder_book.py']){
+    const source=['history.py','model.cjs','ladder.cjs','realistic.cjs','ladder_book.py'].includes(name)?__dirname:build;
     assert(fs.readFileSync(path.join(source,name)).equals(fs.readFileSync(path.join(resources,name))),name);
   }
   console.log('Bundle model, history, database, HTML and archive match');

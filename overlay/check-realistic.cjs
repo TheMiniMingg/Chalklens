@@ -68,10 +68,17 @@ test('whole percents round halves up, in one place',()=>{
   for(const [x,shown] of [[.785,79],[.645,65],[.525,53],[.6449,64],[0,0],[1,100],[.5,50]])assert.equal(R.whole(x),shown,x);
   assert.doesNotMatch(fs.readFileSync(__dirname+'/panel.js','utf8'),/Math\.round\([^)]*(?:chance|needs)/);
 });
-test('Realistic and its numbers are out of reach of the ranking and the overlay',()=>{
+// 1.14.1: the badges and the star use Typical (Realistic.rate) and nothing else of it.
+test('Realistic reaches the badges and the star only as Realistic.rate; its tuning and tip stay in the panel',()=>{
   assert.ok([R.tuning,...Object.values(R.tuning).filter(x=>typeof x==='object')].every(Object.isFrozen));
-  for(const f of ['model.cjs','ladder.cjs','journal.cjs','runs.js','book.js','Overlay.swift','Scoring.swift','Reader.swift','Lens.swift'])
-    assert.doesNotMatch(fs.readFileSync(__dirname+'/'+f,'utf8'),/realistic|usualBest/i,f);
+  const text=f=>fs.readFileSync(__dirname+'/'+f,'utf8');
+  for(const f of ['model.cjs','journal.cjs','runs.js','book.js','Reader.swift'])
+    assert.doesNotMatch(text(f),/realistic|usualBest/i,f);
+  for(const f of ['ladder.cjs','Overlay.swift','Scoring.swift','Lens.swift'])
+    assert.doesNotMatch(text(f),/usualBest|tuning|cashOut|Realistic\.(?!rate\b|whole\b)\w+/,f);
+  assert.deepEqual([...text('Scoring.swift').matchAll(/Realistic\.(\w+)\(/g)].map(m=>m[1]),['rate']);
+  // The same whole percent everywhere.
+  for(const x of [0,.005,.6449999999,.645,.6449,1])assert.equal(R.whole(x),L.whole(x));
 });
 
 // The usual best card as the audit had it, from a larger set of boards.
