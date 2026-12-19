@@ -70,6 +70,34 @@ enum Reader {
         return match
     }
 
+    // A small red countdown may be absent from full-board OCR. Try the
+    // same pixels once, cropped and enlarged. This cannot supply terms,
+    // identity, scores or Runs evidence. Keep the same overlap guards.
+    static func clockRegion(width:Int,height:Int) -> CGRect {
+        let x=ceil(CGFloat(width)*0.68)
+        return CGRect(x:x,y:0,width:CGFloat(width)-x,height:floor(CGFloat(height)*0.18))
+    }
+    static func clockEvidence(_ whole:[[String:Any]], crop:[[String:Any]],
+                              width:Int,height:Int) -> [[String:Any]]? {
+        guard width>0,height>0,!crop.isEmpty,crop.count<=3,clock(in:whole)==nil else {return nil}
+        let rect=clockRegion(width:width,height:height)
+        var evidence=whole
+        for entry in crop {
+            guard let r=bounds(entry),let text=entry["t"] as? String else {return nil}
+            evidence.append(["t":text, "x":(rect.minX+r.minX*rect.width)/CGFloat(width),
+                             "y":r.minY*rect.height/CGFloat(height),
+                             "w":r.width*rect.width/CGFloat(width),"h":r.height*rect.height/CGFloat(height)])
+        }
+        guard let candidate=clock(in:evidence),candidate.indices==whole.count..<evidence.count else {return nil}
+        return evidence
+    }
+
+    static func isolatedClock(_ image:CGImage, whole:[[String:Any]]) async -> [[String:Any]]? {
+        guard let crop=image.cropping(to:clockRegion(width:image.width,height:image.height)),
+              let extra=await magnifiedRead(crop) else {return nil}
+        return clockEvidence(whole,crop:extra,width:image.width,height:image.height)
+    }
+
     // Recognition order need not match screen order. A clock or the decimal
     // in a labelled card average can land immediately after "Make 1 pick".
     // Do not drop arbitrary digits, other boxes, or the rest of a sentence.

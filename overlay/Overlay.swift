@@ -219,6 +219,24 @@ final class BadgeView: NSView {
     }
 }
 
+// One accepted set of marks can expose one set of results in WebKit.
+// An animated menu, a failed read or more motion before the next result
+// must not restart the shield or supersede its pending acknowledgement.
+struct LivePresentation {
+    private(set) var generation = 0
+    private(set) var exposed = false
+    mutating func publish(hasMarks:Bool) {
+        if hasMarks {exposed=true}
+    }
+    mutating func invalidate() -> Int? {
+        guard exposed else {return nil}
+        exposed=false
+        generation+=1
+        return generation
+    }
+    mutating func stop() {exposed=false}
+}
+
 // Opt-in local QA only. Fixed event categories, never pixels, OCR strings,
 // identities or evaluations. No files. Keep I/O off the capture and main queues.
 final class LiveTrace {
@@ -354,7 +372,15 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate {
         let token=advance()
         if let trace=LiveTrace.active {
             let reason=previous.isEmpty ? "start/gap" : (size==previousSize ? "pixels":"resize")
-            trace.note("change token=\(token) reason=\(reason) clockMask=\(timer != nil)")
+            var bands=[0,0,0,0]
+            if previous.count==thumb.count {
+                for k in thumb.indices {
+                    guard max(thumb[k],previous[k])>=90,abs(Int(thumb[k])-Int(previous[k]))>=16 else {continue}
+                    let y=k/w
+                    bands[y<65 ? (k%w>=147 ? 0:1):(y<180 ? 2:3)]+=1
+                }
+            }
+            trace.note("change token=\(token) reason=\(reason) clockMask=\(timer != nil) pixelCounts=\(bands)")
         }
         // A captured CGImage may still reference a reusable stream surface.
         // Detach changed frames before passing them to the slower Vision queue.
@@ -397,6 +423,7 @@ final class Overlay {
     }
     #endif
     private var lastPixel:ContinuousClock.Instant?
+    private var waitingForCards=false
     private var timer: Timer?
     private var watcher: Task<Void,Never>?
     private var activity: NSObjectProtocol?
@@ -407,6 +434,7 @@ final class Overlay {
     private var revision=0
     private var submitted=0
     private var worker: Task<Void,Never>?
+    private var clockRecovery: Task<Void,Never>?
     private var latest: CGImage?
     private var stopped=false
     private var board=LiveBoard()
@@ -607,6 +635,7 @@ final class Overlay {
         cfg.minimumFrameInterval=CMTime(value:1,timescale:24)
         cfg.queueDepth=4
         submitted=0
+        waitingForCards=false
         let sink=Frames(received:{ [weak self] instant in
             DispatchQueue.main.async {
                 guard let self,!self.stopped,self.connection==current else {return}
@@ -622,7 +651,7 @@ final class Overlay {
                 self.latest=nil
                 self.view.marks=[]
                 self.view.hint=nil
-                self.panel.orderOut(nil)
+                if self.panel.isVisible {self.panel.orderOut(nil)}
                 self.invalidated?()
                 #if STABILITY_CHECK
                 self.detected=instant
@@ -753,6 +782,7 @@ final class Overlay {
         invalidated?()
         interrupted?()
         accepted?([],[])
+        waitingForCards=false
         report("Stream stale · no image for 15s · reset or rescan",false)
         item?.button?.title="◼ Lens · Stale"
     }
@@ -790,18 +820,19 @@ final class Overlay {
         #if STREAM_CHECK
         diagnostic="frame \(revision) · \(image?.width ?? 0) px"
         #endif
-        // Never leave percentages over a changed board. A non-numeric
-        // status can stay visible while the next frame is being processed.
+        // Hide the badges immediately. Idle status lives in the controls.
         view.marks=[]
         view.hint=nil
-        if panel.isVisible && view.hint == nil {panel.orderOut(nil)}
-        if demo == nil && targetID != nil && view.hint == nil {
+        if panel.isVisible {panel.orderOut(nil)}
+        if demo == nil && targetID != nil {
             if image == nil {
+                waitingForCards=false
                 item?.button?.title="◼ Lens · Paused"
                 report("Waiting for a readable frame from Chalkboard.",false)
-            } else {
-                item?.button?.title="◼ Lens · Reading"
-                report("Connected · Reading Chalkboard…",false)
+            } else if !waitingForCards {
+                waitingForCards=true
+                item?.button?.title="◼ Lens · Connected"
+                report("Connected · Waiting for cards",false)
             }
         }
         if image == nil, targetID != nil {
@@ -852,9 +883,14 @@ final class Overlay {
                     #endif
                     guard !self.stopped,link==self.connection else {continue}
                     self.demo?.title="Chalk Lens · Calculating…"
-                    if let frames=self.frames, token != frames.stamp {continue}
+                    if let frames=self.frames {
+                        guard token==frames.stamp, key==self.revision else {continue}
+                        // Do not wait for the scoring model or on-demand lookup.
+                        // Clock-only ticks can otherwise cancel that very lookup.
+                        frames.setClock(boxes,token:token)
+                    }
                     var marks=try await self.analyze(boxes)
-                    var acceptedBoxes=boxes
+                    let acceptedBoxes:[[String:Any]]
                     // A static board may never send a second frame. Re-read
                     // the SAME pixels once at a larger scale if Vision missed
                     // the line or hints. No new capture or permission request.
@@ -862,24 +898,17 @@ final class Overlay {
                        Reader.hint(for:boxes)=="Show names, years and all hints",
                        let enlarged=await Reader.magnifiedRead(frame),key==self.revision,
                        !self.stopped, link==self.connection {
-                        marks=try await self.analyze(enlarged)
                         acceptedBoxes=Reader.retryEvidence(boxes,enlarged)
-                    }
+                        self.frames?.setClock(acceptedBoxes,token:token)
+                        marks=try await self.analyze(enlarged)
+                    } else {acceptedBoxes=boxes}
                     guard !self.stopped,link==self.connection else {continue}
                     self.clearTimeout()
                     if self.latest == nil && key != self.revision && self.targetID != nil && self.view.hint == nil {
                         self.watch("Chalkboard stopped sending readable frames. Bring it to the front and reconnect.")
                     }
-                    // If another substantially different frame arrived during
-                    // recognition, only a status is safe. Never reuse scores.
-                    if key != self.revision {
-                        guard self.demo == nil, self.latest != nil else {continue}
-                        let hint=marks.isEmpty ? (boxes.isEmpty ? "No text detected" : "Waiting for line and cards")
-                                              : "Waiting for steady cards"
-                        self.showHint(hint)
-                        self.position()
-                        continue
-                    }
+                    // No overlay or message from superseded recognition.
+                    guard key==self.revision else {continue}
                     guard self.frames == nil || self.frames?.stamp == token else {continue}
                     self.expireIfSilent()
                     guard key==self.revision else {continue}
@@ -887,8 +916,20 @@ final class Overlay {
                         // The window can move while Vision or scoring runs.
                         guard let id=self.targetID,ChalkboardWindow.visibleFrame(id:id,owner:self.owner) != nil
                             else {self.disconnect();continue}
-                        self.frames?.setClock(acceptedBoxes,token:token)
                         marks=self.board.accept(marks,boxes:acceptedBoxes)
+                        if !marks.isEmpty,Reader.clock(in:acceptedBoxes)==nil,
+                           let frames=self.frames,self.clockRecovery==nil {
+                            // Only a confirmed board can request the small fallback.
+                            // Do not delay showing it or queue multiple crop reads.
+                            self.clockRecovery=Task { [weak self,weak frames] in
+                                defer {self?.clockRecovery=nil}
+                                guard let evidence=await Reader.isolatedClock(frame,whole:acceptedBoxes),
+                                      let self,!self.stopped,self.connection==link,self.revision==key,
+                                      let frames,frames.stamp==token else {return}
+                                frames.setClock(evidence,token:token)
+                                LiveTrace.active?.note("isolated clock token=\(token)")
+                            }
+                        }
                     }
                     self.view.hint=nil
                     self.view.bestH=self.demo == nil ? self.board.bestH : marks.compactMap(\.displayedH).max()
@@ -901,8 +942,12 @@ final class Overlay {
                         }
                         let count=marks.compactMap { $0.rate }.count
                         if marks.isEmpty {
-                            self.showHint(self.board.warning ?? Reader.hint(for:acceptedBoxes))
+                            let hint=Reader.hint(for:acceptedBoxes)
+                            // Ordinary idle frames share one quiet state. Keep result
+                            // receipts and warnings available in the controls.
+                            self.showHint(self.board.warning ?? (hint.hasPrefix("Results") ? hint : "Waiting for cards"))
                         } else {
+                            self.waitingForCards=false
                             let line = String(format:"%g",marks[0].line)
                             let state=count==0 ? "Connected · Check the cards below" :
                                 "Connected · " + String(count) + (count==1 ? " rate" : " rates") + " over " + line
@@ -923,8 +968,13 @@ final class Overlay {
         }
     }
     private func showHint(_ hint:String) {
-        let label="Lens · " + hint
-        if view.hint != label {view.hint=label}
+        // A source with no marks should never acquire a floating window
+        // just because OCR completed. Keep status in Lens itself.
+        view.hint=nil
+        if panel.isVisible {panel.orderOut(nil)}
+        #if STREAM_CHECK
+        diagnostic=hint
+        #endif
         let state="Connected · " + hint
         report(state,false)
         item?.button?.title="◼ Lens · Connected"

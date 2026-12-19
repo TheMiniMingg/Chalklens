@@ -5,7 +5,7 @@
     static func box(_ t:String, _ x:Int=169,_ y:Int=24,_ w:Int=34,_ h:Int=12)->Box {
         ["t":t,"x":CGFloat(x)/216,"y":CGFloat(y)/360,"w":CGFloat(w)/216,"h":CGFloat(h)/360]
     }
-    static func image(_ tick:Int, change:(Int,Int)?=nil, scale:Int=1, scroll:Int=0)->CGImage {
+    static func image(_ tick:Int, change:(Int,Int)?=nil, scale:Int=1, scroll:Int=0, idle:Bool=false)->CGImage {
         let w=216*scale,h=360*scale
         var bytes=[UInt8](repeating:12,count:w*h)
         func patch(_ x:Int,_ y:Int,_ width:Int,_ height:Int){
@@ -13,11 +13,16 @@
                 for i in x*scale..<(x+width)*scale {bytes[j*w+i]=230}
             }
         }
-        patch(11,24,110,4)
-        patch(14,160+scroll,64,8)
-        patch(140,244+scroll,30,4)
-        patch(171,27,13,3)
-        patch(187+(tick%6)*2,26,2,8)
+        if idle {
+            // A moving loading bar on an otherwise empty dark image.
+            patch(64+(tick%20)*4,180,9,3)
+        } else {
+            patch(11,24,110,4)
+            patch(14,160+scroll,64,8)
+            patch(140,244+scroll,30,4)
+            patch(171,27,13,3)
+            patch(187+(tick%6)*2,26,2,8)
+        }
         if let (x,y)=change {patch(x,y,3,1)}
         return CGImage(width:w,height:h,bitsPerComponent:8,bitsPerPixel:8,bytesPerRow:w,
             space:CGColorSpaceCreateDeviceGray(),bitmapInfo:[],provider:CGDataProvider(data:Data(bytes) as CFData)!,
@@ -188,6 +193,85 @@
             precondition(retry["picks"]==expected+[-1])
             report["bad\(round)"]=[unclear,dual,retry]
         }
+        #if BASE22
+        do {
+            var changes=0,submissions=0
+            let f=Frames(received:{_ in},invalidate:{_ in changes+=1},deliver:{_,_ in submissions+=1},ended:{_ in preconditionFailure()})
+            for i in 0..<120 {f.acceptImage(image(i,idle:true))}
+            precondition(changes==120 && submissions==120)
+            for _ in 0..<120 {f.acceptImage(image(119,idle:true))}
+            precondition(changes==120 && submissions==120)
+            print("PASS build 22 animated idle input 120 changed frames / 120 invalidation callbacks, identical frames 0 additional callbacks. Native cover not run.")
+            f.acceptImage(red(56))
+            let token=f.stamp
+            for seconds in stride(from:55,through:47,by:-1) {
+                f.acceptImage(red(seconds))
+                f.setClock([box("4:56")],token:token)
+            }
+            precondition(f.stamp-token==9)
+            print("PASS build 22 delayed setClock after a tick left token stale, nine invalidations")
+        }
+        #elseif !BASE21
+        do {
+            var display=LivePresentation(),clears=0,frameChanges=0
+            let monitor=Frames(received:{_ in},invalidate:{_ in
+                frameChanges+=1
+                if display.invalidate() != nil {clears+=1}
+            },deliver:{_,_ in},ended:{_ in preconditionFailure()})
+            // Each image is different, with synthetic no-card callbacks.
+            for i in 0..<120 {monitor.acceptImage(image(i,idle:true));display.publish(hasMarks:false)}
+            precondition(frameChanges==120 && clears==0 && display.generation==0)
+            for _ in 0..<120 {monitor.acceptImage(image(119,idle:true))}
+            precondition(frameChanges==120 && clears==0)
+            display.publish(hasMarks:true)
+            for i in 120..<180 {monitor.acceptImage(image(i,idle:true));display.publish(hasMarks:false)}
+            precondition(frameChanges==180 && clears==1 && display.generation==1 && !display.exposed)
+            display.publish(hasMarks:true)
+            monitor.acceptImage(image(0,scroll:-20))
+            precondition(frameChanges==181 && clears==2 && display.generation==2)
+            display.publish(hasMarks:true)
+            display.stop()
+            precondition(display.invalidate()==nil && display.generation==2)
+            print("PASS 120 changed idle frames / 0 shields, 60 changes after marks / 1 shield, rearm on new marks, scroll and stop")
+        }
+        do {
+            let boxes=[box("Round 1 1.25X",9,47,63,10),box("Make 2 picks",80,47,56,10),box("Line to beat 18.5",49,76,90,11)]
+            let region=Reader.clockRegion(width:432,height:720)
+            func crop(_ t:String,_ x:Int=338,_ w:Int=68)->Box {
+                ["t":t,"x":(CGFloat(x)-region.minX)/region.width,"y":CGFloat(48)/region.height,
+                 "w":CGFloat(w)/region.width,"h":CGFloat(24)/region.height]
+            }
+            func evidence(_ local:[Box],_ extra:[Box]=[])->[Box]? {
+                Reader.clockEvidence(boxes+extra,crop:local,width:432,height:720)
+            }
+            let timer=crop("4:56")
+            let recovered=evidence([timer])!
+            precondition(Reader.clock(in:recovered)?.indices==3..<4)
+            precondition(evidence([crop("4",338,14),crop(":",356,8),crop("56",368,38)]) != nil)
+            precondition(evidence([])==nil && evidence([crop("4:75")])==nil && evidence([crop("4:56 Make 2 picks")])==nil)
+            precondition(evidence([timer,crop("cue")])==nil && evidence([timer,timer])==nil)
+            precondition(evidence([timer],[box("pick 2")])==nil && evidence([timer],[box("4:50",170,6)])==nil)
+            precondition(evidence([crop("4:56",280)])==nil && evidence([crop("4:56",390)])==nil)
+            precondition(Reader.terms(in:boxes)["picks"]==[2])
+            for mode in 0...2 {
+                let f=Frames(received:{_ in},invalidate:{_ in},deliver:{_,_ in},ended:{_ in preconditionFailure()})
+                f.acceptImage(red(56))
+                let token=f.stamp
+                if mode==1 {f.setClock(boxes+[box("4:56")],token:token)}
+                if mode==2 {f.setClock(recovered,token:token)}
+                // Withhold the model result as if scoring were still pending.
+                for seconds in stride(from:55,through:47,by:-1) {
+                    f.acceptImage(red(seconds))
+                    if mode==0 {f.setClock(boxes+[box("4:56")],token:token)}
+                }
+                let before=f.stamp
+                precondition(before-token==(mode==0 ? 9:0))
+                f.acceptImage(red(46,extra:true))
+                precondition(f.stamp==before+1)
+            }
+            print("PASS red 4:56-4:47 during delayed scoring, late clock 9 invalidations, early 0, validated crop 0, adjacent edit clears all modes, unsafe crops rejected")
+        }
+        #endif
         let data=try JSONSerialization.data(withJSONObject:report,options:[.sortedKeys])
         try data.write(to:URL(fileURLWithPath:CommandLine.arguments[1]))
         print("PASS immediate change before delivery, adjacent and remote changes, resize, stale token, placeholder, retries and ambiguity")

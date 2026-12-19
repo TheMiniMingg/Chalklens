@@ -557,3 +557,26 @@ th{color:var(--dim);font-weight:500}
 #eraDisclosure summary{font-size:14px;font-weight:600}
 #eraDisclosure .stats{grid-template-columns:repeat(3,minmax(0,1fr))}
 #eraDisclosure .stats strong{font-size:16px;color:var(--fg);overflow-wrap:anywhere}
+
+/* Keep the live actions in the same place during an invalidation.
+   The native guard begins at 76 pt. Contain scrolling below the controls. */
+.launching #launcher:has(#liveList:not([hidden])){
+ position:fixed;inset:0;display:flex;flex-direction:column;overflow:hidden
+}
+#launcher:has(#liveList:not([hidden]))>.top{order:-2;min-height:27px;flex:none}
+#launcher:has(#liveList:not([hidden])) #liveTools{order:-1;min-height:27px;flex:none}
+#launcher:has(#liveList:not([hidden])) #summary{flex:none;line-height:16px}
+#liveList:not([hidden]){min-height:0;overflow:auto;overscroll-behavior:contain;flex:1}
+dialog:has(#liveCalculation){margin-top:84px;max-height:calc(100dvh - 96px)}
+/* SD is descriptive and always separate from H and the experimental rate. */
+.pointsSD{display:block;font-size:11px;line-height:14px;color:#b9c9cf;font-weight:450;white-space:normal}
+.pointsSD b,.liveRow .pointsSD b{display:inline;color:#99dfd3;font-weight:620;white-space:nowrap}
+.liveRow div:first-child{flex:1}
+.liveRow .pointsSD{margin-top:2px}
+#liveRows{max-height:max(100px,calc(100dvh - 385px))}
+.quickPlayer{flex:1;min-width:0;text-align:left}
+.quickPlayer .quickName{display:block;line-height:14px}
+.quickPlayer .pointsSD,.card .pointsSD{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:10.5px;line-height:12px}
+.compact .quickCard{min-height:28px}
+.grid.card{min-height:44px}
+.body>.pointsSD{font-size:13px;line-height:1.45;margin:6px 0}

@@ -149,7 +149,7 @@ function render(confirmation=false) {
       const tooltip=[c.name,C.eraLabel(c.era),[c.pace,c.defense,c.minutes].map(k=>k||'?').join(' / '),
         n?ratio(r.exact)+' cleared':'',label].filter(Boolean).join(' · ');
       return '<button class="quickCard" data-index="'+i+'"'+rankAttr(mark)+' title="'+esc(tooltip)+'">'+
-        marker(mark)+'<span class="quickName">'+esc(c.name)+'</span>'+
+        marker(mark)+'<span class="quickPlayer"><span class="quickName">'+esc(c.name)+'</span>'+pointsSD(c,r.player)+'</span>'+
         (small?'<span class="dot" aria-label="Under ten matches"></span>':'')+
         (compare?'<small class="est '+(r.assessment?.small?'gold':'')+'">'+(checkPPG?'Check PPG':'Est '+pct(rates.Est))+'</small>':'')+
         (n?'<small class="matchedCount">'+ratio(r.exact)+'</small>':'')+
@@ -161,7 +161,7 @@ function render(confirmation=false) {
       const hints=[c.pace,c.defense,c.minutes].map(k=>esc(k||'?')).join('<span class="sep">/</span>');
       const ppg=c.ppg==null?'':'<span class="ppg">'+num(c.ppg)+' PPG &nbsp;·</span>';
       return '<button class="grid card" data-index="'+i+'"'+rankAttr(mark)+' title="'+esc(c.name)+' · '+C.eraLabel(c.era)+' · '+[c.pace,c.defense,c.minutes].map(k=>esc(k||'?')).join(' / ')+' · Pace / Defense / Minutes">'+
-        marker(mark)+'<span class="slot">'+(i+1)+'</span><span class="player"><span class="titleline"><span class="name">'+esc(c.name)+'</span><span class="years">'+C.eraLabel(c.era)+'</span>'+(compare?'<b class="est '+(r.assessment?.small?'gold':'')+'">'+(checkPPG?'Check PPG':'Est '+pct(rates.Est))+'</b>':'')+'</span><span class="meta">'+ppg+hints+'</span></span>'+
+        marker(mark)+'<span class="slot">'+(i+1)+'</span><span class="player"><span class="titleline"><span class="name">'+esc(c.name)+'</span><span class="years">'+C.eraLabel(c.era)+'</span>'+(compare?'<b class="est '+(r.assessment?.small?'gold':'')+'">'+(checkPPG?'Check PPG':'Est '+pct(rates.Est))+'</b>':'')+'</span><span class="meta">'+ppg+hints+'</span>'+pointsSD(c,r.player)+'</span>'+
         (!x?'<span class="error">'+esc(r.error)+'</span>':
           '<span class="numeric"><strong>'+pct(r.base.rate)+'</strong><small>'+ratio(r.base)+'</small></span>'+
           '<span class="numeric rate'+(small||extreme(x)?' gold':'')+'"><strong>'+pct(x.rate)+'</strong><small>'+(x.n?ratio(x):'No match')+'</small></span>')+
@@ -183,18 +183,18 @@ function distribution(games,line) {
     return '<div class="bin" title="'+range+' points · '+r.over+' over out of '+r.n+'"><span>'+r.n+'</span><i style="height:'+(r.n*58/high)+'px;background:'+color+'"></i><span>'+range+'</span></div>';
   }).join('')+'</div>';
 }
-// Only reveal retrospective scores on explicit request in an undated
-// player sheet. Do not add them to evaluations, ranks, badges or History.
+// One checked regular-season sample for the visible SD and score disclosure.
+// Never derive it from the current hint matches, displayed PPG or filtered rows.
 let eraIndex;
-function eraScoring(player) {
-  const missing='<p>Era points unavailable for this sample.</p>';
+function eraSample(player){
+  if(!player)return null;
   if(!eraIndex){
     const raw=$('eraPoints')?.textContent;
-    if(!raw)return missing;
+    if(!raw)return null;
     eraIndex=new Map(JSON.parse(raw).map(row=>[row[0]+'/'+row[2],row]));
   }
   const row=eraIndex.get(player.id+'/'+player.era);
-  if(!row)return missing;
+  if(!row)return null;
   const [,,era,n,total,high,low,sd]=row,years=row.slice(8,13);
   const [zero,excluded,excludedPO]=row.slice(13);
   const raw=player.games.filter(g=>g.phase==='RS');
@@ -205,11 +205,33 @@ function eraScoring(player) {
   if(!n||raw.length!==n+excluded||rs.length!==n||years.length!==5||!Number.isInteger(high)||!Number.isInteger(low)||
      years.some((count,i)=>rs.filter(g=>g.end===era+i+1).length!==count)||
      rs.some(g=>!Number.isInteger(g.points)||g.points<0||g.end<=era||g.end>era+5)||
-     rs.reduce((s,g)=>s+g.points,0)!==total)return missing;
+     rs.reduce((s,g)=>s+g.points,0)!==total)return null;
+  return {era,n,total,high,low,sd,years,zero,excluded,excludedPO};
+}
+function pointsSD(card,player) {
+  if(!card?.pid||card.stale||card.mismatch||card.invalid||card.eligible===false)return '';
+  const p=player?.id===card.pid&&player.era===card.era?eraSample(player):null;
+  const available=p?.n>1&&Number.isFinite(p.sd)&&p.sd>=0;
+  const sd=available?p.sd.toFixed(2):'unavailable';
+  const sample=p?p.n+' RS · '+p.years.filter(Boolean).length+'/5 yr'+(p.excluded?' · partial':''):'';
+  const context=(p?C.eraLabel(p.era)+' · '+sample+'. ':'')+
+    'Regular-season points standard deviation (SD). Lower means less variation around this player’s own mean. It does not imply a higher scorer or better pick.';
+  return '<span class="pointsSD" title="'+esc(context)+'"><b>Pts SD '+sd+'</b>'+
+    (sample?' <span>· '+sample+'</span>':'')+'</span>';
+}
+function liveSD(c,row) {
+  if(!recent.has(liveID(c))||row.invalid||row.reason==='Check hints'||!Ladder.validReading(row))return '';
+  const player=C.findPlayer(roster,c.name,c.era)||C.findPlayer(extraHistory,c.name,c.era);
+  return pointsSD(c,player);
+}
+function eraScoring(player) {
+  const p=eraSample(player);
+  if(!p)return '<p>Era points unavailable for this sample.</p>';
+  const {era,n,total,high,low,sd,years,zero,excluded,excludedPO}=p;
   const cell=(label,value)=>'<section><div class="caps">'+label+'</div><strong>'+value+'</strong></section>';
   return '<p>'+C.eraLabel(era)+' · '+n+' regular-season games · '+years.filter(Boolean).length+'/5 seasons played · mean '+(total/n).toFixed(2)+' points</p>'+
     '<div class="stats">'+cell('High',high)+cell('Low',low)+cell('Points SD',n>1&&Number.isFinite(sd)?sd.toFixed(2):'Unavailable')+'</div>'+
-    (excluded?'<p>Partial sample · '+n+' of '+raw.length+' rows. Disputed DNP on 2004-12-27 excluded here. Scoring and card checks retain the original data.</p>':'')+
+    (excluded?'<p>Partial sample · '+n+' of '+(n+excluded)+' rows. Disputed DNP on 2004-12-27 excluded here. Scoring and card checks retain the original data.</p>':'')+
     (excludedPO?'<p>The disputed playoff DNP on 2022-04-26 is outside this sample.</p>':'')+
     (zero?'<p>Includes '+zero+' appearance(s) with a recorded clock of 0:00.</p>':'')+
     '<p>hoopR NBA · Regular season only, including zero points. Excludes disputed DNPs, playoffs, play-ins and Cup finals. No hint or minutes filter.</p>'+
@@ -226,7 +248,7 @@ function detail(index,date='') {
     (!date&&boardPicks!==null&&['rs','six'].includes(sample)&&!r.assessment?.useCard?
       '<div class="warning">Check PPG. Any sample-based Est below is excluded from this board’s rankings and comparison.</div>':'')+
     (mismatch?'<div class="warning">Check the name, years and PPG. The card average differs from both the full regular season and the 6+ minute sample.</div>':'')+
-    (date?'':'<details id="eraDisclosure" class="math precision"><summary>Era points · high, low &amp; SD · shows scores</summary><div id="eraValues"></div></details>')+
+    (date?'':pointsSD(c,r.player)+'<details id="eraDisclosure" class="math precision"><summary>Era points · high, low &amp; SD · shows scores</summary><div id="eraValues"></div></details>')+
     evaluationView(c,r,line,sample,data.thresholds[c.era],date)+
     '<details class="math dateCheck"'+(date?' open':'')+'><summary>Check a revealed game</summary>'+
       '<label class="flexrow">Game date <input type="date" id="gameDate"></label>'+
@@ -625,15 +647,23 @@ function safeLive(row){
   }
   return row;
 }
+const idlePrompt='Show the line, name, years and all hints';
 let liveGeneration=0;
 window.invalidateLive=generation=>{
   if(generation<=liveGeneration)return;
   liveGeneration=generation;
-  if(mode==='live')pauseLive();
+  if(mode==='live'){
+    pauseLive();
+    $('liveTitle').textContent='Checking current cards';
+  }
 };
 window.liveFrame=(rows,round,reset,terms={},generation=liveGeneration)=>{
   if(generation!==liveGeneration)return;
   if(mode!=='live'||reviewing)return;
+  // A repeated empty frame with no header has no new panel state.
+  // Native Runs still sees every accepted observation, including receipts.
+  if(!reset&&!rows.length&&!Ladder.board(round)&&!liveCards.length&&!liveRound&&
+     paused&&$('liveTitle').textContent===idlePrompt)return;
   pauseLive();
   // Never bridge an unidentified frame, even when the next line is identical.
   if(!Ladder.board(round))round=0;
@@ -649,7 +679,7 @@ window.liveFrame=(rows,round,reset,terms={},generation=liveGeneration)=>{
   if(reset || !rows.length){
     recent.clear();
     $('liveTitle').textContent=liveCards.length?
-      'Last read · '+liveCards.length+' / 10 · >'+liveLine+' · paused':skipped?'Check name or years · no verified player':'Show the line, name, years and all hints';
+      'Last read · '+liveCards.length+' / 10 · >'+liveLine+' · paused':skipped?'Check name or years · no verified player':idlePrompt;
     return;
   }
   const target=rows[0].line;
@@ -710,7 +740,7 @@ function renderLive(confirmation=false){
   $('liveRows').innerHTML=liveCards.map(({card:c,over,n,rate,reason,estimate,small,checkPPG},i)=>{
     if(!recent.has(liveID(c))){n=0;reason='Rescan';}
     return '<div class="liveRow"'+rankAttr(ranking.marks[i])+'><div><b>'+marker(ranking.marks[i])+esc(c.name)+'</b><small>'+C.eraLabel(c.era)+' · '+(!recent.has(liveID(c))?'Prior read':checkPPG||c.ppg==null?'Check PPG':num(c.ppg)+' PPG')+' · '+
-    [c.pace,c.defense,c.minutes].map(esc).join('/')+'</small></div>'+
+    [c.pace,c.defense,c.minutes].map(esc).join('/')+'</small>'+liveSD(c,liveCards[i])+'</div>'+
     '<div class="'+(n<10||extreme({n,over})?'gold':'teal')+'"><b>'+(n?historical({n,over,rate}):esc(reason||'Check card'))+
     '</b><small>'+(n?over+'/'+n:'')+(n?' <span class="experimental '+(small?'gold':'est')+'">· Est '+pct(items[i].rates.Est)+'</span>':'')+'</small></div></div>';
   }).join('');

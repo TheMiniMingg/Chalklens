@@ -19,7 +19,8 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
     private(set) var panelState = PanelState.loading
     private var scanning = false
     private var liveStatus: String?
-    private var frameGeneration=0
+    private var presentation=LivePresentation()
+    private var frameGeneration:Int {presentation.generation}
     private var readingCover:NSView?
     private var overlay: Overlay?
     private let area = AreaCapture()
@@ -527,24 +528,21 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
     // Block stale clicks and cover the old verdict while WebKit applies
     // the clear. An earlier acknowledgement cannot uncover a newer frame.
     private func invalidateFrame() {
-        frameGeneration+=1
-        let generation=frameGeneration,key=session
+        guard let generation=presentation.invalidate() else {return}
+        let key=session
         LiveTrace.active?.note("clear gen=\(generation) visible=\(window.isVisible)")
         if readingCover==nil,window.isVisible {
-            let cover=NSView(frame:web.bounds)
+            // In Live the fixed, non-scrolling first 76 points hold only
+            // the brand and controls. The summary, ratings and live Math
+            // dialog are constrained below that strip in panel.css.
+            var area=web.bounds
+            let strip=min(76,area.height)
+            area.size.height-=strip
+            if web.isFlipped {area.origin.y+=strip}
+            let cover=NSView(frame:area)
             cover.autoresizingMask=[.width,.height]
             cover.wantsLayer=true
-            cover.layer?.backgroundColor=NSColor(srgbRed:0.07,green:0.09,blue:0.12,alpha:1).cgColor
-            // Never expose the previous calculation while WebKit is clearing.
-            // An opaque, empty cover looked like a failed panel on slow reads.
-            let status=NSTextField(labelWithString:"Reading Chalkboard…")
-            status.font = .systemFont(ofSize:14,weight:.medium)
-            status.textColor = .labelColor
-            status.sizeToFit()
-            status.setFrameOrigin(NSPoint(x:(cover.bounds.width-status.frame.width)/2,
-                                          y:(cover.bounds.height-status.frame.height)/2))
-            status.autoresizingMask=[.minXMargin,.maxXMargin,.minYMargin,.maxYMargin]
-            cover.addSubview(status)
+            cover.layer?.backgroundColor=window.backgroundColor.cgColor
             web.addSubview(cover)
             readingCover=cover
         }
@@ -586,6 +584,7 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
             web.evaluateJavaScript("window.liveFrame([],0,true)")
             return
         }
+        presentation.publish(hasMarks:!marks.isEmpty)
         let terms=Reader.terms(in:boxes)
         if let trace=LiveTrace.active {
             let counts=Set(terms["picks"] ?? []).sorted().map{String(Int($0))}.joined(separator:",")
@@ -674,6 +673,9 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
                 self.runs.observe(boxes,offer:marks.contains { $0.identity != nil })
                 if self.runs.state.revision != revision {self.sendRuns()}
             }
+            // A reloaded WebKit document starts at generation zero.
+            web.callAsyncJavaScript("window.invalidateLive(generation)",arguments:["generation":frameGeneration],
+                                   in:nil,in:.page,completionHandler:nil)
             setDetails(true)
             let screen=(window.screen ?? NSScreen.main!).visibleFrame
             var frame=window.frame
@@ -689,6 +691,7 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
     }
 
     private func stopSession() {
+        presentation.stop()
         readingCover?.removeFromSuperview()
         readingCover=nil
         session=UUID()

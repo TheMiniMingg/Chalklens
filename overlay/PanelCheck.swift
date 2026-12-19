@@ -50,18 +50,28 @@ import WebKit
             try buffer.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:output+name+".png"))
         }
         try await run("""
-          window.configureLens('1.13.4',true,true);
-          check($('version').textContent.includes('1.13.4'),'version');
+          window.configureLens('1.13.5',true,true);
+          check($('version').textContent.includes('1.13.5'),'version');
         """)
         view.frame.size=CGSize(width:358,height:700)
         try await run("""
-          window.overlayStatus('Connected');
+          window.overlayStatus('Connected · Waiting for cards');
+          for(let k=0;k<120;k++)window.liveFrame([],0,false);
+          check($('liveRows').hidden&&$('liveScenario').hidden,'no card disclosures while idle');
+          check($('attach').getBoundingClientRect().bottom<=80&&$('attach').offsetHeight>0,'stop visible during idle');
           const rows=boards[3].cards.map(card=>{
             const r=C.analyze(roster,card,15.5);
             return {card,line:15.5,...r.exact,estimate:r.assessment.rate};
           });
           window.liveFrame(rows,1,false);
           check($('liveCoverage').innerText.includes('10 rated'),'live coverage');
+          check($('liveRows').getBoundingClientRect().top>=76,'rates below controls');
+          const visibleSD=[...document.querySelectorAll('.liveRow .pointsSD b')];
+          check(visibleSD.length===10&&visibleSD.every(x=>x.innerText.startsWith('Pts SD ')&&x.offsetHeight>0),'live points SD');
+          check(visibleSD[0].getBoundingClientRect().bottom<innerHeight,'first live SD in viewport');
+          window.invalidateLive(1);
+          check($('liveRows').hidden&&$('liveScenario').hidden&&$('attach').offsetHeight>0,'clear retains controls');
+          window.liveFrame(rows,1,false,{},1);
           check(!$('liveRows').innerText.includes('Est '),'Est default');
           $('liveEst').click();
           check($('liveRows').innerText.includes('Est '),'Est opt in');
@@ -77,6 +87,7 @@ import WebKit
           showBoard(boards[3],'3');
           check($('coverage').innerText.includes('10 rated'),'review coverage');
           check(!$('rows').innerText.includes('Est '),'history only');
+          check($('rows').innerText.includes('Pts SD ')&&$('rows').querySelectorAll('.pointsSD').length===10,'board SD');
           $('view').click();
           $('sort').value='estimate';$('sort').onchange();
           check($('rows').innerText.includes('Est '),'compare');

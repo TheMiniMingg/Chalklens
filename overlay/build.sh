@@ -55,7 +55,7 @@ if [[ "${1:-}" == "--check" ]]; then
             rm -f "$check/Contents/Resources/$name"
         fi
     done
-    sed -e 's/chalklens.workspace1134/chalklens.workspace1134.selftest/' -e 's/Chalk Lens/Chalk Lens Self Test/g' \
+    sed -e 's/chalklens.workspace1135/chalklens.workspace1135.selftest/' -e 's/Chalk Lens/Chalk Lens Self Test/g' \
         -e 's/14\.0/14.4/' -e 's/<string>ChalkLens<\//<string>ChalkLensSelfTest<\//' overlay/Info.plist > "$check/Contents/Info.plist"
     swiftc -D STREAM_CHECK -parse-as-library -module-cache-path build/modules -target "$(uname -m)-apple-macos14.4" \
         overlay/AreaCapture.swift overlay/Reader.swift overlay/ChalkboardWindow.swift overlay/Overlay.swift overlay/Scoring.swift overlay/StreamCheck.swift -o "$check/Contents/MacOS/ChalkLensSelfTest"

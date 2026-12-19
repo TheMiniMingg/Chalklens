@@ -1,180 +1,180 @@
-Lens 50715551ms change token=1 reason=start/gap clockMask=false
-Lens 50715557ms change token=2 reason=pixels clockMask=true
-Lens 50715561ms change token=3 reason=pixels clockMask=false
-Lens 50715565ms change token=1 reason=start/gap clockMask=false
-Lens 50715580ms clock-only suppressed token=1
-Lens 50715593ms clock-only suppressed token=1
-Lens 50715606ms clock-only suppressed token=1
-Lens 50715619ms clock-only suppressed token=1
-Lens 50715631ms clock-only suppressed token=1
-Lens 50715644ms clock-only suppressed token=1
-Lens 50715656ms clock-only suppressed token=1
-Lens 50715669ms clock-only suppressed token=1
-Lens 50715682ms clock-only suppressed token=1
-Lens 50715688ms change token=2 reason=pixels clockMask=true
-Lens 50715692ms change token=1 reason=start/gap clockMask=false
-Lens 50715705ms clock-only suppressed token=1
-Lens 50715717ms clock-only suppressed token=1
-Lens 50715730ms clock-only suppressed token=1
-Lens 50715743ms clock-only suppressed token=1
-Lens 50715755ms clock-only suppressed token=1
-Lens 50715768ms clock-only suppressed token=1
-Lens 50715781ms clock-only suppressed token=1
-Lens 50715793ms clock-only suppressed token=1
-Lens 50715806ms clock-only suppressed token=1
-Lens 50715812ms change token=2 reason=pixels clockMask=true
-Lens 50715813ms change token=1 reason=start/gap clockMask=false
-Lens 50715840ms clock-only suppressed token=1
-Lens 50715849ms clock-only suppressed token=1
-Lens 50715857ms clock-only suppressed token=1
-Lens 50715865ms clock-only suppressed token=1
-Lens 50715874ms clock-only suppressed token=1
-Lens 50715884ms clock-only suppressed token=1
-Lens 50715892ms clock-only suppressed token=1
-Lens 50715900ms clock-only suppressed token=1
-Lens 50715909ms clock-only suppressed token=1
-Lens 50715917ms clock-only suppressed token=1
-Lens 50715927ms clock-only suppressed token=1
-Lens 50715935ms clock-only suppressed token=1
-Lens 50715944ms clock-only suppressed token=1
-Lens 50715952ms clock-only suppressed token=1
-Lens 50715960ms clock-only suppressed token=1
-Lens 50715970ms clock-only suppressed token=1
-Lens 50715979ms clock-only suppressed token=1
-Lens 50715980ms change token=2 reason=pixels clockMask=true
-Lens 50715981ms change token=3 reason=pixels clockMask=false
-Lens 50715982ms change token=4 reason=pixels clockMask=true
-Lens 50715983ms change token=5 reason=pixels clockMask=false
-Lens 50715984ms change token=6 reason=pixels clockMask=true
-Lens 50715986ms change token=7 reason=pixels clockMask=false
-Lens 50715987ms change token=8 reason=pixels clockMask=true
-Lens 50715987ms change token=9 reason=pixels clockMask=false
-Lens 50715988ms change token=10 reason=pixels clockMask=true
-Lens 50715989ms change token=11 reason=pixels clockMask=false
-Lens 50715993ms change token=12 reason=pixels clockMask=true
-Lens 50715996ms change token=13 reason=pixels clockMask=false
-Lens 50716000ms change token=14 reason=pixels clockMask=true
-Lens 50716005ms change token=15 reason=pixels clockMask=false
-Lens 50716011ms change token=16 reason=pixels clockMask=true
-Lens 50716017ms change token=17 reason=pixels clockMask=false
-Lens 50716018ms change token=18 reason=resize clockMask=true
-Lens 50716020ms change token=19 reason=pixels clockMask=false
-Lens 50716022ms change token=21 reason=start/gap clockMask=false
-Lens 50716023ms change token=1 reason=start/gap clockMask=false
-Lens 50716050ms clock-only suppressed token=1
-Lens 50716058ms clock-only suppressed token=1
-Lens 50716066ms clock-only suppressed token=1
-Lens 50716075ms clock-only suppressed token=1
-Lens 50716083ms clock-only suppressed token=1
-Lens 50716093ms clock-only suppressed token=1
-Lens 50716101ms clock-only suppressed token=1
-Lens 50716110ms clock-only suppressed token=1
-Lens 50716118ms clock-only suppressed token=1
-Lens 50716127ms clock-only suppressed token=1
-Lens 50716137ms clock-only suppressed token=1
-Lens 50716145ms clock-only suppressed token=1
-Lens 50716153ms clock-only suppressed token=1
-Lens 50716161ms clock-only suppressed token=1
-Lens 50716169ms clock-only suppressed token=1
-Lens 50716179ms clock-only suppressed token=1
-Lens 50716188ms clock-only suppressed token=1
-Lens 50716189ms change token=2 reason=pixels clockMask=true
-Lens 50716190ms change token=3 reason=pixels clockMask=false
-Lens 50716191ms change token=4 reason=pixels clockMask=true
-Lens 50716192ms change token=5 reason=pixels clockMask=false
-Lens 50716193ms change token=6 reason=pixels clockMask=true
-Lens 50716195ms change token=7 reason=pixels clockMask=false
-Lens 50716196ms change token=8 reason=pixels clockMask=true
-Lens 50716196ms change token=9 reason=pixels clockMask=false
-Lens 50716197ms change token=10 reason=pixels clockMask=true
-Lens 50716198ms change token=11 reason=pixels clockMask=false
-Lens 50716202ms change token=12 reason=pixels clockMask=true
-Lens 50716205ms change token=13 reason=pixels clockMask=false
-Lens 50716209ms change token=14 reason=pixels clockMask=true
-Lens 50716213ms change token=15 reason=pixels clockMask=false
-Lens 50716219ms change token=16 reason=pixels clockMask=true
-Lens 50716225ms change token=17 reason=pixels clockMask=false
-Lens 50716227ms change token=18 reason=resize clockMask=true
-Lens 50716229ms change token=19 reason=pixels clockMask=false
-Lens 50716230ms change token=21 reason=start/gap clockMask=false
-Lens 50716231ms change token=1 reason=start/gap clockMask=false
-Lens 50716258ms clock-only suppressed token=1
-Lens 50716266ms clock-only suppressed token=1
-Lens 50716275ms clock-only suppressed token=1
-Lens 50716283ms clock-only suppressed token=1
-Lens 50716291ms clock-only suppressed token=1
-Lens 50716301ms clock-only suppressed token=1
-Lens 50716309ms clock-only suppressed token=1
-Lens 50716317ms clock-only suppressed token=1
-Lens 50716326ms clock-only suppressed token=1
-Lens 50716334ms clock-only suppressed token=1
-Lens 50716344ms clock-only suppressed token=1
-Lens 50716352ms clock-only suppressed token=1
-Lens 50716361ms clock-only suppressed token=1
-Lens 50716369ms clock-only suppressed token=1
-Lens 50716377ms clock-only suppressed token=1
-Lens 50716387ms clock-only suppressed token=1
-Lens 50716395ms clock-only suppressed token=1
-Lens 50716396ms change token=2 reason=pixels clockMask=true
-Lens 50716397ms change token=3 reason=pixels clockMask=false
-Lens 50716398ms change token=4 reason=pixels clockMask=true
-Lens 50716399ms change token=5 reason=pixels clockMask=false
-Lens 50716401ms change token=6 reason=pixels clockMask=true
-Lens 50716402ms change token=7 reason=pixels clockMask=false
-Lens 50716403ms change token=8 reason=pixels clockMask=true
-Lens 50716404ms change token=9 reason=pixels clockMask=false
-Lens 50716405ms change token=10 reason=pixels clockMask=true
-Lens 50716406ms change token=11 reason=pixels clockMask=false
-Lens 50716409ms change token=12 reason=pixels clockMask=true
-Lens 50716412ms change token=13 reason=pixels clockMask=false
-Lens 50716416ms change token=14 reason=pixels clockMask=true
-Lens 50716421ms change token=15 reason=pixels clockMask=false
-Lens 50716427ms change token=16 reason=pixels clockMask=true
-Lens 50716433ms change token=17 reason=pixels clockMask=false
-Lens 50716434ms change token=18 reason=resize clockMask=true
-Lens 50716436ms change token=19 reason=pixels clockMask=false
-Lens 50716438ms change token=21 reason=start/gap clockMask=false
-Lens 50716438ms change token=1 reason=start/gap clockMask=false
-Lens 50716465ms clock-only suppressed token=1
-Lens 50716474ms clock-only suppressed token=1
-Lens 50716482ms clock-only suppressed token=1
-Lens 50716491ms clock-only suppressed token=1
-Lens 50716499ms clock-only suppressed token=1
-Lens 50716510ms clock-only suppressed token=1
-Lens 50716518ms clock-only suppressed token=1
-Lens 50716527ms clock-only suppressed token=1
-Lens 50716536ms clock-only suppressed token=1
-Lens 50716544ms clock-only suppressed token=1
-Lens 50716554ms clock-only suppressed token=1
-Lens 50716563ms clock-only suppressed token=1
-Lens 50716571ms clock-only suppressed token=1
-Lens 50716579ms clock-only suppressed token=1
-Lens 50716588ms clock-only suppressed token=1
-Lens 50716598ms clock-only suppressed token=1
-Lens 50716607ms clock-only suppressed token=1
-Lens 50716608ms change token=2 reason=pixels clockMask=true
-Lens 50716609ms change token=3 reason=pixels clockMask=false
-Lens 50716610ms change token=4 reason=pixels clockMask=true
-Lens 50716611ms change token=5 reason=pixels clockMask=false
-Lens 50716613ms change token=6 reason=pixels clockMask=true
-Lens 50716614ms change token=7 reason=pixels clockMask=false
-Lens 50716615ms change token=8 reason=pixels clockMask=true
-Lens 50716616ms change token=9 reason=pixels clockMask=false
-Lens 50716617ms change token=10 reason=pixels clockMask=true
-Lens 50716618ms change token=11 reason=pixels clockMask=false
-Lens 50716622ms change token=12 reason=pixels clockMask=true
-Lens 50716625ms change token=13 reason=pixels clockMask=false
-Lens 50716629ms change token=14 reason=pixels clockMask=true
-Lens 50716634ms change token=15 reason=pixels clockMask=false
-Lens 50716640ms change token=16 reason=pixels clockMask=true
-Lens 50716646ms change token=17 reason=pixels clockMask=false
-Lens 50716647ms change token=18 reason=resize clockMask=true
-Lens 50716650ms change token=19 reason=pixels clockMask=false
-Lens 50716651ms change token=21 reason=start/gap clockMask=false
-Lens 50716652ms change token=1 reason=start/gap clockMask=false
-Lens 50716672ms change token=2 reason=pixels clockMask=false
-Lens 50716673ms change token=3 reason=pixels clockMask=false
-Lens 50716674ms change token=4 reason=pixels clockMask=false
-Lens 50716675ms change token=5 reason=pixels clockMask=false
-Lens 50716676ms change token=6 reason=pixels clockMask=false
-Lens 50716677ms change token=7 reason=pixels clockMask=false
+Lens 52190962ms change token=1 reason=start/gap clockMask=false pixelCounts=[0, 0, 0, 0]
+Lens 52190975ms change token=2 reason=pixels clockMask=true pixelCounts=[0, 0, 1024, 240]
+Lens 52190987ms change token=3 reason=pixels clockMask=false pixelCounts=[0, 0, 1024, 240]
+Lens 52190992ms change token=1 reason=start/gap clockMask=false pixelCounts=[0, 0, 0, 0]
+Lens 52191006ms clock-only suppressed token=1
+Lens 52191019ms clock-only suppressed token=1
+Lens 52191031ms clock-only suppressed token=1
+Lens 52191044ms clock-only suppressed token=1
+Lens 52191056ms clock-only suppressed token=1
+Lens 52191068ms clock-only suppressed token=1
+Lens 52191081ms clock-only suppressed token=1
+Lens 52191093ms clock-only suppressed token=1
+Lens 52191106ms clock-only suppressed token=1
+Lens 52191119ms change token=2 reason=pixels clockMask=true pixelCounts=[25, 0, 0, 0]
+Lens 52191123ms change token=1 reason=start/gap clockMask=false pixelCounts=[0, 0, 0, 0]
+Lens 52191136ms clock-only suppressed token=1
+Lens 52191148ms clock-only suppressed token=1
+Lens 52191161ms clock-only suppressed token=1
+Lens 52191174ms clock-only suppressed token=1
+Lens 52191186ms clock-only suppressed token=1
+Lens 52191198ms clock-only suppressed token=1
+Lens 52191211ms clock-only suppressed token=1
+Lens 52191224ms clock-only suppressed token=1
+Lens 52191237ms clock-only suppressed token=1
+Lens 52191251ms change token=2 reason=pixels clockMask=true pixelCounts=[25, 0, 0, 0]
+Lens 52191251ms change token=1 reason=start/gap clockMask=false pixelCounts=[0, 0, 0, 0]
+Lens 52191281ms clock-only suppressed token=1
+Lens 52191289ms clock-only suppressed token=1
+Lens 52191298ms clock-only suppressed token=1
+Lens 52191307ms clock-only suppressed token=1
+Lens 52191315ms clock-only suppressed token=1
+Lens 52191326ms clock-only suppressed token=1
+Lens 52191336ms clock-only suppressed token=1
+Lens 52191344ms clock-only suppressed token=1
+Lens 52191354ms clock-only suppressed token=1
+Lens 52191363ms clock-only suppressed token=1
+Lens 52191374ms clock-only suppressed token=1
+Lens 52191382ms clock-only suppressed token=1
+Lens 52191390ms clock-only suppressed token=1
+Lens 52191398ms clock-only suppressed token=1
+Lens 52191407ms clock-only suppressed token=1
+Lens 52191417ms clock-only suppressed token=1
+Lens 52191425ms clock-only suppressed token=1
+Lens 52191434ms change token=2 reason=pixels clockMask=true pixelCounts=[35, 0, 0, 0]
+Lens 52191443ms change token=3 reason=pixels clockMask=false pixelCounts=[3, 0, 0, 0]
+Lens 52191452ms change token=4 reason=pixels clockMask=true pixelCounts=[3, 0, 0, 0]
+Lens 52191461ms change token=5 reason=pixels clockMask=false pixelCounts=[3, 0, 0, 0]
+Lens 52191470ms change token=6 reason=pixels clockMask=true pixelCounts=[3, 0, 0, 0]
+Lens 52191480ms change token=7 reason=pixels clockMask=false pixelCounts=[3, 0, 0, 0]
+Lens 52191489ms change token=8 reason=pixels clockMask=true pixelCounts=[3, 0, 0, 0]
+Lens 52191498ms change token=9 reason=pixels clockMask=false pixelCounts=[3, 0, 0, 0]
+Lens 52191509ms change token=10 reason=pixels clockMask=true pixelCounts=[0, 3, 0, 0]
+Lens 52191517ms change token=11 reason=pixels clockMask=false pixelCounts=[0, 3, 0, 0]
+Lens 52191529ms change token=12 reason=pixels clockMask=true pixelCounts=[0, 0, 3, 0]
+Lens 52191540ms change token=13 reason=pixels clockMask=false pixelCounts=[0, 0, 3, 0]
+Lens 52191552ms change token=14 reason=pixels clockMask=true pixelCounts=[0, 0, 3, 0]
+Lens 52191563ms change token=15 reason=pixels clockMask=false pixelCounts=[0, 0, 3, 0]
+Lens 52191577ms change token=16 reason=pixels clockMask=true pixelCounts=[0, 0, 0, 3]
+Lens 52191591ms change token=17 reason=pixels clockMask=false pixelCounts=[0, 0, 0, 3]
+Lens 52191600ms change token=18 reason=resize clockMask=true pixelCounts=[0, 0, 0, 0]
+Lens 52191610ms change token=19 reason=pixels clockMask=false pixelCounts=[32, 0, 0, 0]
+Lens 52191611ms change token=21 reason=start/gap clockMask=false pixelCounts=[0, 0, 0, 0]
+Lens 52191612ms change token=1 reason=start/gap clockMask=false pixelCounts=[0, 0, 0, 0]
+Lens 52191639ms clock-only suppressed token=1
+Lens 52191647ms clock-only suppressed token=1
+Lens 52191655ms clock-only suppressed token=1
+Lens 52191664ms clock-only suppressed token=1
+Lens 52191672ms clock-only suppressed token=1
+Lens 52191682ms clock-only suppressed token=1
+Lens 52191691ms clock-only suppressed token=1
+Lens 52191699ms clock-only suppressed token=1
+Lens 52191707ms clock-only suppressed token=1
+Lens 52191716ms clock-only suppressed token=1
+Lens 52191726ms clock-only suppressed token=1
+Lens 52191735ms clock-only suppressed token=1
+Lens 52191743ms clock-only suppressed token=1
+Lens 52191751ms clock-only suppressed token=1
+Lens 52191760ms clock-only suppressed token=1
+Lens 52191770ms clock-only suppressed token=1
+Lens 52191778ms clock-only suppressed token=1
+Lens 52191787ms change token=2 reason=pixels clockMask=true pixelCounts=[35, 0, 0, 0]
+Lens 52191796ms change token=3 reason=pixels clockMask=false pixelCounts=[3, 0, 0, 0]
+Lens 52191804ms change token=4 reason=pixels clockMask=true pixelCounts=[3, 0, 0, 0]
+Lens 52191813ms change token=5 reason=pixels clockMask=false pixelCounts=[3, 0, 0, 0]
+Lens 52191822ms change token=6 reason=pixels clockMask=true pixelCounts=[3, 0, 0, 0]
+Lens 52191831ms change token=7 reason=pixels clockMask=false pixelCounts=[3, 0, 0, 0]
+Lens 52191840ms change token=8 reason=pixels clockMask=true pixelCounts=[3, 0, 0, 0]
+Lens 52191848ms change token=9 reason=pixels clockMask=false pixelCounts=[3, 0, 0, 0]
+Lens 52191857ms change token=10 reason=pixels clockMask=true pixelCounts=[0, 3, 0, 0]
+Lens 52191865ms change token=11 reason=pixels clockMask=false pixelCounts=[0, 3, 0, 0]
+Lens 52191876ms change token=12 reason=pixels clockMask=true pixelCounts=[0, 0, 3, 0]
+Lens 52191887ms change token=13 reason=pixels clockMask=false pixelCounts=[0, 0, 3, 0]
+Lens 52191899ms change token=14 reason=pixels clockMask=true pixelCounts=[0, 0, 3, 0]
+Lens 52191911ms change token=15 reason=pixels clockMask=false pixelCounts=[0, 0, 3, 0]
+Lens 52191925ms change token=16 reason=pixels clockMask=true pixelCounts=[0, 0, 0, 3]
+Lens 52191938ms change token=17 reason=pixels clockMask=false pixelCounts=[0, 0, 0, 3]
+Lens 52191947ms change token=18 reason=resize clockMask=true pixelCounts=[0, 0, 0, 0]
+Lens 52191957ms change token=19 reason=pixels clockMask=false pixelCounts=[32, 0, 0, 0]
+Lens 52191958ms change token=21 reason=start/gap clockMask=false pixelCounts=[0, 0, 0, 0]
+Lens 52191959ms change token=1 reason=start/gap clockMask=false pixelCounts=[0, 0, 0, 0]
+Lens 52191986ms clock-only suppressed token=1
+Lens 52191994ms clock-only suppressed token=1
+Lens 52192003ms clock-only suppressed token=1
+Lens 52192011ms clock-only suppressed token=1
+Lens 52192020ms clock-only suppressed token=1
+Lens 52192030ms clock-only suppressed token=1
+Lens 52192038ms clock-only suppressed token=1
+Lens 52192047ms clock-only suppressed token=1
+Lens 52192055ms clock-only suppressed token=1
+Lens 52192063ms clock-only suppressed token=1
+Lens 52192073ms clock-only suppressed token=1
+Lens 52192082ms clock-only suppressed token=1
+Lens 52192090ms clock-only suppressed token=1
+Lens 52192098ms clock-only suppressed token=1
+Lens 52192107ms clock-only suppressed token=1
+Lens 52192117ms clock-only suppressed token=1
+Lens 52192125ms clock-only suppressed token=1
+Lens 52192134ms change token=2 reason=pixels clockMask=true pixelCounts=[35, 0, 0, 0]
+Lens 52192143ms change token=3 reason=pixels clockMask=false pixelCounts=[3, 0, 0, 0]
+Lens 52192151ms change token=4 reason=pixels clockMask=true pixelCounts=[3, 0, 0, 0]
+Lens 52192160ms change token=5 reason=pixels clockMask=false pixelCounts=[3, 0, 0, 0]
+Lens 52192169ms change token=6 reason=pixels clockMask=true pixelCounts=[3, 0, 0, 0]
+Lens 52192178ms change token=7 reason=pixels clockMask=false pixelCounts=[3, 0, 0, 0]
+Lens 52192187ms change token=8 reason=pixels clockMask=true pixelCounts=[3, 0, 0, 0]
+Lens 52192195ms change token=9 reason=pixels clockMask=false pixelCounts=[3, 0, 0, 0]
+Lens 52192204ms change token=10 reason=pixels clockMask=true pixelCounts=[0, 3, 0, 0]
+Lens 52192213ms change token=11 reason=pixels clockMask=false pixelCounts=[0, 3, 0, 0]
+Lens 52192223ms change token=12 reason=pixels clockMask=true pixelCounts=[0, 0, 3, 0]
+Lens 52192235ms change token=13 reason=pixels clockMask=false pixelCounts=[0, 0, 3, 0]
+Lens 52192247ms change token=14 reason=pixels clockMask=true pixelCounts=[0, 0, 3, 0]
+Lens 52192259ms change token=15 reason=pixels clockMask=false pixelCounts=[0, 0, 3, 0]
+Lens 52192273ms change token=16 reason=pixels clockMask=true pixelCounts=[0, 0, 0, 3]
+Lens 52192287ms change token=17 reason=pixels clockMask=false pixelCounts=[0, 0, 0, 3]
+Lens 52192296ms change token=18 reason=resize clockMask=true pixelCounts=[0, 0, 0, 0]
+Lens 52192306ms change token=19 reason=pixels clockMask=false pixelCounts=[32, 0, 0, 0]
+Lens 52192308ms change token=21 reason=start/gap clockMask=false pixelCounts=[0, 0, 0, 0]
+Lens 52192308ms change token=1 reason=start/gap clockMask=false pixelCounts=[0, 0, 0, 0]
+Lens 52192337ms clock-only suppressed token=1
+Lens 52192346ms clock-only suppressed token=1
+Lens 52192355ms clock-only suppressed token=1
+Lens 52192364ms clock-only suppressed token=1
+Lens 52192373ms clock-only suppressed token=1
+Lens 52192385ms clock-only suppressed token=1
+Lens 52192394ms clock-only suppressed token=1
+Lens 52192403ms clock-only suppressed token=1
+Lens 52192412ms clock-only suppressed token=1
+Lens 52192421ms clock-only suppressed token=1
+Lens 52192432ms clock-only suppressed token=1
+Lens 52192440ms clock-only suppressed token=1
+Lens 52192449ms clock-only suppressed token=1
+Lens 52192458ms clock-only suppressed token=1
+Lens 52192466ms clock-only suppressed token=1
+Lens 52192477ms clock-only suppressed token=1
+Lens 52192486ms clock-only suppressed token=1
+Lens 52192494ms change token=2 reason=pixels clockMask=true pixelCounts=[35, 0, 0, 0]
+Lens 52192503ms change token=3 reason=pixels clockMask=false pixelCounts=[3, 0, 0, 0]
+Lens 52192512ms change token=4 reason=pixels clockMask=true pixelCounts=[3, 0, 0, 0]
+Lens 52192521ms change token=5 reason=pixels clockMask=false pixelCounts=[3, 0, 0, 0]
+Lens 52192531ms change token=6 reason=pixels clockMask=true pixelCounts=[3, 0, 0, 0]
+Lens 52192541ms change token=7 reason=pixels clockMask=false pixelCounts=[3, 0, 0, 0]
+Lens 52192550ms change token=8 reason=pixels clockMask=true pixelCounts=[3, 0, 0, 0]
+Lens 52192560ms change token=9 reason=pixels clockMask=false pixelCounts=[3, 0, 0, 0]
+Lens 52192569ms change token=10 reason=pixels clockMask=true pixelCounts=[0, 3, 0, 0]
+Lens 52192578ms change token=11 reason=pixels clockMask=false pixelCounts=[0, 3, 0, 0]
+Lens 52192591ms change token=12 reason=pixels clockMask=true pixelCounts=[0, 0, 3, 0]
+Lens 52192601ms change token=13 reason=pixels clockMask=false pixelCounts=[0, 0, 3, 0]
+Lens 52192614ms change token=14 reason=pixels clockMask=true pixelCounts=[0, 0, 3, 0]
+Lens 52192625ms change token=15 reason=pixels clockMask=false pixelCounts=[0, 0, 3, 0]
+Lens 52192639ms change token=16 reason=pixels clockMask=true pixelCounts=[0, 0, 0, 3]
+Lens 52192653ms change token=17 reason=pixels clockMask=false pixelCounts=[0, 0, 0, 3]
+Lens 52192662ms change token=18 reason=resize clockMask=true pixelCounts=[0, 0, 0, 0]
+Lens 52192672ms change token=19 reason=pixels clockMask=false pixelCounts=[32, 0, 0, 0]
+Lens 52192674ms change token=21 reason=start/gap clockMask=false pixelCounts=[0, 0, 0, 0]
+Lens 52192675ms change token=1 reason=start/gap clockMask=false pixelCounts=[0, 0, 0, 0]
+Lens 52192702ms change token=2 reason=pixels clockMask=false pixelCounts=[32, 0, 0, 0]
+Lens 52192711ms change token=3 reason=pixels clockMask=false pixelCounts=[32, 0, 0, 0]
+Lens 52192719ms change token=4 reason=pixels clockMask=false pixelCounts=[32, 0, 0, 0]
+Lens 52192728ms change token=5 reason=pixels clockMask=false pixelCounts=[32, 0, 0, 0]
+Lens 52192737ms change token=6 reason=pixels clockMask=false pixelCounts=[32, 0, 0, 0]
+Lens 52192745ms change token=7 reason=pixels clockMask=false pixelCounts=[32, 0, 0, 0]

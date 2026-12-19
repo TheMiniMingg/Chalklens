@@ -118,7 +118,8 @@ import WebKit
           check(!$('scenario').getClientRects().length,'History never used for offers');
           click('activeView');change('sort','slot');
           $('rows').querySelector('[data-index="1"]').click();click('edit');click('remove');
-          check($('step').innerText.includes('65.0%'),'remove leader');
+          check($('step').innerText.includes('Incomplete')&&$('confirmOffersLabel').hidden&&
+            $('rows').innerText.includes('65.0%'),'remove leader without authorizing a partial board');
           click('reset');
           check(!$('scenario').getClientRects().length,'reset stale tips');
           showBoard(boards[3],'3');change('offerRound','2');
@@ -243,7 +244,7 @@ import WebKit
           full();click('confirmLive');liveFrame([{...allRows[0],line:23.5}],2,false);
           unconfirmed('line glitch');
           liveFrame(fakeRows,2,false);check($('confirmLiveLabel').hidden,'stale line cannot recover confirmation');
-          full();click('confirmLive');overlayStatus('Connected · Reading Chalkboard…');
+          full();click('confirmLive');overlayStatus('Connected · Waiting for cards');
           unconfirmed('pending capture');check($('liveScenario').hidden,'paused');
           full();click('confirmLive');liveFrame(allRows,3,false);
           unconfirmed('round change');
@@ -322,11 +323,12 @@ import WebKit
           click('liveEst');
           for(const change of bad){
             send({...fakeRows[0],...change});
-            check(!$('liveRows').querySelector('[data-rank]')&&$('liveStep').innerText.includes('no Est')&&
+            check(!$('liveRows').querySelector('[data-rank]')&&$('liveStep').innerText.includes('Incomplete · Est 0/10 · no comparison')&&
               /Invalid|mismatch/.test($('liveRows').innerText),'accepted '+JSON.stringify(change));
           }
           send(fakeRows[0]);
-          check($('liveStep').innerText.includes(pct(fakeRows[0].estimate)),'restored Est');
+          check($('liveRows').innerText.includes(pct(fakeRows[0].estimate))&&
+            $('liveStep').innerText.includes('Incomplete · Est 1/10 · no comparison'),'restored Est');
           window.liveFrame([],2,false);
           click('liveEst');check($('liveScenario').hidden,'paused stale score');
           send(fakeRows[0],0);
@@ -334,7 +336,7 @@ import WebKit
           window.liveFrame(fakeRows,2,false,{now:[1.25],next:[2.5]});
           check($('liveStep').innerText.includes('unavailable'),'changed gross schedule');
           send(fakeRows[0],3);
-          check($('liveStep').innerText.includes('61.5%'),'different round');
+          check(liveRound===3&&$('liveStep').innerText.includes('Incomplete · H 1/10 · no comparison'),'different round');
           window.liveFrame([],3,true);
           check($('liveScenario').hidden&&!$('liveRows').innerText,'result isolation');
           window.overlayEnded();

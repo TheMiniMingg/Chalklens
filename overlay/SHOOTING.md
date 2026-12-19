@@ -1,4 +1,4 @@
-# Matched shooting in Lens 1.13.4
+# Matched shooting in Lens 1.13.5
 
 **Use the historical count as the primary result.** The direction of the Brier comparison changes when archived panel winners are included with the selected outcomes. It does not establish the probability of winning a draw. The eligible games, selection weights and within-board dependencies are unknown.
 

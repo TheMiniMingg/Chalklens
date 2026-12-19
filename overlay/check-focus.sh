@@ -6,6 +6,6 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" checks
 swiftc -parse-as-library -module-cache-path build/modules -target "$(uname -m)-apple-macos14.0" \
   overlay/AreaCapture.swift overlay/DatabaseWindow.swift overlay/Reader.swift overlay/ChalkboardWindow.swift \
   overlay/Overlay.swift overlay/Scoring.swift overlay/SessionRuns.swift overlay/Lens.swift overlay/RecoveryCheck.swift -o "$app/Contents/MacOS/RecoveryFocusCheck"
-sed -e 's/workspace1134/workspace1134.recoverytest/' -e 's/Chalk Lens 1.13.4/Lens Recovery Test/' -e 's/>ChalkLens</>RecoveryFocusCheck</' overlay/Info.plist >"$app/Contents/Info.plist"
+sed -e 's/workspace1135/workspace1135.recoverytest/' -e 's/Chalk Lens 1.13.5/Lens Recovery Test/' -e 's/>ChalkLens</>RecoveryFocusCheck</' overlay/Info.plist >"$app/Contents/Info.plist"
 codesign --force --sign - "$app"
 if [[ "${1:-}" != --compile ]]; then "$app/Contents/MacOS/RecoveryFocusCheck" --focus; fi

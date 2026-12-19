@@ -28,7 +28,7 @@ function panel(values=new Map()){
   const ctx=vm.createContext({document,window,Option:class{}});
   for(const f of ['model.cjs','ladder.cjs','journal.cjs','panel.js','scenario.js','review.js','runs.js'])
     vm.runInContext(read(f),ctx,{filename:f});
-  window.configureLens('1.13.4',true,true);
+  window.configureLens('1.13.5',true,true);
   return {window,el,messages,writes,run:code=>vm.runInContext(code,ctx)};
 }
 const row=(round,outcome='unknown',basis='result')=>({round,outcome,basis});
@@ -121,7 +121,7 @@ test('actual journal survives panel reconstruction and fresh launch without a ru
   assert.equal(storage.size,1);
   const original=[...storage.entries()];
   assert.match(original[0][0],/^chalk\.lens\.evaluation\.1\./);
-  assert.equal(JSON.parse(original[0][1]).version,'1.13.4');
+  assert.equal(JSON.parse(original[0][1]).version,'1.13.5');
   for(const state of [example,example,{revision:0,rows:[],mode:'ready'}]){
     const {window:w,el,writes,run}=panel(storage);
     w.sessionRuns(state,false,null);

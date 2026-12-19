@@ -365,7 +365,7 @@ import ScreenCaptureKit
         _ = try await view.evaluateJavaScript("$('confirmLive').click()")
         try await wait("R3 fresh threshold and confirmation",confirmed+"&&$('liveStep').textContent.includes('61.5%')")
         try await changed("uncovered R3 to R4"){draw(5,round:4)}
-        try await wait("R4 two only","!paused&&liveRound===4&&liveCards.length===2&&!$('confirmLive').checked&&$('liveStep').innerText.includes('59.1%')")
+        try await wait("R4 two only","!paused&&liveRound===4&&liveCards.length===2&&!$('confirmLive').checked&&$('confirmLiveLabel').hidden&&$('liveStep').innerText.includes('Incomplete · H 2/10 · no comparison')")
         print("ScreenCaptureKit, Vision, scoring, panel, scrolling, confirmation and new round passed")
     }
 }

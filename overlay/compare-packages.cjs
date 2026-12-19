@@ -1,11 +1,11 @@
 // Read-only comparison of the two actual app bundles. No app or OCR launch.
-// Pass explicit .app paths, in order: frozen 21, successor 22.
+// Pass explicit .app paths, in order: frozen 22, successor 23.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {execFileSync}=require('node:child_process');
 const sha=bytes=>require('node:crypto').createHash('sha256').update(bytes).digest('hex');
 const apps=process.argv.slice(2).map(p=>path.resolve(p));
 assert.equal(apps.length,2);
-const names=['1.13.3 (21)','1.13.4 (22)'];
+const names=['1.13.4 (22)','1.13.5 (23)'];
 const common=['model.cjs','overlay-data.json','history.py','history-index.json','league.zip'];
 const samples=['rs','six','research','finishers','both','po'];
 function readBundle(app,i){

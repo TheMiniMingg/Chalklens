@@ -1,4 +1,4 @@
-# Chalk Lens 1.13.4
+# Chalk Lens 1.13.5
 
 [Matched shooting, data provenance, formula and holdout results](SHOOTING.md) explains the experimental estimate. The exact historical count remains primary.
 
@@ -14,7 +14,7 @@ The list survives stopping Live, Reset and reloading the Lens window. Quitting L
 
 ## Era points
 
-Open an undated player detail and expand **Era points** to see scores. In **Database**, choose **Show database and scores** and then **Players**. Search by name or NBA ID. Choose **Playoffs only** under Source to see the three eras without regular-season data. The game log has a separate unfiltered era summary above its filters.
+Look for **Pts SD** below a current player in the live list or on the board. RS gives the number of regular-season games. The year count shows how many seasons had data in the five-year era. Open an undated player detail and expand **Era points** to see scores. In **Database**, choose **Show database and scores** and then **Players**. Search by name or NBA ID. Choose **Playoffs only** under Source to see the three eras without regular-season data. The game log has a separate unfiltered era summary above its filters.
 
 For a 2015–2020 window the five season ends are 2016 through 2020. High and low are single-game points in the included regular-season rows. The sample SD is √[Σ(points − mean)² / (n − 1)] and requires two games. A lower SD means less variation around that player’s own mean. It does not establish higher scoring, a better pick or an upper or lower bound. These measures have no effect on H or Est. See the [coverage notes](../CANDIDATE.md) for exceptions.
 
@@ -30,7 +30,7 @@ Header checks apply even to a read without complete cards. A recognized conflict
 
 In Live and regular-season or 6+ minute review of captured offers, **Check PPG** withholds experimental Est from the list, highlights and comparison. Read the printed PPG again or correct it in review. A newly missing PPG does not inherit its previous reading. H is independent of that input. Player details and stored calculations can still show the sample-based estimate with its anchor source. Other sample filters use sample PPG by design.
 
-Live readings follow sampled pixels. Wait for the page to settle and verify the names before relying on badges. Old badges may remain visible until Lens detects a change. A detected change clears the previous result and requires new confirmation. An identified countdown can continue without clearing the list. Delays, OCR errors, a frozen image, or two boards that look alike can prevent reliable change detection.
+While no cards are readable, the controls say **Waiting for cards**. Lens keeps checking incoming images and hides results until it can verify them again. Live readings follow sampled pixels. Wait for the page to settle and verify the names before relying on badges. Old badges may remain visible until Lens detects a change. A detected change clears the previous result and requires new confirmation. An identified countdown can continue without clearing the list. Delays, OCR errors, a frozen image, or two boards that look alike can prevent reliable change detection.
 
 Keep some of the source window on a connected display. If it leaves every display, the board and its confirmation clear. Return the source and rescan all ten offers. When using Choose window, start a new share. Merely covering an on-display source can leave capture active.
 

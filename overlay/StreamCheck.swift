@@ -226,13 +226,13 @@ import ScreenCaptureKit
         guard live.panel.isVisible else {window.title="Failed to restore";return}
         // Vision reads the window title too. Test a results screen with
         // text but no cards, followed by a genuinely empty window.
-        for (title,hint) in [("Results","Results · waiting for next board"),("","No text detected")] {
+        for (title,hint) in [("Results","Results · waiting for next board"),("","Waiting for cards")] {
             window.title=title
             content.image=nil
             var cleared=false
             for _ in 0..<40 {
                 try await Task.sleep(nanoseconds:100_000_000)
-                if live.panel.isVisible, badges.marks.isEmpty, badges.hint == "Lens · " + hint {
+                if !live.panel.isVisible, badges.marks.isEmpty, badges.hint == nil, live.diagnostic == hint {
                     cleared=true
                     break
                 }

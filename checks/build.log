@@ -3,24 +3,24 @@ Target: arm64-apple-macosx27.0.0
 build/ChalkLens.app: replacing existing signature
 build/ChalkLens.app: valid on disk
 build/ChalkLens.app: satisfies its Designated Requirement
-Executable=/Users/ericzhou/Documents/ChatGPT/Chalk/ChalkLens-1.13.4/build/ChalkLens.app/Contents/MacOS/ChalkLens
-Identifier=design.minime.chalklens.workspace1134
+Executable=/Users/ericzhou/Documents/ChatGPT/Chalk/ChalkLens-1.13.5/build/ChalkLens.app/Contents/MacOS/ChalkLens
+Identifier=design.minime.chalklens.workspace1135
 Format=app bundle with Mach-O thin (arm64)
-CodeDirectory v=20400 size=2782 flags=0x2(adhoc) hashes=80+3 location=embedded
+CodeDirectory v=20400 size=2846 flags=0x2(adhoc) hashes=82+3 location=embedded
 VersionPlatform=1
 VersionMin=917504
 VersionSDK=1769984
 Hash type=sha256 size=32
-CandidateCDHash sha256=935b6dd60d39226ec97f2bf66550eb1ae904b399
-CandidateCDHashFull sha256=935b6dd60d39226ec97f2bf66550eb1ae904b399b1d24512e28336ef172cd5a0
+CandidateCDHash sha256=11c1c35b3c9a18339ff8ca6b46ef6d57ffda9c5e
+CandidateCDHashFull sha256=11c1c35b3c9a18339ff8ca6b46ef6d57ffda9c5e8c86e74f5a8dcb3751cb99e1
 Hash choices=sha256
-CMSDigest=935b6dd60d39226ec97f2bf66550eb1ae904b399b1d24512e28336ef172cd5a0
+CMSDigest=11c1c35b3c9a18339ff8ca6b46ef6d57ffda9c5e8c86e74f5a8dcb3751cb99e1
 CMSDigestType=2
 Executable Segment base=0
-Executable Segment limit=786432
+Executable Segment limit=802816
 Executable Segment flags=0x1
 Page size=16384
-CDHash=935b6dd60d39226ec97f2bf66550eb1ae904b399
+CDHash=11c1c35b3c9a18339ff8ca6b46ef6d57ffda9c5e
 Signature=adhoc
 Info.plist entries=10
 TeamIdentifier=not set
@@ -30,4 +30,4 @@ Total signatures=1
 Chosen signature=1
 Exact HTML parity including inline model, JS, CSS and data
 Bundle model, history, database, HTML and archive match
-1.13.4 build 22, 3935 candidates and all 5 preview pairs match
+1.13.5 build 23, 3935 candidates and all 5 preview pairs match
