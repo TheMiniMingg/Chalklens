@@ -944,9 +944,9 @@ test('the cash-out tip waits for the book and never speaks over a known answer',
   read(p);assert.equal(tip(p),'');
   const before=p.messages.length;await pump(p);
   assert.match(p.live(),/New board/);
-  assert.match(tip(p),/^<b>Play safe: suggest cashing out at 1\.25x\.<\/b> Best pick is about 40% \(typical this round\)\. Holding 1\.25x, Play safe wants 6\d%\+ to keep going\./);
+  assert.match(tip(p),/^<b>Play safe: suggest cashing out at 1\.25x\.<\/b> Best pick is about 40% \(typical this round\)\. Holding \$6\.25, Play safe goes on at 61%\+\./);
   p.el('tipEV').checked=true;p.el('tipEV').onchange();
-  assert.match(tip(p),/^<b>Max EV: .* wants 47%\+/);
+  assert.match(tip(p),/^<b>Max EV: .* Holding \$6\.25, Max EV goes on at 47%\+/);
   assert.equal(p.window.localStorage.getItem('chalk.lens.cashtip'),'ev');
   p.el('tipEV').checked=false;p.el('tipSafe').onchange();
   assert.equal(p.window.localStorage.getItem('chalk.lens.cashtip'),'safe');
@@ -1259,7 +1259,7 @@ test('the sheet asks for the exact number of picks and rejects contradictions',a
 });
 test('the cash-out tip works with the ladder book off and keeps every other rule',async()=>{
   const tip=p=>p.el('liveCash').hidden?'':p.el('liveCash').innerHTML;
-  const weak=/^<b>Play safe: suggest cashing out at 20x\.<\/b> Best pick is about 40% \(typical this round\)\. Holding 20x, Play safe wants 55%\+ to keep going\./;
+  const weak=/^<b>Play safe: suggest cashing out at 20x\.<\/b> Best pick is about 40% \(typical this round\)\. Holding \$100, Play safe goes on at 56%\+\./;
   const start=(lens=true)=>{
     const p=panel({},lens);
     p.run('cashCards=(old=>()=>old()?.map(c=>({...c,n:30,chance:.4}))??null)(cashCards)');

@@ -329,7 +329,8 @@ test('the cash-out tip appears in the panel after a steady read of all ten, in e
   p.messages.length=0;
   times(2,()=>{p.show();assert.equal(p.tip(),'');});
   p.show();
-  const words=(mode,hold,chance,needs)=>'<b>'+mode+': suggest cashing out at '+hold+'x.</b> Best pick is about '+chance+'% (typical this round). Holding '+hold+'x, '+mode+' wants '+needs+'%+ to keep going.<small>Only a suggestion.</small>';
+  // The need reads as on the need line it replaces: dollars held ($5 a 1x), rounded up.
+  const words=(mode,hold,chance,needs)=>'<b>'+mode+': suggest cashing out at '+hold+'x.</b> Best pick is about '+chance+'% (typical this round). Holding $'+5*hold+', '+mode+' goes on at '+needs+'%+.<small>Only a suggestion.</small>';
   assert.equal(p.tip(),words('Play safe',50,22,70));
   // The chance in the tip is the highest one on show, the starred headline.
   assert.equal(Math.max(...[...p.html().matchAll(/class="typical"[^>]*>(\d+)%</g)].map(m=>Number(m[1]))),22);
@@ -348,7 +349,7 @@ test('the cash-out tip appears in the panel after a steady read of all ten, in e
   times(3,()=>some.show());assert.equal(some.tip(),words('Play safe',50,53,70));
   some.choose(true);assert.equal(some.tip(),'Holding $250 · Max EV goes on at 50%+');
   const seventh=offered(7,25.5,2);
-  times(3,()=>seventh.show());assert.equal(seventh.tip(),words('Play safe',20,49,55));
+  times(3,()=>seventh.show());assert.equal(seventh.tip(),words('Play safe',20,49,56));
   // A board the tip does not fire on shows what the chosen mode needs instead.
   const need={2:['$6.25',61,47],7:['$100',56,40],8:['$250',70,50]};
   for(const round of [2,7,8]){
@@ -384,13 +385,13 @@ test('the need line: every round 2+ board the tip could speak on, the tip in its
   const once=offered(2,15.5);once.show();assert.equal(once.tip(),'');
   const turns=offered(2,15.5);
   times(8,i=>turns.show(i%2?{3:{...turns.rows[3],card:{...turns.rows[3].card,ppg:turns.rows[3].card.ppg+.2}}}:{}));
-  assert.doesNotMatch(turns.tip(),/goes on at/);
+  assert.doesNotMatch(turns.tip(),/^Holding/);
   // R1 shows the both-clear chance instead, never a need.
   const first=offered(1,15.5);times(5,()=>first.show({},first.rows,1,{picks:[2]}));
   assert.doesNotMatch(first.tip(),/goes on at|suggest/);
   // A tip that fires replaces the line.
   const fire=offered(8,35.5);times(3,()=>fire.show());
-  assert.match(fire.tip(),/^<b>Play safe: suggest cashing out at 50x/);assert.doesNotMatch(fire.tip(),/goes on at/);
+  assert.match(fire.tip(),/^<b>Play safe: suggest cashing out at 50x/);assert.doesNotMatch(fire.tip(),/^Holding/);
 });
 test('R1: the both-clear chance of the two starred cards, from their Typical',()=>{
   const roster=Chalk.prepare(require('../build/overlay-data.json')).roster,Realistic=require('./realistic.cjs'),L=require('./ladder.cjs');
@@ -431,6 +432,10 @@ test('Typical heads each ranked card in whole percent, H below, the star on the 
       shown.push(-1);
     }
   }
+  // Under 5 matched games the headline is the count, as on the badge, never a percentage.
+  assert.equal(p.run('historical({n:4,over:3,rate:.75},40)'),'3 / 4');
+  assert.equal(p.run('historical({n:5,over:3,rate:.6},40)'),'60.0%');
+  assert.ok(require('node:fs').readFileSync(__dirname+'/panel.js','utf8').includes("n>=Ladder.leastMatches&&!few?over+'/'+n:''"));
   // The star goes to the best headline; nothing outside it shows more.
   const top=rows.map((row,i)=>/^ data-rank="top"/.test(row)?shown[i]:null).filter(v=>v!=null);
   assert.ok(top.length);

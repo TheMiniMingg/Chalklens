@@ -13,7 +13,9 @@ const ratio=x=>x.over+' / '+x.n;
 const extreme=x=>x?.n>0 && (x.over===0 || x.over===x.n);
 // With under five games of 5+ minutes behind a player, H shows its fraction only.
 const tooFew=count=>count<C.limits.estimateGames;
-const historical=(x,count)=>x?.n&&tooFew(count)?ratio(x):extreme(x)?(x.over?'100% hist.':'0% hist.'):pct(x?.rate);
+// Under 5 matched games a percentage would look like a rating, so the count
+// shows instead, as on the badge (3 / 4, not 75.0%). Such a card is never ranked.
+const historical=(x,count)=>x?.n&&(tooFew(count)||x.n<Ladder.leastMatches)?ratio(x):extreme(x)?(x.over?'100% hist.':'0% hist.'):pct(x?.rate);
 const gameCount=n=>n+(n===1?' game':' games');
 const smallNote=count=>count<C.limits.flagGames?'Small sample · '+gameCount(count):'';
 // W beside H: the weighted rate and how many games it is worth.
@@ -35,7 +37,7 @@ function realisticRate(value,w){
     (thin?' Small sample.':'')+'">Typical this round: '+Realistic.whole(value)+'%</small>';
 }
 // The headline for a ranked card (5+ matched games): Typical, the number on its badge.
-// H, the raw match rate, moves to the line below and still sets the star and the order.
+// H, the raw match rate, moves to the line below. Board order, Games and History still use H.
 const typicalTitle='Typical this round: the matched rate adjusted for this round. The hints can differ from ours by a band, '+
   'and the game seems to pick its cards near a target for each round. Provisional. The badge and the star use this number, '+
   'ties broken by the raw match rate (H). The order still follows H.';
@@ -197,7 +199,7 @@ function render(confirmation=false) {
         (small?'<span class="dot" aria-label="Under ten matches"></span>':'')+
         '<span class="quickSide">'+
         (compare?'<small class="est '+(r.assessment?.small?'gold':'')+'">'+(checkPPG?'Check PPG':'Est '+pct(rates.Est))+'</small>':'')+
-        (n&&!tooFew(r.count)?'<small class="matchedCount">'+ratio(r.exact)+'</small>':'')+
+        (n>=Ladder.leastMatches&&!tooFew(r.count)?'<small class="matchedCount">'+ratio(r.exact)+'</small>':'')+
         (typical?'<small class="weighted realistic">'+esc(rawLine(r.exact,false))+'</small>':boardRealistic(c,r))+weightedRate(r.weighted)+'</span>'+
         '<span class="quickValue'+(r.error || small || extreme(r.exact)?' gold':'')+'"'+(typical?' title="'+esc(typicalTitle)+'"':'')+'>'+esc(label)+'</span></button>';
     }).join('');
@@ -797,7 +799,7 @@ function showCash(){
   const sure=cards&&steadyCash.ready&&cashKey(cards)===steadyCash.key&&$('livePlan').value==='guide'&&
     !Ladder.pickIssue(liveRound,livePicks)&&window.Book?.unsolved()!==false;
   const tip=sure?Realistic.cashOut(mode,liveRound,cards,false):null;
-  const text=tip?cashText(tip):sure?needText(mode,liveRound):bothText();
+  const text=tip?cashText(tip,liveRound):sure?needText(mode,liveRound):bothText();
   note.hidden=!text;
   note.innerHTML=text;
 }
@@ -822,11 +824,12 @@ function bothText(){
   return '<b>Both clear: about '+Realistic.whole(top[0].typical*top[1].typical)+'%</b> · the two top cards, typical this round.'+
     '<small>Both must clear and be on different teams. Only a guide.</small>';
 }
-// The margin keeps the two whole percents apart.
-function cashText({mode,hold,chance,needs}){
+// The margin keeps the two whole percents apart. The need reads exactly as on
+// the need line the tip replaces: dollars held, the need rounded up.
+function cashText({mode,hold,chance},round){
   const name=mode==='safe'?'Play safe':'Max EV';
-  return '<b>'+name+': suggest cashing out at '+hold+'x.</b> Best pick is about '+Realistic.whole(chance)+'% (typical this round). Holding '+hold+'x, '+
-    name+' wants '+Realistic.whole(needs)+'%+ to keep going.<small>Only a suggestion.</small>';
+  return '<b>'+name+': suggest cashing out at '+hold+'x.</b> Best pick is about '+Realistic.whole(chance)+'% (typical this round). Holding '+
+    dollars(Ladder.cash[round-1])+', '+name+' goes on at '+needPercent(mode,round)+'%+.<small>Only a suggestion.</small>';
 }
 // The title is written again when the note changes between frames.
 let titleText=()=>'';
@@ -1043,7 +1046,7 @@ function renderLive(confirmation=false,marksOnly=false){
     '<span class="hints">'+[c.pace,c.defense,c.minutes].map(esc).join('/')+'</span></small>'+liveSD(c,liveCards[i])+'</div>'+
     '<div class="'+(n<10||few||extreme({n,over})?'gold':'teal')+'"><b'+(typical?' class="typical" title="'+esc(typicalTitle)+'"':'')+'>'+
     (typical||(n?historical({n,over,rate},count):esc(reason||'Check card')))+
-    '</b><small>'+(typical?esc(rawLine({n,over,rate})):n&&!few?over+'/'+n:'')+(n&&compare?' <span class="experimental '+(small?'gold':'est')+'">· Est '+pct(items[i].rates.Est)+'</span>':'')+'</small>'+
+    '</b><small>'+(typical?esc(rawLine({n,over,rate})):n>=Ladder.leastMatches&&!few?over+'/'+n:'')+(n&&compare?' <span class="experimental '+(small?'gold':'est')+'">· Est '+pct(items[i].rates.Est)+'</span>':'')+'</small>'+
     (weighted&&!typical?realisticRate(Realistic.rate(playerOf(c),c,liveLine,liveRound),weighted):'')+weightedRate(weighted)+'</div></div>';
   }).join('');
 }
