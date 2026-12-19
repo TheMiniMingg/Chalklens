@@ -4,6 +4,8 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm');
 const L=require('./ladder.cjs'),clock=require('./check-clock.cjs');
 const read=name=>fs.readFileSync(__dirname+'/'+name,'utf8');
+// A Runs button's visible words: its text plus the W/L span.
+const words=e=>e.innerHTML.replace(/<[^>]*>/g,'');
 function panel(values=new Map()){
   const elements={},messages=[],classes=new Set(),writes=[];
   const el=id=>elements[id]??={
@@ -52,8 +54,7 @@ test('bare R1 matches labelled headers, ambiguous suffixes and changed terms sta
         showScenario(${live},{metric:'H',best:1,rated:10},[])`);
       const message=el(live?'liveStep':'step').textContent;
       assert.equal(message.startsWith('No cash yet'),clean,text+' / '+message);
-      assert.doesNotMatch(message,/Favors|Break-even/);
-      assert.equal(el(live?'confirmLiveLabel':'confirmOffersLabel').hidden,true);
+      assert.doesNotMatch(message,/Favors|Break-even|Assessed only|top (H|Est|Typical) /);
     }
   }
   const good=L.context('Round 1 1.25X Make 2 picks');
@@ -72,7 +73,8 @@ test('launch count, numbered outcomes, live controls, gaps and last offer are di
   const {window:w,el,messages}=panel();
   w.sessionRuns(example,false,null);
   for(const id of ['homeRuns','liveRuns','boardRuns']){
-    assert.equal(el(id).textContent,'Runs 2');
+    assert.equal(words(el(id)),'WR 50% · 1W 1L');
+    assert.match(el(id)['aria-label'],/^2 runs this launch, win rate 50 percent, 1 won or cashed out, 1 lost$/);
     assert.equal(el(id)['aria-haspopup'],'dialog');
     el(id).onclick();
     assert.match(el('runLog').innerHTML,/Run 1.*R3.*Lost.*Run 2.*R7.*Cashed out/);
@@ -85,7 +87,7 @@ test('launch count, numbered outcomes, live controls, gaps and last offer are di
     mode:'review',pending:row(2,'unknown','offer'),reason:'Interrupted'},true,null);
   assert.match(el('runLog').innerHTML,/Not counted.*R2 offered.*Same as Run 1.*Round unknown.*Cashed out.*Partial.*Last offer R8/);
   w.sessionRuns(example,false,null);
-  assert.match(el('homeRuns').textContent,/Runs 1.*Check/);
+  assert.equal(words(el('homeRuns')),'WR 100% · Check');
   el('linkRun').onclick();el('linkRun').onclick();
   assert.deepEqual(messages,[{action:'runs',op:'link',index:0,revision:3}]);
 });
@@ -127,7 +129,7 @@ test('actual journal survives panel reconstruction and fresh launch without a ru
     w.sessionRuns(state,false,null);
     el('boardRuns').onclick();el('addRun').onclick();el('cancelRun').onclick();
     assert.equal(run('journal.records.length'),1);
-    assert.equal(el('boardRuns').textContent,'Runs '+state.rows.length);
+    assert.equal(words(el('boardRuns')),state.rows.length?'WR 50% · 1W 1L':'Runs 0');
     assert.deepEqual(writes,[]);
     assert.deepEqual([...storage.entries()],original);
   }
@@ -153,4 +155,60 @@ test('real import and live handlers show the R1 entry and retain a conflict acro
   live.window.liveFrame(cards,1,false,L.context(header).terms,1);
   assert.ok(live.el('liveScenario').hidden);
   assert.ok(![...manual.messages,...live.messages].some(m=>m.action==='runs'));
+});
+test('win rate adds earlier launches, leaves open and reset rows out and asks twice before a reset',()=>{
+  const {window:w,el,messages,run}=panel();
+  w.sessionRuns({revision:0,rows:[],mode:'ready'},false,null);
+  assert.equal(words(el('homeRuns')),'Runs 0');
+  w.sessionRuns({revision:0,rows:[],mode:'ready',pending:row(1,'unknown','offer')},false,null,{won:3,lost:1,since:Date.UTC(2026,11,19,12),saved:true});
+  assert.equal(words(el('liveRuns')),'WR 75% · 3W 1L');
+  assert.match(el('liveRuns')['aria-label'],/uncounted reading$/);
+  const rows=[{...row(3,'lost'),won:2},{...row(8,'cashed'),won:8},{...row(2,'lost'),excluded:true},row(5,'unknown','offer')];
+  w.sessionRuns({revision:1,rows,mode:'tracking'},false,null);
+  // 3+1 won, 1+1 lost: the reset row and the open run stay out.
+  assert.equal(words(el('homeRuns')),'WR 67% · 4W 2L');
+  el('homeRuns').onclick();
+  const html=el('runLog').innerHTML;
+  assert.match(html,/<b id="recordRate">67%<\/b> win rate<\/p><p class="recordCounts"><span class="won">4 won or cashed out<\/span> · <span class="lost">2 lost<\/span>/);
+  assert.match(html,/All launches since Dec 19\. This launch: 1 won · 1 lost · 1 run open, not counted/);
+  assert.match(html,/R3<\/strong> · Lost.*Game summary 2 of 8 won.*R8<\/strong> · Won all 8.*R2<\/strong> · Lost.*Before reset/);
+  assert.doesNotMatch(html,/could not save/);
+  el('resetRecord').onclick();
+  assert.equal(messages.length,0);
+  // Keep comes first in a right-to-left row, in the spot the first click hit, and has focus.
+  assert.match(el('runLog').innerHTML,/<div class="runActions confirming"><button class="link" id="keepRecord">Keep<\/button><button class="link danger" id="resetRecord">Reset to 0 won · 0 lost<\/button>/);
+  assert.equal(run('document.activeElement'),el('keepRecord'));
+  assert.match(read('panel.css'),/\.runActions\.confirming\{flex-direction:row-reverse;justify-content:flex-start\}/);
+  el('keepRecord').onclick();
+  assert.match(el('runLog').innerHTML,/Reset record…/);
+  el('resetRecord').onclick();el('resetRecord').onclick();el('resetRecord').onclick();
+  assert.deepEqual(messages,[{action:'runs',op:'reset',index:-1,revision:1}]);
+  const after=rows.map(r=>r.outcome==='unknown'?r:{...r,excluded:true});
+  w.sessionRuns({revision:2,rows:after,mode:'tracking'},false,true,{won:0,lost:0,since:Date.UTC(2026,11,20,12),saved:true});
+  assert.equal(words(el('homeRuns')),'Runs 4');
+  assert.match(el('runLog').innerHTML,/–<\/b> win rate.*0 won or cashed out.*0 lost.*since Dec 20/);
+  w.sessionRuns({revision:3,rows:[...after,{...row(1,'lost'),won:0}],mode:'ended'},false,null,{won:0,lost:0,since:null,saved:false});
+  assert.equal(words(el('homeRuns')),'WR 0% · 0W 1L');
+  assert.match(el('runLog').innerHTML,/could not save the record/);
+  // The W/L counts sit in their own span, which a narrow window hides.
+  assert.match(read('panel.css'),/max-width:350px\)\{[^}]*\}#launcher #liveTools #liveRuns \.wl\{display:none\}/);
+  assert.equal(el('liveRuns').innerHTML,'WR 0%<span class="wl"> · 0W 1L</span>');
+  // One loss in 200 still shows 99%, one win in 200 shows 1%, and an
+  // older start date carries its year.
+  w.sessionRuns({revision:4,rows:[],mode:'ready'},false,null,{won:199,lost:1,since:Date.UTC(2025,11,19,12),saved:true});
+  assert.equal(words(el('homeRuns')),'WR 99% · 199W 1L');
+  assert.match(el('runLog').innerHTML,/since Dec 19, 2025\./);
+  w.sessionRuns({revision:5,rows:[],mode:'ready'},false,null,{won:1,lost:199,since:null,saved:true});
+  assert.equal(words(el('homeRuns')),'WR 1% · 1W 199L');
+  w.sessionRuns({revision:6,rows:[],mode:'ready'},false,null,{won:7,lost:0,since:null,saved:true});
+  assert.equal(words(el('homeRuns')),'WR 100% · 7W 0L');
+  w.sessionRuns({revision:7,rows:[],mode:'review'},false,null,{won:7,lost:0,since:null,saved:true});
+  assert.equal(el('homeRuns').innerHTML,'WR 100% · Check');
+  // Leaving the sheet for Add run disarms the reset.
+  el('resetRecord').onclick();
+  assert.match(el('runLog').innerHTML,/Reset to 0 won/);
+  el('addRun').onclick();el('cancelRun').onclick();
+  assert.match(el('runLog').innerHTML,/Reset record…/);
+  el('resetRecord').onclick();el('addRun').onclick();el('cancelRun').onclick();el('resetRecord').onclick();
+  assert.equal(messages.filter(m=>m.op==='reset').length,1);
 });

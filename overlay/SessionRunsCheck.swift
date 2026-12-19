@@ -1,4 +1,5 @@
-// Synthetic observations only. No NSApplication, Vision requests, WebKit or files.
+// Synthetic observations only. No NSApplication, Vision requests or WebKit.
+// The win-rate record writes only to a temporary folder.
 import Foundation
 
 @main struct SessionRunsCheck {
@@ -175,6 +176,380 @@ import Foundation
         board(1);see("You lost")
         expect(log.state.rows.count==1 && log.state.mode == .review)
         print("PASS two-part receipts, mixed screens, skipped readings, pending stop and partial duplicate")
+
+        // The game's Game Over summary, laid out as Vision read frame 01496 of the
+        // Dec 15 recording 604032, zeros read as the letter O.
+        func summary(_ won:String,_ payout:String,header:String="GAME OVER",payoutLabel:String="Payout",
+                     payoutY:Double=0.295,end:Bool=true) -> [[String:Any]] {
+            var b:[[String:Any]]=[
+                ["t":"Chalkboard","x":0.291,"y":0.017,"w":0.261,"h":0.020],
+                ["t":"LOBBY","x":0.073,"y":0.116,"w":0.110,"h":0.020],
+                ["t":"$8.85","x":0.788,"y":0.117,"w":0.092,"h":0.019],
+                ["t":won,"x":0.135,"y":0.295,"w":0.120,"h":0.030],
+                ["t":payout,"x":0.469,"y":payoutY,"w":0.070,"h":0.030],
+                ["t":"60","x":0.778,"y":0.295,"w":0.050,"h":0.030],
+                ["t":"Rounds won","x":0.100,"y":0.334,"w":0.170,"h":0.020],
+                ["t":payoutLabel,"x":0.444,"y":0.334,"w":0.100,"h":0.020],
+                ["t":"Points scored","x":0.701,"y":0.334,"w":0.200,"h":0.020],
+                ["t":"R1","x":0.104,"y":0.820,"w":0.030,"h":0.020],
+                ["t":"1.25X","x":0.191,"y":0.816,"w":0.060,"h":0.020]]
+            if !header.isEmpty {b.append(["t":header,"x":0.250,"y":0.198,"w":0.500,"h":0.060])}
+            if end {b.append(["t":"PLAY AGAIN • FREE","x":0.337,"y":0.932,"w":0.300,"h":0.030])}
+            return b
+        }
+        func read(_ boxes:[[String:Any]]) -> String {
+            guard let r=SessionRuns.summary(boxes) else {return "none"}
+            return "\(r.won)/\(r.payout)"
+        }
+        expect(read(summary("0OF8","$O"))=="0/0.0")
+        expect(read(summary("10F 8","$0"))=="1/0.0")
+        expect(read(summary("7 OF 8","$0"))=="7/0.0")
+        expect(read(summary("3OF8","$6.25"))=="3/6.25")
+        expect(read(summary("8 of 8","$100.00"))=="8/100.0")
+        expect(read(summary("2OF8","$O",header:""))=="2/0.0")
+        expect(read(summary("2OF8","$O",header:"",end:false))=="none")
+        expect(read(summary("2OF8","$O",payoutLabel:"Points"))=="none")
+        expect(read(summary("2OF8","$O",payoutY:0.12))=="none")
+        expect(read(summary("2OF8","1.25X"))=="none")
+        expect(read(summary("9OF8","$O"))=="none")
+        expect(read(summary("OOF8","$O.OO"))=="0/0.0")
+        expect(read(summary("IOF8","$12.5"))=="1/12.5")
+        expect(read(summary("lOF 8","$1,250.00"))=="1/1250.0")
+        expect(read(summary("5OF8","$1 250"))=="5/1250.0")
+        expect(read(summary("4OF8","$6,25"))=="4/6.25")
+        expect(read(summary("2OF8","$O")+[["t":"Payout","x":0.444,"y":0.6,"w":0.1,"h":0.02]])=="none")
+        expect(read(summary("2OF8","$O").map { var b=$0;b.removeValue(forKey:"w");return b })=="none")
+        print("PASS Game Over summary: rounds won and payout on their labels, balance and reveal frames ignored")
+
+        // The real cash-out screen, laid out as in the user's screenshot of Dec 19
+        // (726x1170): CASHED OUT over the same tiles, the ladder below, no PLAY AGAIN.
+        func cashScreen(_ won:String,_ payout:String,title:String="CASHED OUT") -> [[String:Any]] {
+            func box(_ t:String,_ x:Double,_ y:Double,_ w:Double,_ h:Double) -> [String:Any] {
+                ["t":t,"x":x/726,"y":y/1170,"w":w/726,"h":h/1170]
+            }
+            var b=[box("LOBBY",100,88,72,24),box("$471.28",556,88,99,25),
+                   box(won,99,342,82,31),box(payout,322,342,92,31),box("158",571,342,49,31),
+                   box("Rounds won",72,392,135,25),box("Payout",331,392,75,25),box("Points scored",523,392,147,25)]
+            let rungs=[(8,"100X","$500"),(7,"50X","$250"),(6,"20X","$100"),(5,"10X","$50"),
+                       (4,"5.5X","$27.50"),(3,"3.25X","$16.25"),(2,"2X","$10"),(1,"1.25X","$6.25")]
+            for (i,rung) in rungs.enumerated() {
+                let y=512.0+81*Double(i)
+                b+=[box("R\(rung.0)",72,y,27,22),box(rung.1,138,y-4,60,30),box(rung.2,600,y-4,68,30)]
+                b.append(rung.0>4 ? box("1 pick",249,y,60,22):box(["","Bryant","K. Martin","A. Davis","S. Gilgeous-A..."][rung.0],360,y,160,22))
+            }
+            if !title.isEmpty {b.append(box(title,165,200,407,72))}
+            return b
+        }
+        expect(SessionRuns.summary(cashScreen("4 OF 8","$27.50")).map { "\($0.won)/\($0.payout)/\($0.cashedOut)" }=="4/27.5/true")
+        expect(read(cashScreen("4OF8","$27.5O"))=="4/27.5")
+        expect(read(cashScreen("4 OF 8","$27.50",title:"CASHEDOUT"))=="4/27.5")
+        expect(read(cashScreen("4 OF 8","$O"))=="none")
+        expect(read(cashScreen("4 OF 8","$27.50",title:""))=="none")
+        expect(read(cashScreen("4 OF 8","$27.50",title:"CASH OUT"))=="none")
+        expect(SessionRuns.summary(summary("2OF8","$O")).map { $0.cashedOut }==false)
+        print("PASS cash-out summary: CASHED OUT title, payout on its label, ladder amounts ignored")
+
+        // A changing Game Over screen gives several readings; one counts once the
+        // next agrees. A still screen gives one, which counts as the latest.
+        func glance(_ won:String,_ payout:String) {log.observe(summary(won,payout),offer:false)}
+        func end(_ won:String,_ payout:String) {glance(won,payout);glance(won,payout)}
+        func header(_ n:Int) {see("Round \(n)")}
+        log=SessionRuns()
+        board(1)
+        for _ in 0..<5 {end("0OF8","$O")}
+        expect(log.state.rows.count==1 && log.state.rows[0].outcome == .lost && log.state.rows[0].round==1 &&
+               log.state.rows[0].won==0 && !log.state.rows[0].partial && log.state.mode == .ended)
+        board(1)
+        for _ in 0..<5 {end("00F8","$0")}
+        expect(log.state.rows.count==2 && log.state.rows[1].outcome == .lost && log.state.mode == .ended)
+        board(1);board(2);board(3);board(4)
+        end("3OF8","$O");end("3OF8","$6.25");end("3 OF 8","$6.25");end("3OF8","$O")
+        expect(log.state.rows.count==3 && log.state.rows[2].outcome == .cashed && log.state.rows[2].round==3 &&
+               log.state.rows[2].won==3 && log.state.mode == .ended)
+        for n in 1...8 {board(n)}
+        end("8 OF 8","$100.00")
+        expect(log.state.rows.count==4 && log.state.rows[3].outcome == .cashed && log.state.rows[3].round==8)
+        board(1);board(2);board(3)
+        end("1OF8","$O")
+        expect(log.state.rows.count==5 && log.state.rows[4].outcome == .unknown && log.state.mode == .review)
+        end("1OF8","$O")
+        board(1)
+        expect(log.state.mode == .ready && log.state.pending?.round==1 && log.state.rows[4].partial)
+        print("PASS repeated R1 losses, payout counting up, all 8 won and a backwards summary")
+
+        // Live started on a Game Over: that result stays out, the next runs count.
+        log=SessionRuns()
+        for _ in 0..<3 {end("2OF8","$O")}
+        expect(log.state.rows.isEmpty && log.state.mode == .review && log.state.pending?.round==3)
+        for _ in 0..<5 {board(1);end("0OF8","$O")}
+        expect(log.state.rows.count==5 && RunRecord.tally(log.state.rows)==RunRecord.Tally(won:0,lost:5))
+        // Stop overlay or a reconnect on a counted Game Over: nothing was open,
+        // so no review, and the same summary read again counts nothing.
+        let counted=log.state
+        log.interrupt()
+        expect(log.state==counted)
+        for _ in 0..<3 {end("0OF8","$O")}
+        expect(log.state.mode == .ended && log.state.pending==nil && log.state.rows.count==5)
+        board(1);board(2);end("1OF8","$O")
+        expect(log.state.rows.count==6 && log.state.rows[5].outcome == .lost && log.state.rows[5].round==2 &&
+               log.state.mode == .ended)
+        // An interrupt mid-run: the game's summary of that run settles it.
+        board(1);board(2);board(3)
+        log.interrupt()
+        board(3)
+        expect(log.state.mode == .review && log.canLink)
+        end("2OF8","$O")
+        expect(log.state.rows.count==7 && log.state.rows[6].outcome == .lost && log.state.rows[6].round==3 &&
+               log.state.rows[6].partial && log.state.mode == .ended)
+        board(1);board(2);board(3)
+        log.interrupt()
+        end("2OF8","$5.50")
+        expect(log.state.rows.count==8 && log.state.rows[7].outcome == .cashed && log.state.rows[7].round==2 &&
+               log.state.mode == .ended)
+        // A summary that cannot be the open run's waits, and the next R1 moves on.
+        board(1);board(2);board(3)
+        log.interrupt()
+        end("0OF8","$O")
+        expect(log.state.rows.count==9 && log.state.rows[8].outcome == .unknown && log.state.mode == .review &&
+               log.state.pending?.round==1)
+        board(1)
+        expect(log.state.rows.count==9 && log.state.mode == .ready && log.state.rows[8].partial &&
+               log.state.pending?.basis == .offer)
+        print("PASS start on Game Over, interrupts on a summary and mid-run, a new R1 after an open run")
+
+        // After a break with nothing open, another summary is not that run's:
+        // it waits for a check, and the next R1 moves on. Waiting for an R1
+        // stays waiting through a break.
+        log=SessionRuns()
+        board(1);board(2);end("1OF8","$O")
+        expect(log.state.rows.count==1 && log.state.mode == .ended)
+        log.interrupt()
+        end("2OF8","$O")
+        expect(log.state.mode == .review && log.state.rows.count==1 && log.state.pending?.round==3)
+        board(1)
+        expect(log.state.mode == .ready && log.state.rows.count==1)
+        board(2);end("1OF8","$O")
+        expect(log.state.rows.count==2 && log.state.rows[1].round==2 && log.state.mode == .ended)
+        log.interrupt();header(1);end("1OF8","$O")
+        expect(log.state.mode == .review && log.state.rows.count==2)
+        expect(act("skip"))
+        let waiting=log.state
+        log.interrupt()
+        expect(log.state==waiting && log.state.mode == .waiting)
+        board(1);board(2);end("1OF8","$O")
+        expect(log.state.rows.count==3 && RunRecord.tally(log.state.rows)==RunRecord.Tally(won:0,lost:3))
+        // A break while only an R1 offer is staged keeps it: the R2 board starts the run.
+        board(1)
+        let staged=log.state
+        log.interrupt()
+        expect(log.state==staged && log.state.mode == .ready && log.state.pending?.round==1)
+        board(2);end("1OF8","$O")
+        expect(log.state.rows.count==4 && log.state.rows[3].round==2 && log.state.mode == .ended)
+        print("PASS breaks with nothing open: no review, same summary ignored, another one checked, a staged R1 kept")
+
+        // One misread frame between others never settles or changes a run.
+        log=SessionRuns()
+        board(1);board(2);board(3)
+        glance("2OF8","$O")
+        expect(log.state.rows[0].outcome == .unknown && log.unsettled)
+        glance("2OF8","$8")
+        expect(log.state.rows[0].outcome == .unknown && !log.unsettled)
+        glance("2OF8","$O")
+        expect(log.state.rows[0].outcome == .unknown)
+        glance("2OF8","$O")
+        expect(log.state.rows[0].outcome == .lost && log.state.rows[0].round==3 && log.state.mode == .ended)
+        glance("2OF8","$8");glance("2OF8","$O");glance("2OF8","$8");glance("2OF8","$O")
+        expect(log.state.rows[0].outcome == .lost && RunRecord.tally(log.state.rows)==RunRecord.Tally(won:0,lost:1))
+        // A lone $8 as the latest reading counts neither after a quiet second nor on leaving.
+        glance("2OF8","$8")
+        log.settle(after:log.readingsSeen)
+        board(1)
+        expect(log.state.rows.count==1 && log.state.rows[0].outcome == .lost && log.state.mode == .ready)
+        // A payout that counts up on screen upgrades the loss once two frames agree.
+        board(2)
+        end("1OF8","$O")
+        expect(log.state.rows.count==2 && log.state.rows[1].outcome == .lost && log.state.rows[1].round==2)
+        glance("1OF8","$0.25")
+        expect(log.state.rows[1].outcome == .lost)
+        glance("1OF8","$0.75")
+        expect(log.state.rows[1].outcome == .cashed && log.state.rows[1].round==1)
+        // A first frame misread to another digit loses to the frames that agree.
+        board(1);board(2);board(3)
+        glance("3OF8","$O")
+        for _ in 0..<5 {glance("2OF8","$O")}
+        expect(log.state.rows.count==3 && log.state.rows[2].outcome == .lost && log.state.rows[2].round==3 &&
+               log.state.rows[2].won==2)
+        // Frames with no reading in between change nothing.
+        board(1)
+        glance("0OF8","$O");log.observe([["t":"GAMEDVEB"]],offer:false);glance("0OF8","$O")
+        expect(log.state.rows.count==4 && log.state.rows[3].outcome == .lost && log.state.rows[3].round==1)
+        // A still screen is read once: leaving it for the next board settles that reading.
+        board(1)
+        glance("0OF8","$O")
+        expect(log.unsettled && log.state.rows.count==4 && log.state.pending?.round==1)
+        board(1)
+        expect(log.state.rows.count==5 && log.state.rows[4].outcome == .lost && log.state.rows[4].round==1 &&
+               log.state.mode == .ready && log.state.pending?.round==1)
+        // So does Live stopping on it; the same screen read after the break adds nothing.
+        board(2)
+        glance("1OF8","$O")
+        log.interrupt()
+        expect(log.state.rows.count==6 && log.state.rows[5].outcome == .lost && log.state.rows[5].round==2 &&
+               log.state.mode == .ended)
+        glance("1OF8","$O");board(1)
+        expect(log.state.rows.count==6 && log.state.mode == .ready)
+        // A still screen whose only reading is a lone $8 leaves the run open.
+        board(2)
+        glance("1OF8","$8")
+        board(1)
+        expect(log.state.rows.count==7 && log.state.rows[6].outcome == .unknown)
+        expect(RunRecord.tally(log.state.rows)==RunRecord.Tally(won:1,lost:5))
+        print("PASS one misread Game Over frame changes nothing; a still screen settles when left")
+
+        // Lens settles the latest reading after a quiet second. Later frames of
+        // that screen are re-reads, and a payout counting up still upgrades it.
+        log=SessionRuns()
+        board(1);board(2)
+        glance("1OF8","$O")
+        expect(log.unsettled && log.state.rows[0].outcome == .unknown)
+        log.settle(after:log.readingsSeen)
+        expect(!log.unsettled && log.state.rows[0].outcome == .lost && log.state.rows[0].round==2 &&
+               log.state.mode == .ended)
+        glance("1OF8","$O")
+        expect(log.state.rows.count==1 && log.state.rows[0].outcome == .lost)
+        // $0 twice, then the payout read once on a still screen.
+        log=SessionRuns()
+        board(1);board(2)
+        end("1OF8","$O")
+        glance("1OF8","$12.50")
+        expect(log.state.rows[0].outcome == .lost && log.unsettled)
+        log.settle(after:log.readingsSeen)
+        expect(log.state.rows[0].outcome == .cashed && log.state.rows[0].round==1)
+        // $0 once, then the payout once: the latest counts.
+        board(1);board(2)
+        glance("1OF8","$O")
+        let mark=log.readingsSeen
+        glance("1OF8","$12.50")
+        log.settle(after:mark)
+        expect(log.unsettled && log.state.rows[1].outcome == .unknown)
+        log.settle(after:log.readingsSeen)
+        expect(!log.unsettled && log.state.rows[1].outcome == .cashed && log.state.rows[1].round==1)
+        // A lone $8 waits; the $0 read after it counts after a quiet second.
+        board(1);board(2)
+        glance("1OF8","$O");glance("1OF8","$8")
+        log.settle(after:log.readingsSeen)
+        expect(!log.unsettled && log.state.rows[2].outcome == .unknown)
+        glance("1OF8","$O")
+        log.settle(after:log.readingsSeen)
+        expect(log.state.rows[2].outcome == .lost && log.state.rows[2].round==2)
+        // $8 read twice is a real $8.
+        board(1);board(2)
+        end("1OF8","$8")
+        expect(log.state.rows[3].outcome == .cashed && log.state.rows[3].round==1)
+        // Quitting Lens on a Game Over read once counts it; the next board adds nothing.
+        board(1);board(2)
+        glance("1OF8","$O")
+        log.settle()
+        expect(log.state.rows.count==5 && log.state.rows[4].outcome == .lost && log.state.rows[4].round==2)
+        board(1)
+        expect(log.state.rows.count==5 && log.state.mode == .ready && log.state.pending?.round==1)
+        // Nothing waits once a reading has counted, or with no Game Over on show.
+        expect(!log.unsettled)
+        let settled=log.state
+        log.settle()
+        expect(log.state==settled)
+        expect(RunRecord.tally(log.state.rows)==RunRecord.Tally(won:3,lost:2))
+        print("PASS a Game Over read once settles after a quiet second or when Lens quits")
+
+        // Cashing out from the R5 board: the CASHED OUT screen records R4 cashed,
+        // whether read once (still screen) or on every frame.
+        log=SessionRuns()
+        for n in 1...5 {board(n)}
+        log.observe(cashScreen("4 OF 8","$27.50"),offer:false)
+        expect(log.unsettled && log.state.rows[0].outcome == .unknown)
+        log.settle(after:log.readingsSeen)
+        expect(log.state.rows[0].outcome == .cashed && log.state.rows[0].round==4 && log.state.rows[0].won==4 &&
+               log.state.mode == .ended)
+        board(1)
+        for n in 2...5 {board(n)}
+        for _ in 0..<4 {log.observe(cashScreen("4 OF 8","$27.50"),offer:false)}
+        expect(log.state.rows.count==2 && log.state.rows[1].outcome == .cashed && log.state.rows[1].round==4)
+        // Under CASHED OUT a lone $8 is a real payout; a misread $0 frame is no reading.
+        board(1);board(2)
+        log.observe(cashScreen("1 OF 8","$O"),offer:false)
+        log.observe(cashScreen("1 OF 8","$8"),offer:false)
+        expect(log.unsettled)
+        log.settle(after:log.readingsSeen)
+        expect(log.state.rows.count==3 && log.state.rows[2].outcome == .cashed && log.state.rows[2].round==1)
+        expect(RunRecord.tally(log.state.rows)==RunRecord.Tally(won:3,lost:0))
+        print("PASS the CASHED OUT screen records a cash-out at the rung on Rounds won")
+
+        // A Game Over that follows another screen is a new one: never merged, never rewrites.
+        log=SessionRuns()
+        board(1);end("0OF8","$O");header(1);end("0OF8","$O")
+        expect(log.state.rows.count==1 && log.state.mode == .review && log.state.pending?.round==1)
+        log=SessionRuns()
+        board(1);board(2);board(3);board(4);end("3OF8","$O");header(1);end("3OF8","$6.25")
+        expect(log.state.rows[0].outcome == .lost && log.state.rows[0].round==4 && log.state.mode == .review)
+        log=SessionRuns()
+        end("2OF8","$O")
+        expect(log.state.rows.isEmpty && log.state.mode == .review && log.state.pending?.round==3)
+        log=SessionRuns()
+        board(1);board(2)
+        end("1OF8","$1.25")
+        expect(log.state.rows.count==1 && log.state.rows[0].outcome == .cashed && log.state.rows[0].round==1)
+        // The user's own result, before or after the summary, is kept.
+        log=SessionRuns()
+        board(1);board(2);board(3)
+        expect(act("edit",0,3,"lost"))
+        end("2OF8","$O")
+        expect(log.state.rows[0].confirmed && log.state.rows[0].won==2 && log.state.mode == .ended)
+        end("4OF8","$O")
+        expect(log.state.rows[0].round==3 && log.state.mode == .ended)
+        log=SessionRuns()
+        board(1);board(2);end("1OF8","$O")
+        expect(act("edit",0,1,"cashed"))
+        end("1OF8","$O")
+        expect(log.state.rows[0].outcome == .cashed && log.state.rows[0].won==1 && log.state.mode == .ended)
+        print("PASS a second Game Over after another screen, no start, cash before the offer and manual rows")
+
+        log=SessionRuns()
+        board(1);end("0OF8","$O");board(1);board(2)
+        expect(act("reset"))
+        expect(log.state.rows[0].excluded && !log.state.rows[1].excluded)
+        expect(RunRecord.tally(log.state.rows)==RunRecord.Tally(won:0,lost:0))
+        end("1OF8","$O")
+        expect(RunRecord.tally(log.state.rows)==RunRecord.Tally(won:0,lost:1))
+        expect(act("edit",0,1,"cashed"))
+        expect(log.state.rows[0].excluded && RunRecord.tally(log.state.rows)==RunRecord.Tally(won:0,lost:1))
+        expect(!log.apply(["op":"reset","index":-1,"revision":log.state.revision-1]))
+        let folder=FileManager.default.temporaryDirectory.appendingPathComponent("run-record-check-\(UUID().uuidString)")
+        let file=folder.appendingPathComponent("run-record.json")
+        defer {try? FileManager.default.removeItem(at:folder)}
+        var one=RunRecord(url:file),two=RunRecord(url:file)
+        let lost=SessionRuns.Row(round:2,basis:.result,outcome:.lost)
+        let cashed=SessionRuns.Row(round:3,basis:.result,outcome:.cashed)
+        let open=SessionRuns.Row(round:4,basis:.offer)
+        func counts(_ r:[String:Any]) -> String {"\(r["won"] as? Int ?? -1)/\(r["lost"] as? Int ?? -1)/\(r["saved"] as? Bool ?? false)"}
+        expect(counts(one.update([open]))=="0/0/true" && !FileManager.default.fileExists(atPath:file.path))
+        expect(counts(one.update([lost,cashed,open]))=="0/0/true" && FileManager.default.fileExists(atPath:file.path))
+        expect(counts(two.update([lost]))=="1/1/true")
+        expect(counts(one.update([lost]))=="0/1/true")
+        var three=RunRecord(url:file)
+        expect(counts(three.update([]))=="0/2/true")
+        expect(three.reset())
+        expect(counts(three.update([]))=="0/0/true")
+        let since=three.update([])["since"] as? Int ?? 0
+        expect(abs(since-RunRecord.time(Date()))<60_000)
+        try "{broken".write(to:file,atomically:true,encoding:.utf8)
+        expect(counts(one.update([lost,cashed]))=="0/0/false" && (try? String(contentsOf:file,encoding:.utf8))=="{broken")
+        expect(three.reset() && counts(one.update([lost]))=="0/0/true")
+        let aside=try FileManager.default.contentsOfDirectory(atPath:folder.path).filter { $0.hasPrefix("run-record-unreadable-") }
+        expect(aside.count==1 && (try? String(contentsOf:folder.appendingPathComponent(aside[0]),encoding:.utf8))=="{broken")
+        try #"{"version":2,"since":1,"launches":[],"extra":true}"#.write(to:file,atomically:true,encoding:.utf8)
+        expect(counts(one.update([lost,cashed]))=="0/0/false" && !three.reset())
+        expect((try? String(contentsOf:file,encoding:.utf8))?.contains("extra")==true)
+        print("PASS reset record, launches added up across builds, unreadable and newer record files left alone")
         print("PASS",assertions,"assertions including all 8 rounds")
     }
 }

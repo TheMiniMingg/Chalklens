@@ -173,6 +173,31 @@ test('the star and diamond go only to cards with enough matched games',()=>{
     assert.deepEqual(L.rank(entries,'H').marks,marks,name);
   }
 });
+// The same Typical boards go through LiveBoard and BadgeView in BadgeRender.swift.
+test('with Typical the star goes to the badge number, ties by H, ◆ within 2 points, else H',()=>{
+  const {typical}=require('./rank-cases.json'),R=require('./realistic.cjs');
+  assert.equal(R.whole,L.whole);
+  for(const {name,counts,typical:t,marks} of typical){
+    const entries=counts.map(([over,n],i)=>({...L.rates({over,n,rate:n?over/n:null}),Typical:t[i]}));
+    const ranked=L.rank(entries,'Typical');
+    assert.deepEqual(ranked.marks,marks,name);
+    assert.equal(ranked.metric,t.some(v=>v!=null)?'Typical':'H',name);
+  }
+  // No card outside the star ever shows a higher badge % than a starred card.
+  let seed=7;
+  const next=k=>(seed=(seed*1103515245+12345)%2147483648)%k;
+  for(let b=0;b<4000;b++){
+    const entries=Array.from({length:10},()=>{
+      const n=next(30),over=n?next(n+1):0,x=L.rates({over,n,rate:n?over/n:null});
+      return x.H==null?x:{...x,Typical:next(10)?next(1001)/1000:null};
+    });
+    const {marks,metric}=L.rank(entries,'Typical');
+    if(metric!=='Typical')continue;
+    const shown=entries.map(e=>e.n>=L.leastMatches&&L.probability(e.Typical)?L.whole(e.Typical):-1);
+    const top=Math.min(...shown.filter((v,i)=>marks[i]==='top'));
+    assert.ok(shown.every((v,i)=>marks[i]==='top'||v<=top));
+  }
+});
 
 // The same screens go through Reader.terms in BoundsCheck.swift.
 test('a whole screen with the help button, heading and action button reads as one clean instruction',()=>{

@@ -13,7 +13,9 @@ const ratio=x=>x.over+' / '+x.n;
 const extreme=x=>x?.n>0 && (x.over===0 || x.over===x.n);
 // With under five games of 5+ minutes behind a player, H shows its fraction only.
 const tooFew=count=>count<C.limits.estimateGames;
-const historical=(x,count)=>x?.n&&tooFew(count)?ratio(x):extreme(x)?(x.over?'100% hist.':'0% hist.'):pct(x?.rate);
+// Under 5 matched games a percentage would look like a rating, so the count
+// shows instead, as on the badge (3 / 4, not 75.0%). Such a card is never ranked.
+const historical=(x,count)=>x?.n&&(tooFew(count)||x.n<Ladder.leastMatches)?ratio(x):extreme(x)?(x.over?'100% hist.':'0% hist.'):pct(x?.rate);
 const gameCount=n=>n+(n===1?' game':' games');
 const smallNote=count=>count<C.limits.flagGames?'Small sample · '+gameCount(count):'';
 // W beside H: the weighted rate and how many games it is worth.
@@ -34,6 +36,18 @@ function realisticRate(value,w){
     'The hints can differ from ours by a band, and the game seems to pick its cards near a target for each round. Provisional. It changes no order and no mark.'+
     (thin?' Small sample.':'')+'">Typical this round: '+Realistic.whole(value)+'%</small>';
 }
+// The headline for a ranked card (5+ matched games): Typical, the number on its badge.
+// H, the raw match rate, moves to the line below. Board order, Games and History still use H.
+const typicalTitle='Typical this round: the matched rate adjusted for this round. The hints can differ from ours by a band, '+
+  'and the game seems to pick its cards near a target for each round. Provisional. The badge and the star use this number, '+
+  'ties broken by the raw match rate (H). The order still follows H.';
+function headline(value,n){
+  return n>=Ladder.leastMatches&&Ladder.probability(value)?Realistic.whole(value)+'%':null;
+}
+// counts: over/n, where nothing beside the line shows them already.
+const rawLine=(x,counts=true)=>'Raw match '+pct(x.rate)+(counts?' · '+x.over+'/'+x.n:'');
+// A card's rates for the star: H and Est as before, and Typical when H exists.
+const withTypical=(rates,typical)=>rates.H==null?rates:{...rates,Typical:typical()};
 // How far the printed PPG is from ours, when it is close but not equal.
 const ppgGap=r=>r?.ppg?.state==='near'?'PPG '+num(r.ppg.gap)+' off':'';
 const paths={
@@ -130,7 +144,6 @@ function describeHistory(rows) {
     thin?thin+' under 10 games':''].filter(Boolean).join(' · ');
 }
 function render(confirmation=false) {
-  if(confirmation!==true)$('confirmOffers').checked=false;
   $('line').classList.toggle('long',$('line').value.length>4);
   const invalid=line==null && $('line').value!=='';
   $('line').setAttribute('aria-invalid',String(invalid));
@@ -141,7 +154,8 @@ function render(confirmation=false) {
     const checkPPG=boardPicks!==null&&['rs','six'].includes($('sample').value)&&
       ['check','missing'].includes(result.ppg?.state);
     const rates=card.stale||card.invalid||card.mismatch||card.eligible===false?
-      {H:null,Est:null}:Ladder.rates(x,checkPPG?null:result.assessment?.rate);
+      {H:null,Est:null}:withTypical(Ladder.rates(x,checkPPG?null:result.assessment?.rate),
+        ()=>result.error?null:Realistic.rate(result.player,card,line,boardRound()));
     const value=({estimate:rates.Est,rate:rates.H,n:rates.H!=null?x.n:null,slot:-i})[order]??-100;
     return {card,i,result,value,rates,checkPPG};
   }).sort((a,b)=>b.value-a.value);
@@ -152,9 +166,11 @@ function render(confirmation=false) {
   const compare=order==='estimate';
   $('boardContext').hidden=!cards.length || line==null;
   const ranking=Ladder.rank(items.map(x=>x.rates),compare?'Est':'H');
-  items.forEach((item,j)=>{item.mark=ranking.marks[j];});
+  // The star follows the badge number, Typical, unless Est is compared.
+  const stars=compare?ranking:Ladder.rank(items.map(x=>x.rates),'Typical');
+  items.forEach((item,j)=>{item.mark=stars.marks[j];});
   showScenario(false,ranking,items,example?'Example board':boardIssue||
-    (pendingHistory.length?'Loading':line==null?'Check line':''));
+    (pendingHistory.length?'Loading':line==null?'Check line':''),stars);
   $('coverage').textContent=describeHistory(items.map(x=>x.rates.H==null?null:x.result.exact));
   const estimates=items.filter(x=>x.rates.Est!=null).length;
   $('poolNote').textContent=compact?(compare?'Experimental Est':'H = matched history')+' · draw odds unknown':
@@ -174,7 +190,8 @@ function render(confirmation=false) {
   if(compact){
     $('rows').innerHTML=items.map(({card:c,i,result:r,mark,rates,checkPPG})=>{
       const n=r.exact?.n, small=n>0 && n<10;
-      const label=r.error || historical(r.exact,r.count);
+      const typical=r.error||!r.weighted?null:headline(Realistic.rate(r.player,c,line,boardRound()),n);
+      const label=r.error || typical || historical(r.exact,r.count);
       const tooltip=[c.name,C.eraLabel(c.era),[c.pace,c.defense,c.minutes].map(k=>k||'?').join(' / '),
         n?ratio(r.exact)+' cleared':'',label,ppgGap(r),smallNote(r.count)].filter(Boolean).join(' · ');
       return '<button class="quickCard" data-index="'+i+'"'+rankAttr(mark)+' title="'+esc(tooltip)+'">'+
@@ -182,8 +199,9 @@ function render(confirmation=false) {
         (small?'<span class="dot" aria-label="Under ten matches"></span>':'')+
         '<span class="quickSide">'+
         (compare?'<small class="est '+(r.assessment?.small?'gold':'')+'">'+(checkPPG?'Check PPG':'Est '+pct(rates.Est))+'</small>':'')+
-        (n&&!tooFew(r.count)?'<small class="matchedCount">'+ratio(r.exact)+'</small>':'')+boardRealistic(c,r)+weightedRate(r.weighted)+'</span>'+
-        '<span class="quickValue'+(r.error || small || extreme(r.exact)?' gold':'')+'">'+esc(label)+'</span></button>';
+        (n>=Ladder.leastMatches&&!tooFew(r.count)?'<small class="matchedCount">'+ratio(r.exact)+'</small>':'')+
+        (typical?'<small class="weighted realistic">'+esc(rawLine(r.exact,false))+'</small>':boardRealistic(c,r))+weightedRate(r.weighted)+'</span>'+
+        '<span class="quickValue'+(r.error || small || extreme(r.exact)?' gold':'')+'"'+(typical?' title="'+esc(typicalTitle)+'"':'')+'>'+esc(label)+'</span></button>';
     }).join('');
   } else $('rows').innerHTML='<div class="grid head"><span>#</span><span>Player · Era</span><span title="All games in the chosen era and sample">Overall</span><span title="Games matching all three hints">Matched</span></div>'+
     items.map(({card:c,i,result:r,mark,rates,checkPPG})=>{
@@ -415,7 +433,8 @@ function how() {
     (bridge?'<h3>Capture one board</h3><p>Use Capture area or press Control + Shift + Command + 4, drag around the cards and line, then click Paste. Open saved images with ⌘O. Scroll and repeat for the same round. Choose New board before the next round.</p><p>Live overlay follows the shared Chalkboard window. Scroll and pause to collect cards. Each frame needs a line and complete cards. A missing or doubtful average is marked Check PPG. On captured boards, Check PPG withholds Est from the list and comparison until a suitable card PPG is supplied. The printed PPG only checks that the right card was read. H, W and Est do not use it. Live uses regular-season games of 5+ minutes. The sample filter applies only in review. An unreadable round limits the list to this frame. Reset between boards if the line and round repeat. It never clicks, selects players or records video.</p>':'')+
     '<h3>Board history</h3><p>Choose History to revisit earlier rounds and player evaluations without changing the board. Local saving keeps committed boards and changed live lists on this device, including matched rows. Turn it off or delete a local snapshot in History. Examples are excluded. A saved time does not establish pre-reveal timing. Archived card reports keep their original values separate from any reconstruction. Choose Show calculation and inputs for the math. Show games and scores can expose the target and later games.</p>'+
     '<h3>Matched rate</h3><p>Count games strictly over the line and divide by all games matching the player, era, pace, opponent defense and minutes. Ties stay in the denominator. Regular-season games of 5+ minutes are included by default, the same games the cards average. Overall ignores the three hints. Orange flags fewer than 10 matches or all or no clears. A dash means no rate. The median counts each rated card once, including zero clears. Unrated cards are excluded and sorted last. Omit one season at a time to see how much the sample changes. These ranges measure sensitivity only. Choose Est in Sort to display the experimental comparison.</p>'+
-    '<h3>Weighted rate · W</h3><p>The pace and defense figures behind the cards differ a little from ours, so a game close to a cutoff may have printed the other hint. W counts every game in the card’s minutes band by how likely it is to have printed both hints. “23.5 g” says how many full matches those weights are worth. Under 10 is orange. H stays the main figure and the one on the badges.</p>'+
+    '<h3>Weighted rate · W</h3><p>The pace and defense figures behind the cards differ a little from ours, so a game close to a cutoff may have printed the other hint. W counts every game in the card’s minutes band by how likely it is to have printed both hints. “23.5 g” says how many full matches those weights are worth. Under 10 is orange. W never sets the star or the order.</p>'+
+    '<h3>Typical this round</h3><p>Once a round is known, a card with 5+ matched games shows Typical, in whole percent, on its badge and as its headline. It is the matched rate adjusted for this round: the hints can differ from ours by a band, and the game seems to deal cards near a target for each round. The raw match rate (H, with one decimal) sits below it. The ★ and the yellow outline go to the best Typical, ties broken by H; ◆ and teal mark cards within 2 points. Without a round, the star follows H as before. Fewer than 5 games show the count and are never starred. On round 1 the panel also shows the chance that the two top cards both clear. The order and the one-step comparison still use H. Provisional.</p>'+
     '<h3>Small samples</h3><p>Players with fewer than 20 games of 5+ minutes in the era are flagged. Under 5, Est and W are withheld and H shows only its fraction.</p>'+
     '<h3>What the hints mean</h3><p>We interpret 2015–2020 as the 2015–16 through 2019–20 seasons. Pace uses estimated possessions per 48 minutes. Defense uses the opponent’s regular-season defensive rating, NBA.com’s own for 2020–25 and our estimate before that. Med defense maps to Avg. Minutes are actual playing time. The experimental estimate (Est) combines the player’s average in the same minutes band with shooting and clears from the exact matches. These retrospective comparisons may include the hidden game and later games. A unique revealed date limits the detail view to completed seasons before the target season and drops card PPG. The board keeps its full-era history.</p>'+
     '<div class="warning">The app’s eligible games and draw weights are unknown. Of 279 revealed cards, minutes agreed on 279, pace on 203, defense on 263 and all three on 191. Historical frequencies can differ from draw odds.</div>'+
@@ -426,7 +445,6 @@ function readOffer(text,list){
 }
 function receive(input, freshCapture=false) {
   if(sheet.open || historyOpen()) return;
-  $('confirmOffers').checked=false;
   const incoming=input.context||{};
   if(freshCapture||incoming.round&&rejectedHeader?.round&&incoming.round!==rejectedHeader.round)rejectedHeader=null;
   const changedRound=!!(incoming.round && !example && cards.length && incoming.round!==Number(roundControl.value));
@@ -517,7 +535,7 @@ function busy(on) {
   for (const id of ['pastView','activeView','homeHistory','area','pasteHome','attach','preview','choose','dashboard','scan','paste','add','open','help','method','view','return','sample','sort','board','line','plus','minus','reset']) $(id).disabled=on;
   $('rows').inert=on;
   $('scenario').inert=on;
-  if(on){$('confirmOffers').checked=false;$('scenario').hidden=true;}
+  if(on)$('scenario').hidden=true;
   else render();
   if (!on) $('add').disabled=!example&&cards.length>=10;
 }
@@ -774,19 +792,44 @@ function cashCards(){
 const cashKey=cards=>cards?JSON.stringify([liveRound,liveLine,cards,
   liveCards.map(r=>[liveID(r.card),r.card.pace,r.card.defense,r.card.minutes,keptPPG(r.card).ppg])]):'';
 // Only here in the panel. Nothing about the tip is sent to the overlay.
+// Whenever the tip could show, the spot says what the chosen mode needs to go
+// on; the tip replaces that line when it fires. On R1 it shows the both-clear chance.
 function showCash(){
-  const cards=cashCards(),note=$('liveCash');
+  const cards=cashCards(),note=$('liveCash'),mode=$('tipEV').checked?'ev':'safe';
   const sure=cards&&steadyCash.ready&&cashKey(cards)===steadyCash.key&&$('livePlan').value==='guide'&&
     !Ladder.pickIssue(liveRound,livePicks)&&window.Book?.unsolved()!==false;
-  const tip=sure?Realistic.cashOut($('tipEV').checked?'ev':'safe',liveRound,cards,false):null;
-  note.hidden=!tip;
-  note.innerHTML=tip?cashText(tip):'';
+  const tip=sure?Realistic.cashOut(mode,liveRound,cards,false):null;
+  const text=tip?cashText(tip,liveRound):sure?needText(mode,liveRound):bothText();
+  note.hidden=!text;
+  note.innerHTML=text;
 }
-// The margin keeps the two whole percents apart.
-function cashText({mode,hold,chance,needs}){
+const dollars=cents=>'$'+(cents%100?(cents/100).toFixed(2):String(cents/100));
+// The least whole percent at which the mode goes on, rounded up, so "61%+" holds
+// for every chance that clears the need.
+const needPercent=(mode,round)=>Math.ceil(Number((100*Realistic.needs(mode,round)).toFixed(6)));
+function needText(mode,round){
+  return 'Holding '+dollars(Ladder.cash[round-1])+' · '+(mode==='safe'?'Play safe':'Max EV')+' goes on at '+needPercent(mode,round)+'%+';
+}
+// R1 needs both picks: the two top cards in the star's order (Typical in whole
+// percent, then H in tenths, then slot), 5+ games each, once all ten are read.
+function bothText(){
+  if(liveRound!==1||liveBlocked||unread.size||liveCards.length!==10||reviewable().length!==10)return '';
+  if(!liveCards.every(r=>recent.has(liveID(r.card))))return '';
+  const tenths=v=>Number((100*v).toFixed(1).replace('.',''));
+  const top=liveCards.map((r,slot)=>({slot,h:Ladder.rates(r,null).H,n:r.n,
+    typical:Realistic.rate(playerOf(r.card),r.card,liveLine,1)}))
+    .filter(x=>x.n>=Ladder.leastMatches&&Ladder.probability(x.h)&&Ladder.probability(x.typical))
+    .sort((a,b)=>Realistic.whole(b.typical)-Realistic.whole(a.typical)||tenths(b.h)-tenths(a.h)||a.slot-b.slot).slice(0,2);
+  if(top.length<2)return '';
+  return '<b>Both clear: about '+Realistic.whole(top[0].typical*top[1].typical)+'%</b> · the two top cards, typical this round.'+
+    '<small>Both must clear and be on different teams. Only a guide.</small>';
+}
+// The margin keeps the two whole percents apart. The need reads exactly as on
+// the need line the tip replaces: dollars held, the need rounded up.
+function cashText({mode,hold,chance},round){
   const name=mode==='safe'?'Play safe':'Max EV';
-  return '<b>'+name+': suggest cashing out at '+hold+'x.</b> Best pick is about '+Realistic.whole(chance)+'% (typical this round). Holding '+hold+'x, '+
-    name+' wants '+Realistic.whole(needs)+'%+ to keep going.<small>Only a suggestion.</small>';
+  return '<b>'+name+': suggest cashing out at '+hold+'x.</b> Best pick is about '+Realistic.whole(chance)+'% (typical this round). Holding '+
+    dollars(Ladder.cash[round-1])+', '+name+' goes on at '+needPercent(mode,round)+'%+.<small>Only a suggestion.</small>';
 }
 // The title is written again when the note changes between frames.
 let titleText=()=>'';
@@ -800,8 +843,6 @@ function pauseLive(){
   $('liveMath').onclick=null;
   if(sheet.open&&$('liveCalculation'))sheet.close();
   paused=true;
-  $('confirmLive').checked=false;
-  $('confirmLiveLabel').hidden=true;
   $('liveScenario').hidden=true;
   $('liveStep').textContent=$('liveBasis').textContent='';
   $('liveCash').hidden=true;
@@ -849,8 +890,15 @@ function safeLive(row){
       return {card:row.card,line:row.line,n:0,over:0,rate:null,estimate:null,
         invalid:true,reason:'Score mismatch'};
   }
-  // The overlay sends H and Est. W, the games behind the player and the PPG
-  // check come from the same reading here.
+  // The overlay sends H, Est and the badge's Typical. Typical must be the one
+  // shown here for this round, or the card is not used.
+  if(row.typical!=null){
+    const own=row.n>=Ladder.leastMatches?Realistic.rate(playerOf(row.card),row.card,row.line,liveRound):null;
+    if(!Ladder.probability(row.typical)||!Ladder.probability(own)||Math.abs(own-row.typical)>1e-12)
+      return {card:row.card,line:row.line,n:0,over:0,rate:null,estimate:null,
+        invalid:true,reason:'Score mismatch'};
+  }
+  // W, the games behind the player and the PPG check come from the same reading here.
   if(!expected.exact)return row;
   const extra={weighted:expected.weighted,count:expected.count,ppg:expected.ppg};
   return row.n&&['check','missing'].includes(expected.ppg.state)?{...row,...extra,checkPPG:true}:{...row,...extra};
@@ -978,23 +1026,31 @@ window.liveFrame=(rows,round,reset,terms={},generation=liveGeneration,top=false)
 };
 // marksOnly: the note, tags or flags changed, not the rates or the comparison.
 function renderLive(confirmation=false,marksOnly=false){
-  if(confirmation!==true)$('confirmLive').checked=false;
-  if(paused||mode!=='live'){$('confirmLive').checked=false;return;}
+  if(paused||mode!=='live')return;
   showTitle(()=>[liveTitle,unreadNote(),liveRound&&!liveBlocked&&window.Book?.status()].filter(Boolean).join(' · '));
   const items=liveCards.map(r=>({card:r.card,checkPPG:r.checkPPG,exact:r,rates:recent.has(liveID(r.card))?
-    Ladder.rates(r,r.checkPPG?null:r.estimate):{H:null,Est:null}}));
-  const ranking=Ladder.rank(items.map(item=>item.rates),$('liveEst').checked?'Est':'H');
-  if(!marksOnly)showScenario(true,ranking,items,liveBlocked);
+    withTypical(Ladder.rates(r,r.checkPPG?null:r.estimate),()=>Realistic.rate(playerOf(r.card),r.card,liveLine,liveRound)):{H:null,Est:null}}));
+  const compare=$('liveEst').checked;
+  const ranking=Ladder.rank(items.map(item=>item.rates),compare?'Est':'H');
+  // The star and the overlay outline follow the badge number, Typical, unless Est is compared.
+  const stars=compare?ranking:Ladder.rank(items.map(item=>item.rates),'Typical');
+  if(!marksOnly)showScenario(true,ranking,items,liveBlocked,stars);
   showCash();
   $('liveRows').innerHTML=liveCards.map(({card:c,over,n,rate,reason,estimate,small,checkPPG,weighted,count},i)=>{
     if(!recent.has(liveID(c))){n=0;reason='Rescan';weighted=null;}
     const few=tooFew(count);
+    const typical=weighted?headline(Realistic.rate(playerOf(c),c,liveLine,liveRound),n):null;
     const kept=keptPPG(c).ppg;
-    return '<div class="liveRow"'+rankAttr(ranking.marks[i])+'><div><b>'+marker(ranking.marks[i])+esc(c.name)+(window.Book?.tag(c,'live')||'')+
+    return '<div class="liveRow"'+rankAttr(stars.marks[i])+'><div><b>'+marker(stars.marks[i])+esc(c.name)+(window.Book?.tag(c,'live')||'')+
       (rescanning(liveID(c))?'<span class="rescanTag">rescanning</span>':'')+'</b><small>'+C.eraLabel(c.era)+' · '+(!recent.has(liveID(c))?'Prior read':checkPPG||c.ppg==null?'Check PPG'+(kept==null?'':' ('+num(kept)+' read)'):num(c.ppg)+' PPG')+' · '+
     '<span class="hints">'+[c.pace,c.defense,c.minutes].map(esc).join('/')+'</span></small>'+liveSD(c,liveCards[i])+'</div>'+
-    '<div class="'+(n<10||few||extreme({n,over})?'gold':'teal')+'"><b>'+(n?historical({n,over,rate},count):esc(reason||'Check card'))+
-    '</b><small>'+(n&&!few?over+'/'+n:'')+(n?' <span class="experimental '+(small?'gold':'est')+'">· Est '+pct(items[i].rates.Est)+'</span>':'')+'</small>'+(weighted?realisticRate(Realistic.rate(playerOf(c),c,liveLine,liveRound),weighted):'')+weightedRate(weighted)+'</div></div>';
+    '<div class="'+(n<10||few||extreme({n,over})?'gold':'teal')+'"><b'+(typical?' class="typical" title="'+esc(typicalTitle)+'"':'')+'>'+
+    (typical||(n?historical({n,over,rate},count):esc(reason||'Check card')))+
+    // The raw match rate on its own line and the count (with Est when compared) below,
+    // so the column stays as narrow as in 1.14.0 and names keep their room.
+    '</b>'+(typical?'<small>'+esc(rawLine({n,over,rate},false))+'</small>':'')+
+    '<small>'+(n>=Ladder.leastMatches&&!few?over+'/'+n:'')+(n&&compare?' <span class="experimental '+(small?'gold':'est')+'">· Est '+pct(items[i].rates.Est)+'</span>':'')+'</small>'+
+    (weighted&&!typical?realisticRate(Realistic.rate(playerOf(c),c,liveLine,liveRound),weighted):'')+weightedRate(weighted)+'</div></div>';
   }).join('');
 }
 window.overlayEnded=(notice='',needsAccess=false,choose=false)=>{
@@ -1032,6 +1088,7 @@ function sessionControls(text,choosing){
   $('captureTools').hidden=true;
   mode=choosing?'picking':'live';
   $('liveList').hidden=choosing;
+  window.fitRuns?.();
   if(!choosing && !liveCards.length && !liveRound)clearLive();
   if(/Waiting|Reading|Starting text|Scroll to read/.test(text)){
     pauseLive();

@@ -131,7 +131,7 @@ enum Reader {
         }
         for i in boxes.indices where rects[i] != nil &&
             words[i].wholeMatch(of:#/make\s+(?:1|2|one|two)\s+picks?|(?:pick|select)\s+(?:a|1|2|one|two)\s+players?|select\s+(?:1|one)\s+more/#) != nil {
-            guard besides(i).allSatisfy({words[$0].wholeMatch(of:#/line\s+to\s+beat|next\s+payout|cash\s*out\s+\d+(?:\.\d+)?\s*[x×]/#) != nil}) else {continue}
+            guard besides(i).allSatisfy({words[$0].wholeMatch(of:#/line\s+to\s+beat|next\s+payout|cash\s*out\s+\d+(?:\.\d+)?\s*[x×хХ]/#) != nil}) else {continue}
             words[i]="\u{1f}"+words[i]+"\u{1f}"
         }
     }
@@ -165,12 +165,12 @@ enum Reader {
     static func terms(in boxes:[[String:Any]]) -> [String:[Double]] {
         let text=boxes.compactMap { $0["t"] as? String }.joined(separator:" ").lowercased()
         var out=[String:[Double]]()
-        for m in text.matches(of:#/\b(cash\s*out|next\s+payout)\b(?:\s*[:=]?\s*(\d+(?:\.\d+)?)\s*[x×])?/#) {
+        for m in text.matches(of:#/\b(cash\s*out|next\s+payout)\b(?:\s*[:=]?\s*(\d+(?:\.\d+)?)\s*[x×хХ])?/#) {
             let key=m.1.hasPrefix("cash") ? "now":"next"
             let v=m.2.flatMap {Double($0)} ?? -1
             out[key,default:[]].append(v.isFinite ? v : -1)
         }
-        for m in text.matches(of:#/\bround\s*[1-8]\s+(?:for\s+)?(\d+(?:\.\d+)?)\s*[x×]/#) {
+        for m in text.matches(of:#/\bround\s*[1-8]\s+(?:for\s+)?(\d+(?:\.\d+)?)\s*[x×хХ]/#) {
             let v=Double(m.1) ?? -1
             out["next",default:[]].append(v.isFinite ? v : -1)
         }
@@ -190,7 +190,7 @@ enum Reader {
     private static func pickEvidence(in raw:String,entry:Bool) -> (picks:[Double],remaining:[Double]) {
         let text=raw.precomposedStringWithCompatibilityMapping.lowercased()
         // Bare R1 payout belongs to the header. Leave the full two-pick instruction for validation.
-        let fields=#"\b(?:round\s+1\s+1\.25\s*[x×](?=\s+make\s+2\s+picks\b)|round\s*[1-8](?:\s+for\s+\d+(?:\.\d+)?\s*[x×])?|(?:cash\s*out|next\s+payout)\s*[:=]?\s*\d+(?:\.\d+)?\s*[x×]|line(?:\s+to\s+beat)?\s*[:=]?\s*\d+(?:[.,]\d+)?(?:\s*pts)?|[0-9]{2}:[0-5]\d|(?:19|20)\d{2}\s*[-–—]\s*(?:\d{2}|\d{4})|avg\.?\s*ppg)(?!\w)"#
+        let fields=#"\b(?:round\s+1\s+1\.25\s*[x×хХ](?=\s+make\s+2\s+picks\b)|round\s*[1-8](?:\s+for\s+\d+(?:\.\d+)?\s*[x×хХ])?|(?:cash\s*out|next\s+payout)\s*[:=]?\s*\d+(?:\.\d+)?\s*[x×хХ]|line(?:\s+to\s+beat)?\s*[:=]?\s*\d+(?:[.,]\d+)?(?:\s*pts)?|[0-9]{2}:[0-5]\d|(?:19|20)\d{2}\s*[-–—]\s*(?:\d{2}|\d{4})|avg\.?\s*ppg)(?!\w)"#
         let cue=#"\b(?:p\s*ick(?:s|ing)?|selections?|select|choose|choices?|make|take|lock\s+in|players?|cards?)\b"#
         let valid=#"\b(?:(?:(?:make|select|choose|pick|take|lock\s+in|requires?)\s+(?:exactly\s+)?)?(a|one|1|two|2)\s+(?:picks?|selections?|choices?|players?|cards?)(?:\s+required)?|(?:pick|select|choose)\s+(?:exactly\s+)?(one|1|two|2)|(?:picks?|selections?|players?|cards?)\s+(?:required\s+)?(one|1|two|2))\b"#
         guard let regex=try? NSRegularExpression(pattern:valid) else {return ([-1],[])}

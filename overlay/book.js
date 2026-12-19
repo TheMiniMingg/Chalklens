@@ -10,7 +10,7 @@
 // only when both readings started at the top of the board. Anything less is a
 // near match and never names a player.
 window.Book=(()=>{
-  const none={tag:()=>'',sightLive(){},sightBoard(){},holdLive(){},progress(){},glimpse(){},status:()=>'',unsolved:()=>true,seenRound(){},strangers(){},interrupted(){}};
+  const none={tag:()=>'',sightLive(){},sightBoard(){},holdLive(){},progress(){},glimpse(){},status:()=>'',unsolved:()=>true,seenRound(){},strangers(){},interrupted(){},gameOver(){}};
   if(!bridge)return none;
   const token=c=>c.pid+'@'+c.era+':'+[c.pace,c.defense==='Med'?'Avg':c.defense,c.minutes].join('/');
   const keyOf=b=>'R'+b.round+'|'+b.line+'|'+b.cards.map(token).sort().join(',');
@@ -607,5 +607,9 @@ window.Book=(()=>{
       if(strange>1)broken=restarted=true;
     },
     interrupted(){broken=cut=true;},
+    // The game's Game Over summary (Lens reads "N OF 8" and the payout). That
+    // game is over: the next board starts a new run, never joined onto this
+    // one, so an unlogged R1 loss is never marked passed. Nothing is inferred.
+    gameOver(){over=ended=lapse=restarted=true;run=null;},
   };
 })();

@@ -277,7 +277,6 @@ window.panelHasContent=()=>{
   return !!(root?.getClientRects().length && root.innerText.trim());
 };
 function historyMode(on){
-  if($('confirmOffers').checked){$('confirmOffers').checked=false;render();}
   if(!on&&historyOpen())bridge?.postMessage({action:'bookmark'});
   document.body.classList.toggle('browsing',on);
   $('past').hidden=!on;

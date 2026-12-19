@@ -32,6 +32,7 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
     private var scorer: Scoring?
     private var session = UUID()
     private var runs=SessionRuns()
+    private var record=RunRecord()
     private var showingDetails=false
     private var pending: UUID?
     private var queue: ArraySlice<URL> = []
@@ -134,7 +135,7 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
         let current=web
         let alert=NSAlert()
         alert.messageText="Reload the Lens window?"
-        alert.informativeText="Saved evaluations stay in History. Runs stay until you quit Lens. Reloading stops any overlay or import and clears unsaved edits, session-only boards and open details."
+        alert.informativeText="Saved evaluations stay in History. Runs stay until you quit Lens and the win-rate record stays after that. Reloading stops any overlay or import and clears unsaved edits, session-only boards and open details."
         alert.addButton(withTitle:"Cancel")
         alert.addButton(withTitle:"Reload")
         alert.beginSheetModal(for:window) { [weak self] answer in
@@ -350,7 +351,13 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
               let action = body["action"] as? String else {return}
         switch action {
         case "runs":
-            sendRuns(accepted:runs.apply(body))
+            // A reset changes the list only once the record file has been reset too:
+            // a newer Lens's file is left alone, and so are this launch's counts.
+            var trial=runs
+            var accepted=trial.apply(body)
+            if accepted,body["op"] as? String == "reset",!record.reset() {accepted=false}
+            if accepted {runs=trial}
+            sendRuns(accepted:accepted)
         case "bookmark":
             bookmark=body["value"] as? [String:String]
         case "area": selectArea()
@@ -542,11 +549,18 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
     private func probabilities(_ boxes:[[String:Any]]) async throws -> [Mark] {
         if scorer == nil, let model=Bundle.main.url(forResource:"model",withExtension:"cjs"),
            let data=Bundle.main.url(forResource:"overlay-data",withExtension:"json") {
-            scorer=try Scoring(modelURL:model,dataURL:data)
+            let made=try Scoring(modelURL:model,dataURL:data)
+            // The badges show the panel's Typical, so its code must be here.
+            guard made.typical else {throw CocoaError(.fileReadUnknown)}
+            scorer=made
         }
         guard let scorer else {throw CocoaError(.fileReadUnknown)}
+        // The round on these same boxes, as publish() reads it for the panel.
+        // Without one there is no Typical, and the badges keep H.
+        let round:Int
+        if case .known(let number)=Reader.round(in:boxes) {round=number} else {round=0}
         // The editable board's sample belongs to manual review only.
-        var result=try scorer.score(boxes:boxes,extra:[],sample:"rs")
+        var result=try scorer.score(boxes:boxes,extra:[],sample:"rs",round:round)
         let keys=result.missing
         if (1...10).contains(keys.count),keys.allSatisfy({$0.count==2}),
            let helper=Bundle.main.url(forResource:"history",withExtension:"py") {
@@ -558,7 +572,7 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
                 // Journal evidence only. Keep the editable roster independent.
                 web.callAsyncJavaScript("window.lensArchive(entries)",arguments:["entries":extra],
                     in:nil,in:.page,completionHandler:nil)
-                result=try scorer.score(boxes:boxes,extra:extra,sample:"rs")
+                result=try scorer.score(boxes:boxes,extra:extra,sample:"rs",round:round)
             }
         }
         return result.marks
@@ -617,11 +631,14 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
     }
 
     private func sendRuns(accepted:Bool?=nil) {
+        // Saved on every change, with or without the panel, so a result
+        // counts even if Lens quits before the window shows it.
+        let saved=record.update(runs.state.rows)
         guard panelState == .ready,
               let data=try? JSONEncoder().encode(runs.state),
               let snapshot=try? JSONSerialization.jsonObject(with:data) else {return}
-        web.callAsyncJavaScript("window.sessionRuns(snapshot,link,accepted)", arguments:[
-            "snapshot":snapshot,"link":runs.canLink,"accepted":accepted as Any? ?? NSNull()
+        web.callAsyncJavaScript("window.sessionRuns(snapshot,link,accepted,record)", arguments:[
+            "snapshot":snapshot,"link":runs.canLink,"accepted":accepted as Any? ?? NSNull(),"record":saved
         ],in:nil,in:.page,completionHandler:nil)
     }
 
@@ -646,6 +663,9 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
         frameRound=reset ? 0 : round
         overlay?.keepSolved(round:frameRound)
         let terms=Reader.terms(in:boxes)
+        // The game's Game Over summary ends the ladder book's live run, so the
+        // next game's boards are never joined onto a lost one.
+        if SessionRuns.summary(boxes) != nil {web.evaluateJavaScript("window.Book?.gameOver?.()")}
         if let trace=LiveTrace.active {
             let counts=Set(terms["picks"] ?? []).sorted().map{String(Int($0))}.joined(separator:",")
             trace.note("publish gen=\(frameGeneration) marked=\(!marks.isEmpty) clock=\(Reader.clock(in:boxes) != nil) picks=[\(counts)] retry=\(boxes.last?["priorTerms"] != nil)")
@@ -733,6 +753,17 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
                 let revision=self.runs.state.revision
                 self.runs.observe(boxes,offer:marks.contains { $0.identity != nil })
                 if self.runs.state.revision != revision {self.sendRuns()}
+                // Lens reads a still screen once. The latest Game Over reading
+                // counts after a second with no new one (not a lone $8).
+                if self.runs.unsettled {
+                    let mark=self.runs.readingsSeen
+                    DispatchQueue.main.asyncAfter(deadline:.now()+1.2) { [weak self] in
+                        guard let self,self.session==key else {return}
+                        let revision=self.runs.state.revision
+                        self.runs.settle(after:mark)
+                        if self.runs.state.revision != revision {self.sendRuns()}
+                    }
+                }
             }
             // A reloaded WebKit document starts at generation zero.
             web.callAsyncJavaScript("window.invalidateLive(generation)",arguments:["generation":frameGeneration],
@@ -792,6 +823,12 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
         return true
     }
     func applicationWillTerminate(_ notification:Notification) {
+        // A Game Over read only once still counts when Lens quits on it.
+        if runs.unsettled {
+            let revision=runs.state.revision
+            runs.settle()
+            if runs.state.revision != revision {sendRuns()}
+        }
         area.cancel()
         overlay?.stop()
         closePicker()

@@ -944,9 +944,9 @@ test('the cash-out tip waits for the book and never speaks over a known answer',
   read(p);assert.equal(tip(p),'');
   const before=p.messages.length;await pump(p);
   assert.match(p.live(),/New board/);
-  assert.match(tip(p),/^<b>Play safe: suggest cashing out at 1\.25x\.<\/b> Best pick is about 40% \(typical this round\)\. Holding 1\.25x, Play safe wants 6\d%\+ to keep going\./);
+  assert.match(tip(p),/^<b>Play safe: suggest cashing out at 1\.25x\.<\/b> Best pick is about 40% \(typical this round\)\. Holding \$6\.25, Play safe goes on at 61%\+\./);
   p.el('tipEV').checked=true;p.el('tipEV').onchange();
-  assert.match(tip(p),/^<b>Max EV: .* wants 47%\+/);
+  assert.match(tip(p),/^<b>Max EV: .* Holding \$6\.25, Max EV goes on at 47%\+/);
   assert.equal(p.window.localStorage.getItem('chalk.lens.cashtip'),'ev');
   p.el('tipEV').checked=false;p.el('tipSafe').onchange();
   assert.equal(p.window.localStorage.getItem('chalk.lens.cashtip'),'safe');
@@ -1259,7 +1259,7 @@ test('the sheet asks for the exact number of picks and rejects contradictions',a
 });
 test('the cash-out tip works with the ladder book off and keeps every other rule',async()=>{
   const tip=p=>p.el('liveCash').hidden?'':p.el('liveCash').innerHTML;
-  const weak=/^<b>Play safe: suggest cashing out at 20x\.<\/b> Best pick is about 40% \(typical this round\)\. Holding 20x, Play safe wants 55%\+ to keep going\./;
+  const weak=/^<b>Play safe: suggest cashing out at 20x\.<\/b> Best pick is about 40% \(typical this round\)\. Holding \$100, Play safe goes on at 56%\+\./;
   const start=(lens=true)=>{
     const p=panel({},lens);
     p.run('cashCards=(old=>()=>old()?.map(c=>({...c,n:30,chance:.4}))??null)(cashCards)');
@@ -1287,8 +1287,8 @@ test('the cash-out tip works with the ladder book off and keeps every other rule
   assert.match(tip(p),weak);
   // Asking again on later frames does not make it blink.
   for(let i=0;i<3;i++){read(p,{times:1});assert.match(tip(p),weak);await down(p);assert.match(tip(p),weak);}
-  // Max EV wants 40% here, so 40% is no reason to cash.
-  p.el('tipEV').checked=true;p.el('tipEV').onchange();assert.equal(tip(p),'');
+  // Max EV wants 40% here, so 40% is no reason to cash: the need line stands instead.
+  p.el('tipEV').checked=true;p.el('tipEV').onchange();assert.equal(tip(p),'Holding $100 · Max EV goes on at 40%+');
   p.el('tipEV').checked=false;p.el('tipSafe').onchange();assert.match(tip(p),weak);
   assert.deepEqual(p.marks.filter(m=>m.cards.length),[]);
   // The other rules still hold: a steady read, ten cards, every PPG and a round after R1.
@@ -1296,7 +1296,7 @@ test('the cash-out tip works with the ladder book off and keeps every other rule
   for(const [why,change] of [['nine cards',{list:cards().slice(0,9)}],['no PPG',{list:cards().map((c,i)=>i===5?{...c,ppg:null}:c)}],['R1',{round:1}]]){
     const q=start();
     for(let i=0;i<3;i++){read(q,change);await down(q);}
-    assert.equal(tip(q),'',why);
+    assert.doesNotMatch(tip(q),/suggest|goes on/,why);
   }
 
   // On and SOLVED or in conflict: hidden. On and not solved: the same words as with the book off.
@@ -1381,6 +1381,24 @@ const asksR=(p,n)=>p.live().includes('Continue previous run?</b> · R'+n+' ');
 const lastRun=p=>p.live().match(/Last run's R(\d) result wasn't logged/)?.[1]??'';
 const saw=async(p,n,shift=(n-1)%3*50)=>{p.window.liveFrame(rows(cards(shift),16.5),n,false);await pump(p);};
 const aged=(p,minutes)=>execFileSync('python3',['-c','import sqlite3,sys;d=sqlite3.connect(sys.argv[1]);d.execute("UPDATE runs SET updated=updated-?",(int(sys.argv[2])*60000,));d.commit()',p.file,String(minutes)]);
+test('the Game Over summary ends the run, so the next game never passes a lost R1',async()=>{
+  // The audit's path: R1 recorded, lost but never logged, and the next game's R1
+  // never seen with its header. Without Game Over the next R2 would join on.
+  const between={'nothing':()=>{},'one frame of cards without a header':p=>p.window.liveFrame(rows(cards(100).slice(0,2),16.5),0,false),
+    'results':p=>p.window.liveFrame([],0,true)};
+  for(const [name,gap] of Object.entries(between)){
+    const p=await connected(panel);await saw(p,1);await save(p,'liveRecord',{picks:[2,3]});
+    p.window.Book.gameOver();
+    gap(p);
+    await saw(p,2,100);
+    assert.deepEqual([stats(p).runs,r1Now(p).answer,r1Now(p).history.map(h=>h.outcome)],[2,[],['unknown']],name);
+    assert.doesNotMatch(p.live(),/Continue previous run/,name);
+  }
+  // Without the summary the same path joins (the reason for it).
+  const p=await connected(panel);await saw(p,1);await save(p,'liveRecord',{picks:[2,3]});
+  await saw(p,2,100);
+  assert.deepEqual([stats(p).runs,r1Now(p).answer],[1,['Player 3','Player 4']]);
+});
 test('a reveal that shows the round header without cards does not end the run',async()=>{
   const start=async()=>{const p=await connected(panel);await saw(p,1);await save(p,'liveRecord',{picks:[2,3]});return p;};
   // As recorded: frames without a header, then "Round 1" again with no card and no Results words.

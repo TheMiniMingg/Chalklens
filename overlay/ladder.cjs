@@ -17,7 +17,24 @@ const Ladder=(()=>{
   // A card needs this many matched games to be ranked. With fewer it keeps its
   // rate and counts as rated, but gets no mark and is never the board's best.
   const leastMatches=5;
+  // Whole percent, halves up: the panel's Typical and the badge. Rounded to six
+  // decimals first to lose the binary noise of 64.4999….
+  const whole=x=>Math.round(Number((100*x).toFixed(6)));
+  // Typical (1.14.1): the star goes to the best Typical in whole percent, as the
+  // badge shows it, ties broken by H in tenths; ◆ within 2 points. A board with
+  // no Typical (round unknown, another sample) keeps the H rule. Never both.
+  function rankTypical(entries){
+    const tenths=v=>Number((100*v).toFixed(1).replace('.',''));
+    const keys=entries.map(e=>e?.n>=leastMatches&&probability(e.H)&&probability(e.Typical)?[whole(e.Typical),tenths(e.H)]:null);
+    const ranked=keys.filter(Boolean);
+    if(!ranked.length)return null;
+    const top=ranked.reduce((a,k)=>k[0]>a[0]||k[0]===a[0]&&k[1]>a[1]?k:a);
+    const marks=keys.map(k=>!k?'':k[0]===top[0]&&k[1]===top[1]?'top':top[0]-k[0]<=2?'near':'');
+    const best=Math.max(...entries.filter((e,i)=>keys[i]&&keys[i][0]===top[0]&&keys[i][1]===top[1]).map(e=>e.Typical));
+    return {metric:'Typical',best,marks,rated:entries.filter(e=>probability(e?.Typical)).length,total:entries.length};
+  }
   function rank(entries,metric){
+    if(metric==='Typical')return rankTypical(entries)??rank(entries,'H');
     const rated=entries.map(e=>metric==='H'||metric==='Est'?e?.[metric]:null);
     const scores=rated.map((v,i)=>entries[i]?.n>=leastMatches?v:null);
     const valid=scores.filter(probability);
@@ -89,7 +106,7 @@ const Ladder=(()=>{
     const text=raw.normalize('NFKC').toLowerCase();
     const counts=[],remaining=[];
     // Bare R1 payout belongs to the header. Leave the full two-pick instruction for validation.
-    const parts=text.split(/\x1f|\b(?:round\s+1\s+1\.25\s*[x×](?=\s+make\s+2\s+picks\b)|round\s*[1-8](?:\s+for\s+\d+(?:\.\d+)?\s*[x×])?|(?:cash\s*out|next\s+payout)\s*[:=]?\s*\d+(?:\.\d+)?\s*[x×]|line(?:\s+to\s+beat)?\s*[:=]?\s*\d+(?:[.,]\d+)?(?:\s*pts)?|[0-9]{2}:[0-5]\d|(?:19|20)\d{2}\s*[-–—]\s*(?:\d{2}|\d{4})|avg\.?\s*ppg)(?!\w)/gu);
+    const parts=text.split(/\x1f|\b(?:round\s+1\s+1\.25\s*[x×хХ](?=\s+make\s+2\s+picks\b)|round\s*[1-8](?:\s+for\s+\d+(?:\.\d+)?\s*[x×хХ])?|(?:cash\s*out|next\s+payout)\s*[:=]?\s*\d+(?:\.\d+)?\s*[x×хХ]|line(?:\s+to\s+beat)?\s*[:=]?\s*\d+(?:[.,]\d+)?(?:\s*pts)?|[0-9]{2}:[0-5]\d|(?:19|20)\d{2}\s*[-–—]\s*(?:\d{2}|\d{4})|avg\.?\s*ppg)(?!\w)/gu);
     for(let part of parts){
       if(!/\b(?:p\s*ick(?:s|ing)?|selections?|select|choose|choices?|make|take|lock\s+in|players?|cards?)\b/u.test(part)){
         if(/\b(?:required|needed|mandatory|remaining|more|additional)\b/.test(part))counts.push(-1);
@@ -127,7 +144,7 @@ const Ladder=(()=>{
     }
     words.forEach((w,i)=>{
       if(!placed(boxes[i])||!/^(?:make\s+(?:1|2|one|two)\s+picks?|(?:pick|select)\s+(?:a|1|2|one|two)\s+players?|select\s+(?:1|one)\s+more)$/.test(w))return;
-      if(besides(i).every(j=>/^(?:line\s+to\s+beat|next\s+payout|cash\s*out\s+\d+(?:\.\d+)?\s*[x×])$/.test(words[j])))words[i]='\x1f'+w+'\x1f';
+      if(besides(i).every(j=>/^(?:line\s+to\s+beat|next\s+payout|cash\s*out\s+\d+(?:\.\d+)?\s*[x×хХ])$/.test(words[j])))words[i]='\x1f'+w+'\x1f';
     });
     return words.join(' ');
   }
@@ -147,15 +164,15 @@ const Ladder=(()=>{
     if(labels.length!==found.length||found.some(m=>Number(m[1])!==round))
       return {round:0,conflict:true};
     const terms={now:[],next:[]};
-    for(const m of text.matchAll(/\b(cash\s*out|next\s+payout)\b(?:\s*[:=]?\s*(\d+(?:\.\d+)?)\s*[x×])?/ig))
+    for(const m of text.matchAll(/\b(cash\s*out|next\s+payout)\b(?:\s*[:=]?\s*(\d+(?:\.\d+)?)\s*[x×хХ])?/ig))
       terms[/^cash/i.test(m[1])?'now':'next'].push(Number(m[2]));
-    for(const m of text.matchAll(/\bround\s*[1-8]\s+(?:for\s+)?(\d+(?:\.\d+)?)\s*[x×]/ig))
+    for(const m of text.matchAll(/\bround\s*[1-8]\s+(?:for\s+)?(\d+(?:\.\d+)?)\s*[x×хХ]/ig))
       terms.next.push(Number(m[1]));
     const {picks,remaining}=pickEvidence(text,round);
     terms.picks=picks;
     if(remaining.length)terms.remaining=remaining;
     return {round,terms,changed:!!round&&!termsOK(round,terms)};
   }
-  return {cash,board,probability,counts,history,validReading,rates,leastMatches,rank,complete,step,continuing,context,screenText,batchContext,termsOK,pickCounts,mergePicks,pickIssue};
+  return {cash,board,probability,counts,history,validReading,rates,leastMatches,whole,rank,complete,step,continuing,context,screenText,batchContext,termsOK,pickCounts,mergePicks,pickIssue};
 })();
 if(typeof module!=='undefined')module.exports=Ladder;

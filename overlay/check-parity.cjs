@@ -25,8 +25,8 @@ assert.equal(Object.values(data.trueMinutes).reduce((n,days)=>n+Object.keys(days
 console.log('Exact HTML parity including inline model, JS, CSS and data');
 if(process.argv.includes('--app')){
   const resources=path.join(build,'ChalkLens.app/Contents/Resources');
-  for(const name of ['ChalkLens.html','Chalkboard.html','overlay-data.json','league.zip','history-index.json','model.cjs','history.py','ladder_book.py']){
-    const source=['history.py','model.cjs','ladder_book.py'].includes(name)?__dirname:build;
+  for(const name of ['ChalkLens.html','Chalkboard.html','overlay-data.json','league.zip','history-index.json','model.cjs','ladder.cjs','realistic.cjs','history.py','ladder_book.py']){
+    const source=['history.py','model.cjs','ladder.cjs','realistic.cjs','ladder_book.py'].includes(name)?__dirname:build;
     assert(fs.readFileSync(path.join(source,name)).equals(fs.readFileSync(path.join(resources,name))),name);
   }
   console.log('Bundle model, history, database, HTML and archive match');
@@ -34,12 +34,12 @@ if(process.argv.includes('--app')){
 if(process.argv.includes('--app')){
   const contents=path.join(build,'ChalkLens.app/Contents');
   assert.equal(read(contents,'Info.plist'),read(__dirname,'Info.plist'));
-  assert.match(read(contents,'Info.plist'),/CFBundleShortVersionString<\/key><string>1\.14\.0</);
-  assert.match(read(contents,'Info.plist'),/CFBundleVersion<\/key><string>24</);
+  assert.match(read(contents,'Info.plist'),/CFBundleShortVersionString<\/key><string>1\.14\.1</);
+  assert.match(read(contents,'Info.plist'),/CFBundleVersion<\/key><string>26</);
   assert.equal(data.candidates.length,3935);
   for(let page=1;page<=5;page++)for(const ext of ['json','png']){
     assert(fs.readFileSync(path.join(contents,'Resources','Preview-'+page+'.'+ext))
       .equals(fs.readFileSync(path.join(build,'test-pages','page-'+page+'.'+ext))));
   }
-  console.log('1.14.0 build 24, 3935 candidates and all 5 preview pairs match');
+  console.log('1.14.1 build 26, 3935 candidates and all 5 preview pairs match');
 }

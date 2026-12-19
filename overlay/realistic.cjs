@@ -96,9 +96,9 @@ const Realistic=(()=>{
     if(!values.has(key))values.set(key,simulate(player,card,line,round));
     return values.get(key);
   }
-  // Whole percent, halves up. Every number on show goes through here. Rounded first to
-  // lose the binary noise of 64.4999….
-  const whole=x=>Math.round(Number((100*x).toFixed(6)));
+  // Whole percent, halves up. Every number on show goes through here, and the
+  // star's ranking uses the same one (Ladder.whole).
+  const whole=L.whole;
 
   // What being on each payout is worth with the choice to go on, in entries, when
   // every later stop is chosen well. Going on from r means passing r + 1 first.

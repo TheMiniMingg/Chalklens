@@ -22,7 +22,7 @@ import WebKit
             try await WKWebsiteDataStore.remove(forIdentifier:id)
             withExtendedLifetime(coordinator) {}
             guard passed else {throw CocoaError(.coderInvalidValue)}
-            print("Verified confirmation absent on restart with same board, cross-process local history and removed the isolated WebKit test store")
+            print("Verified no board decision restored on restart, cross-process local history and removed the isolated WebKit test store")
             return
         }
         let config=WKWebViewConfiguration()
@@ -37,8 +37,7 @@ import WebKit
         let write=CommandLine.arguments[1]=="write"
         let result=try await view.evaluateJavaScript("""
           (()=>{
-            const restart=!( $('confirmOffers').checked||$('confirmLive').checked||
-              $('offerRound').value||/Favors/.test($('step').textContent));
+            const restart=!($('offerRound').value||/goes on at|Favors/.test($('step').textContent));
             if(!restart)return 'restored a board decision';
             if (\(write)) {
               if(journal.records.length) return 'expected empty test store';
@@ -53,11 +52,9 @@ import WebKit
             if($('log').querySelectorAll('tbody tr').length!==13)return 'missing rows';
             $('close').click();$('activeView').click();showBoard(boards[3]);
             $('offerRound').value='2';$('offerRound').onchange();
-            if(!$('step').innerText.includes('Assessed only'))return 'unexpected decision';
-            if(\(write)){
-              $('confirmOffers').click();
-              if(!$('step').innerText.includes('Favors climb'))return 'failed to confirm';
-            }
+            // 1.14.1: the Board view shows the need line, never a verdict or a tick.
+            if(!/^Holding \\$6\\.25 · (Play safe goes on at 61|Max EV goes on at 47)%\\+$/.test($('step').innerText))return 'unexpected need line '+$('step').innerText;
+            if($('confirmOffers')||$('confirmLive'))return 'tick still present';
             return 'ok';
           })()
           """)

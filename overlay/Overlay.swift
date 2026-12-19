@@ -36,11 +36,22 @@ struct Mark: Codable {
     var small: Bool? = nil
     // Bottom of the printed name and top of the first hint row, when both were read.
     var top: CGFloat? = nil, bottom: CGFloat? = nil
+    // The panel's "Typical this round" (Realistic.rate) for this frame's round.
+    // Only a ranked card without a problem carries one. It is what the badge
+    // shows, and with H in tenths it sets the star and the outline (Rank).
+    var typical: Double? = nil
     var validReading:Bool {
         guard n>=0, n<=9_007_199_254_740_991, over>=0, over<=n else {return false}
         if let estimate, n<3 || !estimate.isFinite || !(0...1).contains(estimate) {return false}
+        if let typical, n<Mark.leastMatches || reason != nil || !typical.isFinite || !(0...1).contains(typical) {return false}
         if n==0 {return rate==nil}
         return reason==nil && rate==Double(over)/Double(n)
+    }
+    // Realistic.whole in the panel: Math.round(Number((100*x).toFixed(6))).
+    // Six decimals first, so 64.4999… shows as the panel's 65, then halves up.
+    var shownTypical:Int? {
+        guard validReading,let typical,let six=Double(String(format:"%.6f",100*typical)) else {return nil}
+        return Int(six.rounded(.toNearestOrAwayFromZero))
     }
     var displayedH:Int? {
         guard validReading,let rate else {return nil}
@@ -53,6 +64,20 @@ struct Mark: Codable {
     // matched games keeps its counts, but is never the board's best or near it.
     static let leastMatches=5
     var rankedH:Int? {n>=Mark.leastMatches ? displayedH : nil}
+    // The star's key, as Ladder.rank 'Typical' in the panel: the badge's whole
+    // Typical, then H in tenths. Without Typical, H alone, the 1.14.0 rule.
+    struct Rank: Equatable {
+        let typical: Int?
+        let h: Int
+    }
+    var rank:Rank? {rankedH.map {Rank(typical:shownTypical,h:$0)}}
+    // The best key on a board. Any Typical decides it; only a board without one
+    // falls back to H. The two rules never mix.
+    static func best(_ keys:[Rank]) -> Rank? {
+        let typed=keys.filter {$0.typical != nil}
+        if !typed.isEmpty {return typed.max {($0.typical!,$0.h) < ($1.typical!,$1.h)}}
+        return keys.max {$0.h < $1.h}
+    }
     var identity:String? {card.pid.map {"\($0)/\(card.era)"}}
 
 }
@@ -63,8 +88,8 @@ struct LiveBoard {
     private var round: Int?
     private var line: Double?
     private var hints=[String:LiveCard]()
-    private var scores=[String:Int]()
-    var bestH:Int? {scores.values.max()}
+    private var scores=[String:Mark.Rank]()
+    var best:Mark.Rank? {Mark.best(Array(scores.values))}
     private(set) var warning: String?
 
     mutating func accept(_ marks:[Mark], boxes:[[String:Any]]) -> [Mark] {
@@ -102,6 +127,7 @@ struct LiveBoard {
                 if c.pace != old.pace || c.defense != old.defense || c.minutes != old.minutes {
                     mark.rate=nil
                     mark.estimate=nil
+                    mark.typical=nil
                     mark.over=0
                     mark.n=0
                     mark.reason="Check hints"
@@ -112,9 +138,9 @@ struct LiveBoard {
                 hints[key]=c
             }
             if duplicate.contains(key) {
-                mark.n=0;mark.over=0;mark.rate=nil;mark.estimate=nil;mark.reason="Check hints"
+                mark.n=0;mark.over=0;mark.rate=nil;mark.estimate=nil;mark.typical=nil;mark.reason="Check hints"
             }
-            scores[key]=mark.rankedH
+            scores[key]=mark.rank
             visible.append(mark)
         }
         return visible
@@ -137,6 +163,9 @@ struct BadgeLayout {
         guard mark.rate != nil, mark.n > 0 else {
             return ["0 matches":"0 games","History unavailable":"No log","No games":"No data","Check hints":"Hints?"][mark.reason ?? ""] ?? "Name?"
         }
+        // The realistic chance, in whole percent like the panel. A raw match
+        // rate keeps its tenth, so the two never look alike.
+        if let typical=mark.shownTypical {return "\(typical)%"}
         // A percentage of one to four games would look like a rating. Show the count.
         if mark.over>0 && mark.over<mark.n, let h=mark.rankedH {return String(h/10)+"."+String(h%10)+"%"}
         return "\(mark.over)/\(mark.n)"
@@ -192,13 +221,21 @@ struct BadgeLayout {
 
 final class BadgeView: NSView {
     override var isFlipped: Bool { true }
-    var bestH:Int?
+    var best:Mark.Rank?
     var emphasize=true { didSet {needsDisplay=true} }
     enum Outline {case top, near}
-    // Yellow is the panel's ★ and teal its ◆: within 5.0 points of the best H.
+    // Yellow is the panel's ★ and teal its ◆. With Typical on the board: the
+    // best whole Typical (ties by H), and within 2 points of it. Without:
+    // the best H, and within 5.0 points of it.
     func outline(_ mark:Mark) -> Outline? {
-        guard emphasize,let bestH,let h=mark.rankedH,bestH-h<=50,h<=bestH else {return nil}
-        return h==bestH ? .top : .near
+        guard emphasize,let best,let key=mark.rank else {return nil}
+        if key==best {return .top}
+        if let top=best.typical {
+            guard let typical=key.typical,top-typical<=2,(typical,key.h)<=(top,best.h) else {return nil}
+            return .near
+        }
+        guard key.typical==nil,best.h-key.h<=50,key.h<=best.h else {return nil}
+        return .near
     }
     // A solved answer belongs to one set of marks. Every clear or new frame
     // replaces the marks, so it can never outlive the cards it was read from.
@@ -1007,7 +1044,7 @@ final class Overlay {
                         }
                     }
                     self.view.hint=nil
-                    self.view.bestH=self.demo == nil ? self.board.bestH : marks.compactMap(\.rankedH).max()
+                    self.view.best=self.demo == nil ? self.board.best : Mark.best(marks.compactMap(\.rank))
                     self.view.marks=marks
                     if self.demo == nil {
                         if self.board.warning?.hasPrefix("Extra card")==true {
