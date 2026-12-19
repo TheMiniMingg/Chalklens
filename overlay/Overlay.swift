@@ -8,6 +8,21 @@ struct LiveCard: Codable {
     let era: Int
     let pid: Int?
     let ppg: Double?
+    // What the ladder book matches on one card: player, era, hints and PPG to
+    // 0.1. The PPG part is nil when it could not be read.
+    struct BookKey:Hashable {
+        let terms:String, ppg:Int?
+        // A PPG missing on this frame contradicts nothing. One that is read must
+        // equal the board's, so it never matches a board card without a PPG.
+        func shows(_ card:BookKey) -> Bool {terms==card.terms && (ppg==nil || ppg==card.ppg)}
+    }
+    var bookKey:BookKey? {
+        guard let pid else {return nil}
+        let terms="\(pid)/\(era)/\(pace)/\(defense)/\(minutes)"
+        guard let ppg else {return BookKey(terms:terms,ppg:nil)}
+        guard ppg.isFinite,abs(ppg)<1000 else {return nil}
+        return BookKey(terms:terms,ppg:Int((ppg*10).rounded()))
+    }
 }
 
 struct Mark: Codable {
@@ -19,6 +34,8 @@ struct Mark: Codable {
     var over, n: Int
     var estimate: Double? = nil
     var small: Bool? = nil
+    // Bottom of the printed name and top of the first hint row, when both were read.
+    var top: CGFloat? = nil, bottom: CGFloat? = nil
     var validReading:Bool {
         guard n>=0, n<=9_007_199_254_740_991, over>=0, over<=n else {return false}
         if let estimate, n<3 || !estimate.isFinite || !(0...1).contains(estimate) {return false}
@@ -32,6 +49,10 @@ struct Mark: Codable {
         let percent=100*rate, lower=Int(percent*10)
         return lower + ((-Double(lower)-0.5).addingProduct(10,percent) >= 0 ? 1 : 0)
     }
+    // The panel's rule for the star (Ladder.leastMatches): a card with fewer
+    // matched games keeps its counts, but is never the board's best or near it.
+    static let leastMatches=5
+    var rankedH:Int? {n>=Mark.leastMatches ? displayedH : nil}
     var identity:String? {card.pid.map {"\($0)/\(card.era)"}}
 
 }
@@ -93,83 +114,79 @@ struct LiveBoard {
             if duplicate.contains(key) {
                 mark.n=0;mark.over=0;mark.rate=nil;mark.estimate=nil;mark.reason="Check hints"
             }
-            scores[key]=mark.displayedH
+            scores[key]=mark.rankedH
             visible.append(mark)
         }
         return visible
     }
 }
 
-// Lay out a complete labeled history before drawing any number. The width
-// between OCR anchors can be much smaller than the width of the card.
+// One line: the rate, or its count when a rate would mislead. A solved card has
+// its tag on the same line. The width between OCR anchors can be much smaller
+// than the width of the card, and the height is the gap between its texts.
 @MainActor
 struct BadgeLayout {
-    let lines: [NSAttributedString]
-    let stacked: Bool
+    let text: NSAttributedString
+    let tag: NSAttributedString?
     let width, height: CGFloat
+    static let green=NSColor(srgbRed:0.30,green:0.95,blue:0.45,alpha:1)
+    static let dark=NSColor(srgbRed:0.05,green:0.12,blue:0.08,alpha:1)
 
-    static func make(_ mark: Mark, space: CGFloat, size: CGFloat, color: NSColor) -> BadgeLayout? {
-        guard space >= 32 else {return nil}
-        func text(_ value:String, _ pt:CGFloat, _ ink:NSColor) -> NSAttributedString {
-            NSAttributedString(string:value, attributes:[.foregroundColor:ink,
-                .font:NSFont.monospacedDigitSystemFont(ofSize:pt, weight:.bold)])
+    static func value(_ mark:Mark) -> String {
+        guard mark.validReading else {return "Invalid"}
+        guard mark.rate != nil, mark.n > 0 else {
+            return ["0 matches":"0 games","History unavailable":"No log","No games":"No data","Check hints":"Hints?"][mark.reason ?? ""] ?? "Name?"
         }
-        func fit(_ value:String, _ caption:String? = nil) -> BadgeLayout? {
-            let detail=caption.map {text($0,9,.white)}
-            if let detail, ceil(detail.size().width)+6 > space {return nil}
-            for pt in Array(stride(from:size, through:9, by:-0.5)) + [CGFloat(9)] {
-                let main=text(value,pt,color)
-                let lines=[main,detail].compactMap {$0}
-                let w=ceil(lines.map {$0.size().width}.max()!)
-                let h=lines.reduce(CGFloat(3)) {$0+ceil($1.size().height)}
-                if w+6<=space {
-                    return BadgeLayout(lines:lines,stacked:false,width:min(space,w+10),height:h)
+        // A percentage of one to four games would look like a rating. Show the count.
+        if mark.over>0 && mark.over<mark.n, let h=mark.rankedH {return String(h/10)+"."+String(h%10)+"%"}
+        return "\(mark.over)/\(mark.n)"
+    }
+
+    static func make(_ mark:Mark, space:CGFloat, size:CGFloat, color:NSColor,
+                     room:CGFloat = .infinity, solved:Bool=false) -> BadgeLayout? {
+        guard space >= 32 else {return nil}
+        func fit(_ value:String,_ ink:NSColor,_ tag:String? = nil) -> BadgeLayout? {
+            let tag=tag.map {NSAttributedString(string:$0,attributes:[.foregroundColor:dark,
+                .font:NSFont.systemFont(ofSize:9,weight:.heavy)])}
+            let extra=tag.map {ceil($0.size().width)+4} ?? 0
+            let sizes=Array(stride(from:size,through:9,by:-0.5))+[CGFloat(9)]
+            // Narrower letters only where 9 points still do not fit.
+            let fonts=sizes.map {(NSFont.monospacedDigitSystemFont(ofSize:$0,weight:.bold),CGFloat(8))} +
+                [(NSFont.systemFont(ofSize:9,weight:.bold,width:.condensed),CGFloat(4)),
+                 (NSFont.systemFont(ofSize:9,weight:.bold,width:.compressed),CGFloat(3))]
+            for (font,edges) in fonts where font.pointSize==9 || font.capHeight+5<=room {
+                let text=NSAttributedString(string:value,attributes:[.foregroundColor:ink,.font:font])
+                let w=ceil(text.size().width)+extra
+                if w+edges<=space {
+                    return BadgeLayout(text:text,tag:tag,width:min(space,w+10),
+                        height:floor(min(ceil(text.size().height)+3,max(10,room))))
                 }
             }
             return nil
         }
-        guard mark.validReading else {return fit("Invalid") ?? fit("—")}
-        guard mark.rate != nil, mark.n > 0, (0...mark.n).contains(mark.over) else {
-            let fallback=["0 matches":"0 games","History unavailable":"No log","No games":"No data","Check hints":"Hints?"]
-            return fit(fallback[mark.reason ?? ""] ?? "Name?") ?? fit("—")
+        let value=value(mark)
+        if solved {
+            // Without room for either tag the whole badge turns green.
+            return fit(value,color,"SOLVED") ?? fit(value,color,"✓") ?? fit(value,dark) ?? fit("—",dark)
         }
-        let fraction="\(mark.over)/\(mark.n)"
-        if mark.over>0 && mark.over<mark.n, let value=mark.displayedH,
-           let full=fit(String(value/10)+"."+String(value%10)+"%","H "+fraction) {return full}
-        if let counted=fit(fraction,"History") ?? fit(fraction,"Hist.") {return counted}
-        // Use a labeled vertical fraction when even a compact slash would clip.
-        let tag=text("H",9,.white)
-        func digit(_ value:Int) -> NSAttributedString {
-            NSAttributedString(string:String(value), attributes:[.foregroundColor:color,
-                .font:NSFont.monospacedDigitSystemFont(ofSize:9, weight:.medium)])
-        }
-        let top=digit(mark.over), bottom=digit(mark.n)
-        let w=ceil(tag.size().width)+2+ceil(max(top.size().width,bottom.size().width))
-        guard w+4<=space else {return nil}
-        return BadgeLayout(lines:[tag,top,bottom],stacked:true,width:min(space,w+8),
-                           height:ceil(top.size().height)+ceil(bottom.size().height)+6)
+        return fit(value,color) ?? fit("—",color)
     }
 
     func draw(in rect:NSRect) {
-        func drawCentered(_ line:NSAttributedString,_ x:CGFloat,_ y:CGFloat) {
-            line.draw(at:NSPoint(x:x-line.size().width/2,y:y))
+        // Center the digits themselves, so a low badge never clips them.
+        func draw(_ line:NSAttributedString,_ x:CGFloat) {
+            let font=line.attribute(.font,at:0,effectiveRange:nil) as! NSFont
+            line.draw(at:NSPoint(x:x,y:rect.midY+font.capHeight/2-font.ascender))
         }
-        if stacked {
-            let tag=lines[0], top=lines[1], bottom=lines[2]
-            let w=ceil(max(top.size().width,bottom.size().width))
-            let x=rect.midX+(ceil(tag.size().width)+2)/2
-            drawCentered(tag,rect.midX-(w+2)/2,rect.midY-tag.size().height/2)
-            drawCentered(top,x,rect.midY-ceil(top.size().height)-1)
-            drawCentered(bottom,x,rect.midY+1)
-            NSColor.white.setFill()
-            NSRect(x:x-w/2,y:rect.midY,width:w,height:1).fill()
-        } else {
-            var y=rect.minY+1
-            for line in lines {
-                drawCentered(line,rect.midX,y)
-                y+=ceil(line.size().height)
-            }
+        let pill=tag.map {ceil($0.size().width)+2} ?? 0, extra=tag==nil ? 0 : pill+2
+        let x=rect.midX-(text.size().width+extra)/2
+        if let tag {
+            let h=min(13,rect.height-4)
+            BadgeLayout.green.setFill()
+            NSBezierPath(roundedRect:NSRect(x:x,y:rect.midY-h/2,width:pill,height:h),xRadius:3,yRadius:3).fill()
+            draw(tag,x+1)
         }
+        draw(text,x+extra)
     }
 }
 
@@ -177,7 +194,46 @@ final class BadgeView: NSView {
     override var isFlipped: Bool { true }
     var bestH:Int?
     var emphasize=true { didSet {needsDisplay=true} }
-    var marks: [Mark] = [] { didSet { needsDisplay = true } }
+    enum Outline {case top, near}
+    // Yellow is the panel's ★ and teal its ◆: within 5.0 points of the best H.
+    func outline(_ mark:Mark) -> Outline? {
+        guard emphasize,let bestH,let h=mark.rankedH,bestH-h<=50,h<=bestH else {return nil}
+        return h==bestH ? .top : .near
+    }
+    // A solved answer belongs to one set of marks. Every clear or new frame
+    // replaces the marks, so it can never outlive the cards it was read from.
+    var marks: [Mark] = [] { didSet { solved=[]; needsDisplay = true } }
+    var solved=Set<LiveCard.BookKey>() { didSet { if solved != oldValue {needsDisplay=true} } }
+    func isSolved(_ mark:Mark) -> Bool {
+        guard mark.reason != "Check hints", let key=mark.card.bookKey else {return false}
+        return solved.contains(where:key.shows)
+    }
+    // The last board the ladder book confirmed, and its answer. New marks that
+    // all belong to that board keep the tag while the panel checks the frame,
+    // so it does not blink. One card without a name beside them is allowed for
+    // 3 frames in a row. Any other published frame forgets the board.
+    struct SolvedBoard {let round:Int, line:Double, cards:Set<LiveCard.BookKey>, answer:Set<LiveCard.BookKey>}
+    private(set) var confirmed:SolvedBoard?
+    private var unnamed=0
+    private func shows(_ board:SolvedBoard) -> Bool {
+        let named=marks.filter {$0.card.pid != nil}, blank=marks.count-named.count
+        guard !named.isEmpty,blank<=1,marks.count<=10,marks.allSatisfy({$0.line==board.line}),
+              named.allSatisfy({$0.reason != "Check hints" && $0.card.bookKey.map {board.cards.contains(where:$0.shows)}==true})
+        else {return false}
+        unnamed=blank==0 ? 0 : unnamed+1
+        return unnamed<=3
+    }
+    func showSolved(_ board:SolvedBoard) {
+        guard !marks.isEmpty,marks.allSatisfy({$0.line==board.line}) else {return}
+        confirmed=board.cards.count==10 && board.answer.isSubset(of:board.cards) ? board : nil
+        solved=board.answer
+    }
+    // Right after new marks, before they are drawn.
+    func keepSolved(round:Int) {
+        guard let board=confirmed else {return}
+        if board.round==round,shows(board) {solved=board.answer} else {confirmed=nil}
+    }
+    func forgetSolved() {confirmed=nil;solved=[]}
     var hint:String? { didSet {needsDisplay=true} }
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
@@ -194,28 +250,41 @@ final class BadgeView: NSView {
             }
         }
         for mark in marks {
-            let edge = mark.n>0 && (mark.over==mark.n || mark.over==0)
-            let color = mark.rate == nil ? NSColor.lightGray :
-                (mark.n < 10 || edge ? NSColor.systemOrange : NSColor(srgbRed: 0.75, green: 1, blue: 0.57, alpha: 1))
-            let space = mark.right*bounds.width - mark.left*bounds.width
-            let size = min(18, max(10, mark.height * bounds.height * 1.08))
-            guard let layout=BadgeLayout.make(mark,space:space,size:size,color:color) else {continue}
-            let h=layout.height, w=layout.width
-            let rect = NSRect(x:mark.right*bounds.width-w,y:(mark.y*bounds.height-h/2).rounded(),
-                              width:w,height:h)
-            guard bounds.contains(rect) else {continue}
-            let bubble = NSBezierPath(roundedRect:rect,xRadius:min(8,h/2),yRadius:min(8,h/2))
-            NSColor(srgbRed:0.057,green:0.106,blue:0.088,alpha:0.98).setFill()
+            guard let (rect,layout,color)=badge(mark) else {continue}
+            let outline=outline(mark), line=outline==nil ? 0.8 : 2.5
+            // The outline stays inside the badge, clear of the name and the hints.
+            let bubble = NSBezierPath(roundedRect:rect.insetBy(dx:line/2,dy:line/2),
+                                      xRadius:min(8,rect.height/2),yRadius:min(8,rect.height/2))
+            (isSolved(mark) && layout.tag==nil ? BadgeLayout.green :
+                NSColor(srgbRed:0.057,green:0.106,blue:0.088,alpha:0.98)).setFill()
             bubble.fill()
-            color.withAlphaComponent(0.68).setStroke()
-            bubble.lineWidth=0.8
-            if emphasize,let bestH,let h=mark.displayedH, bestH-h<=50, h<=bestH {
-                (h==bestH ? NSColor.systemYellow : NSColor.systemTeal).setStroke()
-                bubble.lineWidth=2.5
+            switch outline {
+            case .top: NSColor.systemYellow.setStroke()
+            case .near: NSColor.systemTeal.setStroke()
+            case nil: color.withAlphaComponent(0.68).setStroke()
             }
+            bubble.lineWidth=line
             bubble.stroke()
             layout.draw(in:rect)
         }
+    }
+    // Beside the years, inside the gap from the name to the first hint row. On
+    // the line of the years when the frame does not give that gap.
+    func badge(_ mark:Mark) -> (rect:NSRect,layout:BadgeLayout,color:NSColor)? {
+        let edge = mark.n>0 && (mark.over==mark.n || mark.over==0)
+        let color = mark.rate == nil ? NSColor.lightGray :
+            (mark.n < 10 || edge ? NSColor.systemOrange : NSColor(srgbRed: 0.75, green: 1, blue: 0.57, alpha: 1))
+        let space = mark.right*bounds.width - mark.left*bounds.width
+        let size = min(18, max(10, mark.height * bounds.height * 1.08))
+        var middle=mark.y*bounds.height, room=CGFloat.infinity
+        if let top=mark.top, let bottom=mark.bottom, bottom>top {
+            middle=(top+bottom)/2*bounds.height
+            room=(bottom-top)*bounds.height-2
+        }
+        guard let layout=BadgeLayout.make(mark,space:space,size:size,color:color,room:room,solved:isSolved(mark)) else {return nil}
+        let rect = NSRect(x:mark.right*bounds.width-layout.width,y:(middle-layout.height/2).rounded(),
+                          width:layout.width,height:layout.height)
+        return bounds.contains(rect) ? (rect,layout,color) : nil
     }
 }
 
@@ -269,8 +338,14 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate {
     // before this one. On this dark board, text and digits are bright. Ignore
     // dark pulses and tiny surface noise but catch even a single changed digit.
     private static let width=216, height=360
+    // The fixed button bar (SUBMIT, CASH OUT) has a looping shine and holds no
+    // card, line or hint. Any change of the board itself also shows above it.
+    // The shine fills rows 327..<352 in the recordings. The margin allows for a
+    // layout that sits up to 6 rows higher or lower.
+    static let buttons=320..<360
     // Suppress redraw only in one OCR-confirmed top-right clock. The
     // previously masked corner also contained instructions and prices.
+    // The clock stays put between frames, so keep it until the next reading.
     private var clock:CGRect?
     func setClock(_ boxes:[[String:Any]],token:Int) {
         let timer=Reader.clock(in:boxes).map { match in
@@ -285,7 +360,7 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate {
         guard pixels.count == reference.count else {return false}
         if pixels == reference {return true}
         var differences=0
-        for i in pixels.indices {
+        for i in pixels.indices where !buttons.contains(i/width) {
             let a=pixels[i], b=reference[i]
             if max(a,b)>=90 && abs(Int(a)-Int(b))>=16 {
                 if let clock,clock.contains(CGPoint(x:i%width,y:i/width)) {continue}
@@ -306,7 +381,7 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate {
     var stamp: Int { lock.withLock { serial } }
     private let invalidate:(ContinuousClock.Instant)->Void
     private func advance() -> Int {
-        let token=lock.withLock { serial+=1;clock=nil;return serial }
+        let token=lock.withLock { serial+=1;return serial }
         invalidate(.now)
         return token
     }
@@ -932,7 +1007,7 @@ final class Overlay {
                         }
                     }
                     self.view.hint=nil
-                    self.view.bestH=self.demo == nil ? self.board.bestH : marks.compactMap(\.displayedH).max()
+                    self.view.bestH=self.demo == nil ? self.board.bestH : marks.compactMap(\.rankedH).max()
                     self.view.marks=marks
                     if self.demo == nil {
                         if self.board.warning?.hasPrefix("Extra card")==true {
@@ -983,12 +1058,22 @@ final class Overlay {
 
     func emphasizeHistory(_ on:Bool) {view.emphasize=on}
 
+    // Only for the marks on screen now, all on this line.
+    func showSolved(_ answer:[LiveCard],of board:[LiveCard],round:Int,line:Double) {
+        guard !stopped else {return}
+        view.showSolved(.init(round:round,line:line,cards:Set(board.compactMap(\.bookKey)),
+                              answer:Set(answer.compactMap(\.bookKey))))
+    }
+    func keepSolved(round:Int) {if !stopped {view.keepSolved(round:round)}}
+    func forgetSolved() {view.forgetSolved()}
+
     func resetBoard() {
         board=LiveBoard()
         // Invalidate any in-flight read along with the old badges.
         revision+=1
         latest=nil
         view.marks=[]
+        view.forgetSolved()
         showHint("Scroll to read the board")
         position()
         readIfIdle(after:100_000_000)

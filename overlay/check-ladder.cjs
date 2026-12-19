@@ -52,25 +52,39 @@ test('Free screen labels, schedule and malformed, conflicting, missing and stale
   assert.equal(L.termsOK(2,{now:[1.25],next:[2,2.5]}),false);
 });
 test('visual grouping uses displayed tenths, exact ties, 5.0 included and 5.1 excluded',()=>{
-  const entries=[.68,.65,.63,.629,.68,null,.6301,.6299,.67999,0].map(H=>({H}));
+  const entries=[.68,.65,.63,.629,.68,null,.6301,.6299,.67999,0].map(H=>({H,n:5}));
   assert.deepEqual(L.rank(entries,'H').marks,['top','near','near','','top','','near','near','top','']);
-  const scores=[{H:.65,Est:.32},{H:.60,Est:.80},{H:.595,Est:.78},{H:.65,Est:null}];
+  const scores=[{H:.65,Est:.32,n:9},{H:.60,Est:.80,n:9},{H:.595,Est:.78,n:9},{H:.65,Est:null,n:9}];
   assert.deepEqual(L.rank(scores,'H').marks,['top','near','','top']);
   assert.deepEqual(L.rank(scores,'Est').marks,['','top','near','']);
   assert.equal(L.rank(scores,'other').best,null);
   scores.splice(1,1);
   assert.deepEqual(L.rank(scores,'Est').marks,['','top','']);
-  scores.push({H:.8,Est:0});
+  scores.push({H:.8,Est:0,n:9});
   assert.deepEqual(L.rank(scores,'H').marks,['','','','top']);
-  assert.deepEqual(L.rank([{H:0},{H:0},{}],'H').marks,['top','top','']);
+  assert.deepEqual(L.rank([{H:0,n:5},{H:0,n:5},{}],'H').marks,['top','top','']);
   assert.equal(L.rank([],'H').best,null);
   for(const metric of ['H','Est']){
-    const missing=L.rank([null,undefined,false,'0.5',NaN,Infinity,-Infinity,-.1,1.25].map(v=>({[metric]:v})),metric);
+    const missing=L.rank([null,undefined,false,'0.5',NaN,Infinity,-Infinity,-.1,1.25].map(v=>({[metric]:v,n:9})),metric);
     assert.equal(missing.rated,0);assert.equal(missing.best,null);assert.ok(missing.marks.every(x=>!x));
   }
-  const e=L.rank([{Est:.62499},{Est:.62498}],'Est');
+  const e=L.rank([{Est:.62499,n:9},{Est:.62498,n:9}],'Est');
   assert.deepEqual(e.marks,['top','top']);
   assert.equal(L.step(2,e.best,true).state,'cash');
+});
+test('a card needs five matched games to be ranked, in H and in Est',()=>{
+  const entry=(over,n,est)=>L.rates({over,n,rate:over/n},est);
+  const entries=[entry(1,1,null),entry(4,4,.95),entry(4,5,.7),entry(15,20,.71),entry(1,10,.1)];
+  for(const [metric,best,marks] of [['H',.8,['','','top','near','']],['Est',.71,['','','near','top','']]]){
+    const r=L.rank(entries,metric);
+    assert.deepEqual(r.marks,marks);
+    // The cash comparison uses the same best, so a 1/1 card cannot decide it.
+    assert.equal(r.best,best);
+    assert.equal(r.rated,metric==='H'?5:4);
+  }
+  const few=L.rank([entry(1,1),entry(3,4)],'H');
+  assert.deepEqual([few.best,few.rated,few.marks],[null,2,['','']]);
+  assert.deepEqual(L.rank([{H:.9}],'H').marks,['']); // an unknown count is not ranked
 });
 test('live count/rate and eligibility checks include real zero, withheld Est and invalid fallback rows',()=>{
   const live={n:12,over:9,rate:.75,estimate:.72};
@@ -81,7 +95,7 @@ test('live count/rate and eligibility checks include real zero, withheld Est and
     {estimate:'0.7'},{estimate:Infinity},{stale:true},{eligible:false},{invalid:true},{mismatch:true}])
     assert.ok(!L.validReading({...live,...fields}),JSON.stringify(fields));
   assert.deepEqual(L.rates({n:0,over:0,rate:null},.8),{H:null,Est:null});
-  assert.deepEqual(L.rates(live,undefined),{H:.75,Est:null});
+  assert.deepEqual(L.rates(live,undefined),{H:.75,Est:null,n:live.n});
 });
 test('mutated snapshots and fallback live records warn, preserve raw bytes, and keep good neighbors',()=>{
   const data=new Map();
@@ -148,6 +162,30 @@ test('ten valid distinct players are necessary, checked separately for each basi
     items[0].card={pid:1,...fields};
     assert.ok(!L.complete(items,'H'));
   }
+});
+
+// The overlay outlines the same boards in BadgeRender.swift.
+test('the star and diamond go only to cards with enough matched games',()=>{
+  const {leastMatches,boards}=require('./rank-cases.json');
+  assert.equal(L.leastMatches,leastMatches);
+  for(const {name,counts,marks} of boards){
+    const entries=counts.map(([over,n])=>L.rates({over,n,rate:n?over/n:null}));
+    assert.deepEqual(L.rank(entries,'H').marks,marks,name);
+  }
+});
+
+// The same screens go through Reader.terms in BoundsCheck.swift.
+test('a whole screen with the help button, heading and action button reads as one clean instruction',()=>{
+  for(const {name,round,boxes,terms} of require('./screen-cases.json')){
+    const c=L.context(L.screenText(boxes)),found=Object.fromEntries(Object.entries(c.terms).filter(([,v])=>v.length).map(([k,v])=>[k,[...v].sort()]));
+    assert.deepEqual([c.round,found],[round,terms],name);
+    const want=round===1?2:1,clean=terms.picks.every(n=>n===want);
+    assert.equal(c.changed,!clean,name);
+    assert.equal(!L.pickIssue(round,L.mergePicks([],c.terms)),clean,name);
+  }
+  // Without positions nothing is taken out of its sentence.
+  assert.deepEqual(L.context(L.screenText(['Round 2','Make 1 pick','or 2'].map(t=>({t})))).terms.picks,[-1]);
+  assert.deepEqual(L.context(L.screenText(['Round 2','How to play','Make 1 pick'].map(t=>({t})))).terms.picks,[1]);
 });
 
 test('pick instructions, including ambiguous or missing terms, across labelled captures',()=>{

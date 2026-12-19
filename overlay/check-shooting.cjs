@@ -5,7 +5,7 @@ const packaged=process.env.CHALK_VERIFY_BUNDLE==='1';
 const C=require(packaged?bundle+'model.cjs':'./model.cjs');
 const {roster,boards}=C.prepare(require(packaged?bundle+'overlay-data.json':'../build/overlay-data.json'));
 const card={pid:1,name:'Example',era:2015,minutes:'Med',pace:'Slow',defense:'Elite'};
-const game={...card,date:'2016-11-14',phase:'RS',end:2017,points:20,shots:[10,20,0,0,0,0]};
+const game={...card,date:'2016-11-14',phase:'RS',end:2017,points:20,secs:1900,shots:[10,20,0,0,0,0]};
 const rows=Array.from({length:10},()=>({...game}));
 const analyze=(games,c=card,line=19.5)=>C.analyze([{id:1,name:card.name,era:2015,games}],c,line);
 test('pooled shooting separates twos and threes, missing counts, no attempts and misses',()=>{
@@ -34,13 +34,16 @@ test('same PPG and clears, different matched accuracy changes estimate. Nonmatch
   assert.deepEqual(a.exact,b.exact);
   assert.ok(a.assessment.rate<b.assessment.rate);
   assert.equal(b.assessment.simulated,1);
-  for(const change of [{minutes:'High'},{pace:'Med'},{defense:'Weak'},{phase:'PO'}]){
+  for(const change of [{minutes:'High'},{pace:'Med'},{defense:'Weak'},{phase:'PO'},{secs:299}]){
     assert.deepEqual(analyze([...rows,{...perfect[0],...change}]).assessment,a.assessment);
   }
   const {anchor,simulated,rate}=a.assessment;
   assert.equal(rate,(5*(1+simulated)+3*anchor)/13);
-  assert.ok(analyze(rows,{...card,ppg:20.6}).assessment.rate>rate);
-  assert.equal(analyze(rows,{...card,ppg:50}).assessment.rate,rate);
+  // The printed PPG checks the reading. It never moves the estimate.
+  for(const ppg of [20,20.6,50,null])assert.deepEqual(analyze(rows,{...card,ppg}).assessment,a.assessment);
+  // The anchor is the mean of the same-minutes games, whatever their other hints.
+  const busy=analyze([...rows,...rows.map(g=>({...g,pace:'Fast',points:30}))]);
+  assert.equal(busy.assessment.ppg,25);assert.ok(busy.assessment.rate>rate);
   assert.equal(analyze(rows,card,19).assessment.rate,rate);
   assert.ok(analyze(rows,card,20).assessment.rate<rate);
 });
@@ -79,7 +82,7 @@ test('dated review is invariant to target, same-season, future and card PPG chan
   const c={pid:p.id,name:p.name,era:p.era,pace:target.pace,minutes:target.minutes,defense:target.defense};
   const before=C.analyzeBefore([p],c,17.5,'rs',target.date);
   assert.ok(before.base.n>0 && before.player.games.every(g=>g.end<2017));
-  const changed={...p,ppg:0,sixPPG:0,games:p.games.map(g=>g.end>=2017?
+  const changed={...p,ppg:0,games:p.games.map(g=>g.end>=2017?
     {...g,points:100,shots:[50,50,0,0,0,0],pace:'Fast',defense:'Weak',minutes:'Low'}:g)};
   assert.deepEqual(C.analyzeBefore([changed],{...c,ppg:before.base.mean+.5},17.5,'rs',target.date),before);
   assert.equal(C.analyzeBefore([p],c,17.5,'rs','2016-07-01').assessment.rate,null);

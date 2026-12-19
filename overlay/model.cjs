@@ -1,28 +1,59 @@
 // Model and input parsing have no access to the UI, network, or clipboard.
+// 2,365 games from 2000-05 were stored in whole minutes. Where the true playing
+// time is within a minute of that and falls in another Minutes band, use it. The
+// game's own cards follow exact time. Set this to false if a revealed card ever shows otherwise.
+const USE_TRUE_MINUTES_2000_05 = true;
 const Chalk = (() => {
   const bands = {pace:['Slow','Med','Fast'], defense:['Elite','Avg','Weak'], minutes:['Low','Med','High']};
-  const samples = {rs:'All regular season', research:'RS · no known exits', six:'6+ minutes · RS',
+  const samples = {rs:'Regular season · 5+ min', research:'RS · no known exits', six:'6+ minutes · RS',
                    finishers:'Finishers · RS', both:'Regular + playoffs', po:'Playoffs'};
   const norm = s => String(s || '').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]/g,'');
   const eraLabel = start => start ? start+'–'+(start+5) : 'Check years';
   const validLine = line => Number.isFinite(line) && line >= 0 && line <= 100 && Number.isInteger(line*2);
   const mean = rows => rows.length ? rows.reduce((s,g)=>s+g.points,0)/rows.length : null;
+  // Cards average regular-season games of 5+ minutes, so the default sample
+  // does too. The game floors count those games over the whole player-era.
+  const limits=Object.freeze({seconds:300,flagGames:20,estimateGames:5,sdGames:2,weightedGames:10,leastWeight:1});
+  // How far the card's own pace and defense values sit from ours (SD).
+  const spreads=Object.freeze({pace:2.9,defense:.4});
+  const counted=g=>g.phase==='RS' && g.secs>=limits.seconds;
+  const gradeDefense=(v,cut)=>bands.defense[Number(v>=cut.def_avg)+Number(v>=cut.def_weak)];
+  const gradeMinutes=(secs,cut)=>bands.minutes[Number(secs/60>=cut.min_med)+Number(secs/60>=cut.min_high)];
 
-  function prepare(data) {
+  // For 2020-25 the cards follow NBA.com's season defensive ratings. The stored
+  // games keep our own rating and whole minutes. The official rating and the true
+  // playing time replace them here, for tracked and on-demand players alike.
+  function prepare(data,trueMinutes=USE_TRUE_MINUTES_2000_05) {
+    const official=data.nbaDefense;
     const roster=data.roster.map(entry=>{
       const games = entry.games.map(([date,team,opp,site,points,secs,paceValue,drtg,pace,defense,minutes,phase,end,research,finishers,six,...box])=>{
         if (end <= entry.era || end > entry.era+5) throw Error('Unexpected season');
         const shots=box.length===6 && box.every(x=>Number.isInteger(x) && x>=0)?box:null;
+        if(entry.era===2020){
+          drtg=official?.[end]?.[opp];
+          if(!Number.isFinite(drtg))throw Error('No NBA.com defensive rating for '+opp+' '+end);
+          defense=gradeDefense(drtg,data.thresholds[2020]);
+        }
+        if(trueMinutes && entry.era===2000){
+          if(!data.trueMinutes)throw Error('True minutes missing');
+          const [stored,seconds]=data.trueMinutes[entry.id]?.[date]??[];
+          if(seconds!=null){
+            if(stored!==secs)throw Error('Stored minutes changed for '+entry.name+' '+date);
+            secs=seconds;
+            minutes=gradeMinutes(secs,data.thresholds[2000]);
+          }
+        }
         return {shots,date,team,opp,site,points,secs,paceValue,drtg,pace,defense,minutes,phase,end,research,finishers,six};
       });
-      return {...entry,games,ppg:mean(games.filter(g=>g.phase==='RS')),sixPPG:mean(games.filter(g=>g.six))};
+      return {...entry,games,ppg:mean(games.filter(counted)),cut:data.thresholds?.[entry.era]};
     });
     return {...data,roster};
   }
   function inSample(g, sample) {
     if (sample==='both') return true;
     if (sample==='po') return g.phase==='PO';
-    return g.phase==='RS' && (sample==='rs' || (['six','finishers','research'].includes(sample) && !!g[sample]));
+    if (sample==='rs') return counted(g);
+    return g.phase==='RS' && ['six','finishers','research'].includes(sample) && !!g[sample];
   }
   const indices=new WeakMap();
   const stripSuffix=name=>String(name).replace(/\s+(?:jr|sr|ii|iii|iv)\.?$/i,'');
@@ -137,22 +168,81 @@ const Chalk = (() => {
     return Math.min(1,cleared);
   }
 
-  // Only PPG is an era-level anchor. All shot attempts, conversion rates
-  // and observed clears come from the same exact three-hint candidate set.
-  function assess(games,exact,avg,card,line,sample){
+  // The card's PPG only checks that the right player and number were read. It
+  // is compared to 0.1, the precision the card prints: "match" within 0.1,
+  // "near" up to 1 point, "check" beyond that, "missing" with nothing to compare.
+  function ppgCheck(card,player){
+    if(!Number.isFinite(card.ppg)||!Number.isFinite(player?.ppg))return {state:'missing',known:null,gap:null};
+    const tenths=v=>Math.round(v*10), known=tenths(player.ppg);
+    const gap=Math.abs(tenths(card.ppg)-known);
+    return {state:gap<=1?'match':gap<=10?'near':'check',known:known/10,gap:gap/10};
+  }
+
+  // Standard normal distribution function. The series and the continued
+  // fraction are both exact to double precision where they are used.
+  function normal(z){
+    const x=Math.abs(z)/Math.SQRT2;
+    let tail;
+    if(x<3){
+      let term=x,sum=x;
+      for(let n=1;n<200 && Math.abs(term)>1e-17;n++){term*=-x*x/n;sum+=term/(2*n+1);}
+      tail=.5-sum/Math.sqrt(Math.PI);
+    }else{
+      let f=0;
+      for(let n=60;n;n--)f=n/2/(x+f);
+      tail=Math.exp(-x*x)/Math.sqrt(Math.PI)/(x+f)/2;
+    }
+    return z<0?tail:1-tail;
+  }
+  // The chance that the card would print each of the three bands for a game
+  // whose value we put at x. The three always add up to 1.
+  function bandOdds(x,lo,hi,sd){
+    const a=normal((lo-x)/sd), b=normal((hi-x)/sd);
+    return [a,b-a,1-b];
+  }
+  const gameOdds=new WeakMap(); // independent of the card and the line
+  function hintOdds(g,cut){
+    let odds=gameOdds.get(g);
+    if(!odds){
+      odds={cut,pace:bandOdds(g.paceValue,cut.pace_med,cut.pace_fast,spreads.pace),
+        defense:bandOdds(g.drtg,cut.def_avg,cut.def_weak,spreads.defense)};
+      gameOdds.set(g,odds);
+    }
+    if(odds.cut!==cut)throw Error('Mixed era cutoffs');
+    return odds;
+  }
+  // W: every same-minutes game counts by the chance that its pace and defense
+  // would have printed this card's hints. n is the sum of those weights.
+  function weighted(sameMin,card,cut,count,line){
+    const pace=bands.pace.indexOf(card.pace), defense=bands.defense.indexOf(card.defense);
+    if(!cut)return {rate:null,n:0,small:true,reason:'Cutoffs unavailable'};
+    let n=0,over=0;
+    for(const g of sameMin){
+      const odds=hintOdds(g,cut), weight=odds.pace[pace]*odds.defense[defense];
+      n+=weight;
+      if(g.points>line)over+=weight;
+    }
+    const small=n<limits.weightedGames;
+    const reason=count<limits.estimateGames?tooFew:n<limits.leastWeight?'Under 1 weighted game':null;
+    return {rate:reason?null:Math.min(1,over/n),n,small,reason};
+  }
+  const tooFew='Fewer than '+limits.estimateGames+' games of 5+ minutes';
+
+  // Only the anchor looks beyond the three-hint matches: it is the mean of all
+  // same-minutes games in the sample. All shot attempts, conversion rates and
+  // observed clears come from the same exact three-hint candidate set.
+  function assess(games,exact,ppg,count,line){
     const shots=shooting(games);
-    const useCard=['rs','six'].includes(sample) && Number.isFinite(card.ppg) &&
-      card.ppg>=0 && card.ppg<60 && avg!=null && Math.abs(card.ppg-avg)<=1;
-    const ppg=useCard?card.ppg:avg;
     const n=exact.n;
     const small=n<10 || [shots.two,shots.three,shots.ft].some(s=>s.attempts>0 && s.small);
-    const info={shots,ppg,useCard,rate:null,matches:n,small};
+    const info={shots,ppg,rate:null,matches:n,small};
     if(!n)return {...info,reason:'No matching history'};
+    if(count<limits.estimateGames)return {...info,reason:tooFew};
     if(!shots.covered)return {...info,reason:'Shooting unavailable'};
     if(shots.covered!==n)return {...info,reason:'Incomplete shooting history'};
     if(n<3 || shots.fg.attempts<30)return {...info,reason:'Small shooting sample'};
     const simulated=meanTail(games,shots,line);
-    // Three equivalent games at an era PPG anchor. Logistic SD of 8
+    // Three equivalent games at the same-minutes mean. Logistic SD of 8
     // points is a fixed heuristic. A tied score never clears.
     const anchor=1/(1+Math.exp((Math.floor(line)+.5-ppg)*Math.PI/(8*Math.sqrt(3))));
     const blend=rate=>(n*rate+3*anchor)/(n+3);
@@ -186,8 +276,11 @@ const Chalk = (() => {
     const games=samePace.filter(g=>g.defense===card.defense);
     const exact=summary(games,line);
     const base=summary(all,line);
-    const assessment=assess(games,exact,base.mean,card,line,sample);
-    return {player,games,exact,assessment,base,minutes:summary(sameMin,line),withPace:samePace.length,
+    const minutes=summary(sameMin,line);
+    const count=player.games.filter(counted).length; // games of 5+ minutes in the era
+    const assessment=assess(games,exact,minutes.mean,count,line);
+    return {player,count,games,exact,assessment,weighted:weighted(sameMin,card,player.cut,count,line),ppg:ppgCheck(card,player),
+            base,minutes,withPace:samePace.length,
             paceSample:summary(samePace,line),
             adjusted:estimate(sameMin,card,line), error:exact.n ? null : all.length ? '0 matches' : 'No games'};
   }
@@ -201,8 +294,7 @@ const Chalk = (() => {
     const dates=p.games.filter(g=>g.date===date);
     const target=dates.length===1?dates[0]:null;
     const games=target?p.games.filter(g=>g.end<target.end && g.date<date):[];
-    const prior={id:pid,name:p.name,era,games,ppg:mean(games.filter(g=>g.phase==='RS')),
-      sixPPG:mean(games.filter(g=>g.six))};
+    const prior={id:pid,name:p.name,era,games,cut:p.cut,ppg:mean(games.filter(counted))};
     const r=analyze([prior],{pid,name,era,pace,defense,minutes},line,sample);
     if(!target || !r.base?.n){
       r.error=target?'No earlier completed seasons in sample':dates.length?'Ambiguous target date':'Unknown target date';
@@ -389,7 +481,12 @@ const Chalk = (() => {
         // Use screen coordinates only to place a label in the gap by the printed era.
         // Keep them separate from saved/imported cards and ignore cropped rows.
         const edge=phone ? (seam===.5 ? (column===0 ? .455 : .93) : Math.min(right-.015,b.x+.83*spacing)) : Math.min(right-.015,b.cx+.31);
-        anchors.push({left:b.x+b.w+.012,right:edge,y:b.cy,height:b.h});
+        // The badge stays between the bottom of the printed name and the first hint row.
+        const named=b.t.split(eraPattern)[0].trim()?[]:above.filter(x=>above[0].cy-x.cy<b.h*.6);
+        const top=Math.max(...named.map(x=>x.y+x.h));
+        const under=Math.min(...below.filter(x=>/\p{L}/u.test(x.t)).map(x=>x.y));
+        anchors.push({left:b.x+b.w+.012,right:edge,y:b.cy,height:b.h,
+          ...(top>0&&top<b.cy&&under>b.cy&&under<1?{top,bottom:under}:{})});
         cards.push(makeCard(roster,name,readEra(b.t),ppg ? ppgValue(ppg.t) : null,hints(text,true),true));
       }
     }
@@ -409,10 +506,10 @@ const Chalk = (() => {
       complete.push(c);
       const r=analyze(roster,c,line,sample);
       const group=r.exact;
-      // An implausible or clipped average should not be treated as a
-      // verified reading. It never changes this player's matched history.
-      const uncertain=c.ppg!=null && r.player && [r.player.ppg,r.player.sixPPG]
-        .every(v=>!Number.isFinite(v) || Math.abs(c.ppg-v)>1);
+      // An average more than a point off is a wrong or clipped reading, and
+      // the panel asks to check it. A smaller gap is passed on as read. Neither
+      // changes this player's matched history.
+      const uncertain=c.ppg!=null && r.player && !['match','near'].includes(ppgCheck(c,r.player).state);
       marks.push({...a,line,estimate:r.assessment?.rate??null,small:r.assessment?.small??false,card:uncertain?{...c,ppg:null}:c,reason:r.error,rate:group?.rate??null,over:group?.over??0,n:group?.n??0});
     }
     return {marks,missing:missingHistory(roster,directory,complete)};
@@ -455,6 +552,6 @@ const Chalk = (() => {
     return {cards,duplicates,overflow,conflicts};
   }
   return {prepare,shooting,shotTail,analyze,analyzeBefore,merge,readImage,overlayFrame,readBatch,readText,readEra,findPlayer,missingHistory,validLine,summary,estimate,
-          bands,samples,eraLabel,norm,opponents,spread,ranges,checkDate,seasonSensitivity,coverage};
+          bands,samples,limits,spreads,counted,gradeDefense,gradeMinutes,trueMinutes:USE_TRUE_MINUTES_2000_05,normal,bandOdds,ppgCheck,eraLabel,norm,opponents,spread,ranges,checkDate,seasonSensitivity,coverage};
 })();
 if (typeof module!=='undefined') module.exports=Chalk;

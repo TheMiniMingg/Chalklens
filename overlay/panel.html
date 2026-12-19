@@ -27,18 +27,24 @@
   </div>
   <section id="liveList" hidden>
     <div class="flexrow"><b id="liveTitle" class="flex"></b><button class="link" id="clearLive">Reset</button></div>
+    <div id="liveBook" class="bookBanner" role="status" hidden></div>
     <section class="scenario" id="liveScenario" hidden>
       <div class="guideLine"><b id="liveMove"></b>
         <select id="livePlan" aria-label="Gross payout schedule"><option value="guide">If guide</option><option value="other">Unknown</option></select>
         <span id="liveKey"></span><button class="info" id="liveMath" aria-label="Cash or continue math and limitations">Math</button>
       </div>
       <div class="scenarioText" role="status"><b id="liveStep"></b><span id="liveBasis"></span><span id="liveCondition"></span></div>
+      <div class="cashTip" role="radiogroup" aria-labelledby="cashTipName"><span id="cashTipName" title="A suggestion to cash out, once all ten cards are read. It goes by the best Typical this round">Cash-out tip</span>
+        <label title="Cash out sooner, because a loss costs everything you hold"><input type="radio" name="cashTip" id="tipSafe" checked>Play safe</label>
+        <label title="Cash out only when going on is worth less on average"><input type="radio" name="cashTip" id="tipEV">Max EV</label>
+      </div>
+      <div id="liveCash" class="cashNote" role="status" hidden></div>
       <label class="verifyOffers" id="confirmLiveLabel" hidden><input type="checkbox" autocomplete="off" id="confirmLive">All 10 are current and eligible for this board</label>
     </section>
     <div id="liveRows"></div>
     <p id="liveCoverage" class="coverage" hidden></p>
     <label class="experiment"><input type="checkbox" id="liveEst"> Compare experimental Est <span id="estCount"></span></label>
-    <p class="caption">Pts SD = points standard deviation · RS = regular season. H = matched history. Draw odds unknown. A live stream can show a frozen board. Verify the source.</p>
+    <p class="caption">Pts SD = points standard deviation over regular-season games of 5+ minutes. H = matched history. W = the same, weighted, with g = games’ worth of weight. Typical this round = H adjusted for the round, provisional. Draw odds unknown. A live stream can show a frozen board. Verify the source.</p>
     <button id="reviewLive" class="secondary">Stop &amp; review cards</button>
   </section>
   <div class="connection">
@@ -115,6 +121,7 @@
     </select>
   </section>
   <section id="boardContext" hidden>
+    <div id="boardBook" class="bookBanner" role="status" hidden></div>
     <section class="scenario" id="scenario" hidden>
       <div class="guideLine"><select id="offerRound" aria-label="Banked rung to offered board"><option value="">Rung?</option></select>
         <select id="plan" aria-label="Gross payout schedule"><option value="guide">If guide</option><option value="other">Unknown</option></select>
@@ -142,10 +149,12 @@
 <script>%%model.cjs%%</script>
 <script type="application/json" id="evaluations">%%EVALUATIONS%%</script>
 <script>%%ladder.cjs%%</script>
+<script>%%realistic.cjs%%</script>
 <script>%%journal.cjs%%</script>
 <script>%%panel.js%%</script>
 <script>%%scenario.js%%</script>
 <script>%%review.js%%</script>
 <script>%%runs.js%%</script>
+<script>%%book.js%%</script>
 </body>
 </html>

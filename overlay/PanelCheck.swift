@@ -18,7 +18,7 @@ import WebKit
             let marks=try scorer.score(boxes:boxes,extra:[],sample:"rs").marks
             values += marks.map {Int(($0.rate!*1000).rounded())}
         }
-        guard values == [895,882,875,733,944,897,800,800,875,903] else {throw CocoaError(.coderInvalidValue)}
+        guard values == [895,882,875,786,944,897,800,833,875,903] else {throw CocoaError(.coderInvalidValue)}
         print("JSCore verified 10 bundled preview histories")
         _ = NSApplication.shared
         let config=WKWebViewConfiguration()
@@ -50,8 +50,8 @@ import WebKit
             try buffer.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:output+name+".png"))
         }
         try await run("""
-          window.configureLens('1.13.5',true,true);
-          check($('version').textContent.includes('1.13.5'),'version');
+          window.configureLens('1.14.0',true,true);
+          check($('version').textContent.includes('1.14.0'),'version');
         """)
         view.frame.size=CGSize(width:358,height:700)
         try await run("""
@@ -158,7 +158,7 @@ import WebKit
             view.frame.size=size
             try await run("""
               const math=document.querySelector('#comparison .derive');
-              const ppg=math.querySelector('.ppgInputs')||[...math.querySelectorAll('p')].find(p=>p.textContent.includes('Sample mean'));
+              const ppg=math.querySelector('.ppgInputs')||[...math.querySelectorAll('p')].find(p=>p.textContent.includes('Same-minutes mean'));
               ppg.scrollIntoView();
               $('sheet').scrollTop-=60;
               check(!$('timeline')&&!$('log'),'math remains score-free');
@@ -167,8 +167,8 @@ import WebKit
             if !reference {
                 try await run("""
                   const text=$('comparison').innerText;
-                  check(text.includes('≈ 15.17 PPG')&&!text.includes('15.172804'),'rounded PPG');
-                  check(text.includes('15.2 PPG')&&text.includes('72.7%'),'card and Est');
+                  check(text.includes('≈ 15.77 PPG')&&!text.includes('15.772058'),'rounded PPG');
+                  check(text.includes('15.2 PPG')&&text.includes('73.3%'),'card and Est');
                   const style=el=>getComputedStyle(el);
                   const math=document.querySelector('#comparison .derive');
                   check(parseFloat(style(math).fontSize)>=13,'math type');

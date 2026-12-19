@@ -122,11 +122,11 @@ function main(){
     assert.equal(Object.values(coverage).reduce((a,b)=>a+b),targets);
   const old=output.all.legacyRetrospective;
   assert.equal(targets,83697);
-  assert.equal(old.coverage.scored,49102);
-  assert.equal(old.brier.Est.toFixed(6),'0.172261');
-  assert.equal(old.concordance.pairs,158495286);
-  assert.equal(output.all.chronological.coverage.scored,62066);
-  assert.equal(output.all.earlierDefenseRealizedPaceMinutes.coverage.scored,49086);
+  assert.equal(old.coverage.scored,48852);
+  assert.equal(old.brier.Est.toFixed(6),'0.168487');
+  assert.equal(old.concordance.pairs,155909684);
+  assert.equal(output.all.chronological.coverage.scored,61661);
+  assert.equal(output.all.earlierDefenseRealizedPaceMinutes.coverage.scored,49035);
   console.log(JSON.stringify(output,null,2));
 }
 if(require.main===module)main();

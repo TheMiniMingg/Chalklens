@@ -4,7 +4,11 @@ const Journal = (() => {
   const L=typeof module==='undefined'?Ladder:require('./ladder.cjs');
   const model=typeof module==='undefined'?Chalk:require('./model.cjs');
   const prefix='chalk.lens.evaluation.1.';
-  const method='H/Est 1 · strict over · matched shot tails · logistic SD 8 · prior 3';
+  const method='H/Est/W 2 · strict over · RS 5+ min · matched shot tails · logistic SD 8 on the same-minutes mean · prior 3 · '+
+    'W band SD '+model.spreads.pace+' pace, '+model.spreads.defense+' defense · NBA.com defense 2020–25'+(model.trueMinutes?' · true minutes 2000–05':'');
+  // Boards saved by earlier versions stay readable, checked by their own rules:
+  // every regular-season game, our own ratings and the era PPG as the anchor.
+  const earlier='H/Est 1 · strict over · matched shot tails · logistic SD 8 · prior 3';
   const fields=['name','pid','era','ppg','minutes','pace','defense'];
   const cardOf=c=>Object.fromEntries(fields.map(k=>[k,c[k]??null]));
   const columns=['date','team','opp','site','points','secs','paceValue','drtg','pace','defense','minutes','phase','end','shots'];
@@ -12,8 +16,8 @@ const Journal = (() => {
   const decode=g=>Object.fromEntries(columns.map((k,i)=>[k,g[i]]));
   function freezeResult(r,cut){
     if(!r.exact)return {error:r.error};
-    const {exact,base,minutes,paceSample,assessment,error}=r;
-    return {exact,base,minutes,paceSample,assessment,error,cut,rows:r.games.map(encode)};
+    const {exact,base,minutes,paceSample,assessment,weighted,count,error}=r;
+    return {exact,base,minutes,paceSample,assessment,weighted,count,error,cut,rows:r.games.map(encode)};
   }
   function readResult(value){
     if(!value.rows)return value;
@@ -60,7 +64,7 @@ const Journal = (() => {
     x.over+x.under+x.push===x.n&&x.rate===(x.n?x.over/x.n:null)&&optionalNumber(x.mean);
   // Check the frozen components against their own rows. Never substitute
   // a current roster, a new estimate or a different sample for a saved one.
-  function assessmentOK(o,r,line,sample){
+  function assessmentOK(o,r,line,sample,old){
     const a=r.assessment,n=r.exact.n,games=r.rows.map(decode);
     const shots=model.shooting(games);
     if(r.exact.mean!==model.summary(games,line).mean)return false;
@@ -68,13 +72,16 @@ const Journal = (() => {
       const x=a.shots[key],y=shots[key];
       if(!x || ['made','attempts','rate'].some(k=>x[k]!==y[k]))return false;
     }
-    const avg=r.base.mean;
-    const useCard=['rs','six'].includes(sample)&&Number.isFinite(o.ppg)&&o.ppg>=0&&
-      o.ppg<60&&avg!=null&&Math.abs(o.ppg-avg)<=1;
-    if(a.useCard!==useCard || a.ppg!==(useCard?o.ppg:avg))return false;
-    if(n<3||shots.covered!==n||shots.fg.attempts<30)
+    if(old){
+      const avg=r.base.mean;
+      const useCard=['rs','six'].includes(sample)&&Number.isFinite(o.ppg)&&o.ppg>=0&&
+        o.ppg<60&&avg!=null&&Math.abs(o.ppg-avg)<=1;
+      if(a.useCard!==useCard || a.ppg!==(useCard?o.ppg:avg))return false;
+    }else if(a.ppg!==r.minutes.mean||!weightedOK(r))return false;
+    if(!old&&r.count<model.limits.estimateGames&&(a.rate!==null||r.weighted.rate!==null))return false;
+    if(n<3||(!old&&r.count<model.limits.estimateGames)||shots.covered!==n||shots.fg.attempts<30)
       return a.rate===null&&a.simulated==null&&a.anchor==null&&a.withoutShooting==null;
-    if(a.rate===null&&a.anchor==null&&a.simulated==null&&a.withoutShooting==null)return true;
+    if(old&&a.rate===null&&a.anchor==null&&a.simulated==null&&a.withoutShooting==null)return true;
     if(![a.anchor,a.simulated,a.withoutShooting].every(L.probability)||
        !(a.rate===null||L.probability(a.rate)))return false;
     const anchor=1/(1+Math.exp((Math.floor(line)+.5-a.ppg)*Math.PI/(8*Math.sqrt(3))));
@@ -84,7 +91,13 @@ const Journal = (() => {
     return close(anchor,a.anchor)&&close(simulated,a.simulated)&&
       close(a.withoutShooting,blend(r.exact.rate))&&(a.rate===null||close(a.rate,blend((r.exact.rate+simulated)/2)));
   }
-  function validOffer(o,line,sample){
+  // Only the exact matches are saved, so W can be checked for form but not
+  // recalculated: its pool is every same-minutes game.
+  function weightedOK({weighted:w,minutes,count:games}){
+    return !!w&&count(games)&&Number.isFinite(w.n)&&w.n>=0&&w.n<=minutes.n+1e-9&&
+      (w.rate===null?typeof w.reason==='string':L.probability(w.rate)&&w.reason===null);
+  }
+  function validOffer(o,line,sample,old){
     if(typeof o?.name!=='string'||!optionalNumber(o.era)||!optionalNumber(o.ppg)||!o.result)return false;
     const r=o.result;
     if(!r.rows)return typeof r.error==='string'&&!r.exact&&!r.assessment&&
@@ -114,12 +127,12 @@ const Journal = (() => {
       }
       over+=g.points>line;push+=g.points===line;covered+=!!g.shots;
     }
-    return over===r.exact.over&&push===r.exact.push&&covered===s.covered&&assessmentOK(o,r,line,sample);
+    return over===r.exact.over&&push===r.exact.push&&covered===s.covered&&assessmentOK(o,r,line,sample,old);
   }
-  function validBoard(b){
+  function validBoard(b,old=false){
     return b.source==='Local'&&Array.isArray(b.offers)&&b.offers.length>0&&b.offers.length<=10&&
       count(b.time)&&count(b.revision)&&model.validLine(b.line)&&Object.hasOwn(model.samples,b.sample)&&
-      b.offers.every(o=>validOffer(o,b.line,b.sample));
+      b.offers.every(o=>validOffer(o,b.line,b.sample,old));
   }
   function open(getStorage){
     const records=[];
@@ -131,7 +144,8 @@ const Journal = (() => {
         if(!key?.startsWith(prefix))continue;
         try{
           const b=JSON.parse(storage.getItem(key));
-          if(b.schema!==1||key!==prefix+b.id||b.method!==method||!validBoard(b))throw Error();
+          if(b.schema!==1||key!==prefix+b.id||![method,earlier].includes(b.method)||
+            !validBoard(b,b.method===earlier))throw Error();
           records.push(b);
         }catch{warning='Invalid or unreadable snapshot · H and Est unavailable. Original left in storage.';}
       }
@@ -161,6 +175,6 @@ const Journal = (() => {
     }
     return {records,add,remove,get warning(){return warning;}};
   }
-  return {open,readResult,cardOf,capture,reconstruct,wilson,method};
+  return {open,readResult,cardOf,capture,reconstruct,wilson,method,earlier};
 })();
 if(typeof module!=='undefined')module.exports=Journal;

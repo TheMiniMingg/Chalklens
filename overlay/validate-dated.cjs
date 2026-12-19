@@ -2,7 +2,7 @@
 // are separate populations. Do not read winner status as a label.
 const assert=require('node:assert/strict');
 const fs=require('node:fs'), path=require('node:path');
-const {DatabaseSync}=require('node:sqlite');
+const corrected=require('./corrected.cjs');
 const {createHash}=require('node:crypto');
 const root=path.join(__dirname,'..');
 const files=process.argv.includes('--app')?path.join(root,'build/ChalkLens.app/Contents/Resources'):null;
@@ -83,12 +83,12 @@ function replay(row,db,players=roster){
   assert.ok(target && target.date===date && target.era===era && target.phase==='RS' && target.points===points,
             'Target identity or score mismatch '+gameKey(pid,date));
   const r=C.analyzeBefore(players,card,line,'rs',date);
-  assert.ok(r.exact && r.player.id===pid && r.assessment.useCard===false);
-  const prior=db.prepare(`SELECT date,game_id,points,pace,defense,minutes FROM games WHERE
+  assert.ok(r.exact && r.player.id===pid && r.assessment.ppg===r.minutes.mean);
+  const prior=db.prepare(`SELECT date,game_id,points,seconds,pace,defense,minutes FROM games WHERE
     player_id=? AND era=? AND phase='RS' AND season_end<? AND date<? AND game_id<>? ORDER BY date DESC`)
     .all(pid,era,target.season_end,date,game);
   assert.deepEqual(r.player.games.filter(g=>g.phase==='RS').map(g=>g.date),prior.map(g=>g.date));
-  const matches=prior.filter(g=>g.pace===pace && g.defense===defense && g.minutes===minutes);
+  const matches=prior.filter(g=>g.seconds>=300 && g.pace===pace && g.defense===defense && g.minutes===minutes);
   assert.deepEqual(r.games.map(g=>g.date),matches.map(g=>g.date));
   assert.equal(r.exact.over,matches.filter(g=>g.points>line).length);
   assert.ok(r.player.games.every(g=>g.end<target.season_end && g.date<date));
@@ -98,7 +98,7 @@ function replay(row,db,players=roster){
 }
 
 function archive(){
-  const db=new DatabaseSync(path.join(root,'build/nba.sqlite'),{readOnly:true});
+  const db=corrected();
   try {
     const flow=db.prepare(`SELECT count(*) recordedRows, count(points) visibleScores,
       sum(points IS NULL AND outcome IS NOT NULL) imputed,
@@ -126,9 +126,9 @@ function archive(){
       panelOnly:summarize(rows.filter(r=>r.source==='panelOnly')),combined:summarize(rows)};
     // Regression anchors for the archived sample. A changed sample needs its own review.
     assert.deepEqual([rows.length,summary.selected.rows,summary.panelOnly.rows,summary.combined.historyCards,
-      summary.combined.common.cards],[279,104,175,212,170]);
-    assert.equal(summary.combined.common.historyBrier.toFixed(5),'0.19063');
-    assert.equal(summary.combined.common.estBrier.toFixed(5),'0.19779');
+      summary.combined.common.cards],[279,104,175,211,172]);
+    assert.equal(summary.combined.common.historyBrier.toFixed(5),'0.19084');
+    assert.equal(summary.combined.common.estBrier.toFixed(5),'0.18132');
     console.log(JSON.stringify(summary,null,2));
     if(process.argv.includes('--rows'))
       fs.writeFileSync(path.join(root,'build/dated-replay.json'),JSON.stringify(rows,null,2)+'\n');

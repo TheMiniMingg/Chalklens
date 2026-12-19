@@ -26,6 +26,16 @@ import AppKit
                 }
             }
         }
+        // Whole screens, with each box where the game draws it.
+        let pages=try JSONSerialization.jsonObject(with:Data(contentsOf:URL(fileURLWithPath:"overlay/screen-cases.json"))) as! [[String:Any]]
+        for row in pages {
+            let boxes=(row["boxes"] as! [[String:Any]]).map {$0.mapValues {v in v is String ? v : CGFloat((v as! NSNumber).doubleValue) as Any}}
+            guard Reader.round(in:boxes) == .known(row["round"] as! Int),
+                  Reader.terms(in:boxes).mapValues({$0.sorted()}) == row["terms"] as! [String:[Double]] else {
+                print("Screen mismatch",row["name"]!,Reader.terms(in:boxes));exit(1)
+            }
+        }
+        print("PASS screens",pages.count,"with the help button, heading and action button beside card names")
         let again=Reader.retryEvidence([["t":"Round 1 1.25X Make 2 picks + 1"]],[["t":"Round 1 1.25X Make 2 picks"]])
         guard Reader.terms(in:again)["picks"]==[2,-1] else {exit(1)}
         print("PASS bare R1 and controls",bare.count,"whole and split, conflicting retry retained")

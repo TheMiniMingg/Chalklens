@@ -2,7 +2,7 @@
 // and a Map. No WebKit, real History, permissions, native UI or screen access.
 const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm');
-const L=require('./ladder.cjs');
+const L=require('./ladder.cjs'),clock=require('./check-clock.cjs');
 const read=name=>fs.readFileSync(__dirname+'/'+name,'utf8');
 function panel(values=new Map()){
   const elements={},messages=[],classes=new Set(),writes=[];
@@ -23,12 +23,12 @@ function panel(values=new Map()){
   el('sample').value='rs';
   el('data').textContent=JSON.stringify({roster:[{name:'Test Alpha',id:1,era:2020,
     games:[['2021-02-12','AA','BB','H',13,1700,98,110,'Med','Avg','Med','RS',2021,1,1,1]]}],
-    boards:{},candidates:[],thresholds:{2020:{}}});
+    boards:{},candidates:[],thresholds:{2020:{pace_med:98.4,pace_fast:103.5,def_avg:108,def_weak:112,min_med:29,min_high:35}},nbaDefense:{2021:{BB:110}}});
   el('evaluations').textContent=JSON.stringify({boards:[],model:'synthetic',data:'synthetic',archive:'synthetic'});
-  const ctx=vm.createContext({document,window,Option:class{}});
-  for(const f of ['model.cjs','ladder.cjs','journal.cjs','panel.js','scenario.js','review.js','runs.js'])
+  const ctx=vm.createContext({document,window,Option:class{},...clock()});
+  for(const f of ['model.cjs','ladder.cjs','realistic.cjs','journal.cjs','panel.js','scenario.js','review.js','runs.js'])
     vm.runInContext(read(f),ctx,{filename:f});
-  window.configureLens('1.13.5',true,true);
+  window.configureLens('1.14.0',true,true);
   return {window,el,messages,writes,run:code=>vm.runInContext(code,ctx)};
 }
 const row=(round,outcome='unknown',basis='result')=>({round,outcome,basis});
@@ -121,7 +121,7 @@ test('actual journal survives panel reconstruction and fresh launch without a ru
   assert.equal(storage.size,1);
   const original=[...storage.entries()];
   assert.match(original[0][0],/^chalk\.lens\.evaluation\.1\./);
-  assert.equal(JSON.parse(original[0][1]).version,'1.13.5');
+  assert.equal(JSON.parse(original[0][1]).version,'1.14.0');
   for(const state of [example,example,{revision:0,rows:[],mode:'ready'}]){
     const {window:w,el,writes,run}=panel(storage);
     w.sessionRuns(state,false,null);

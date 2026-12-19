@@ -4,7 +4,7 @@
 const archive=JSON.parse($('evaluations').textContent);
 const journal=Journal.open(()=>window.localStorage);
 const sampleRules={
-  rs:'All regular-season appearances, including short appearances.',
+  rs:'Regular-season games of 5+ minutes, the ones the cards average.',
   research:'Regular season with recorded time, excluding known injury and other exits.',
   six:'Regular season with at least 360 seconds played.',
   finishers:'Regular season with recorded time and a closing lineup or confirmed completion.',
@@ -15,7 +15,11 @@ const precise=v=>Number.isFinite(v)?String(v):'unavailable';
 // Calculation inputs stay full precision. Only derived averages get this
 // formatter. Keep reported card fields and archived readings as supplied.
 const samplePPG=value=>Number.isFinite(value)?'≈ '+value.toFixed(2)+' PPG':'unavailable';
+// Evaluations saved by earlier versions anchored Est on the card's or the era's
+// PPG and had no W. They keep their own explanation.
+const isOld=a=>!!a&&'useCard' in a;
 const ppgInput=a=>a.useCard?precise(a.ppg)+' PPG':samplePPG(a.ppg);
+const sampleName=b=>b.method===Journal.earlier&&b.sample==='rs'?'All regular season':C.samples[b.sample];
 const decimals=v=>Number.isFinite(v)?v.toFixed(6):'—';
 function shotCells(g,a,line){
   if(!g.shots)return '<td colspan="5" class="noBox">Box unavailable</td>';
@@ -33,31 +37,38 @@ function uncertainty(x,reported=false){
     '<p>Est uncertainty and actual draw odds <b>unavailable</b>. No validated error model or known draw weights.</p></section>';
 }
 function calculation(c,r,line,sample,cut,date){
-  const x=r.exact,a=r.assessment,ranges=C.ranges(c,cut);
+  const x=r.exact,a=r.assessment,w=r.weighted,old=isOld(a),ranges=C.ranges(c,cut);
   const steps=[['Sample',r.base.n,'In era'],['Minutes',r.minutes.n,ranges.minutes],
     ['Pace',r.withPace,ranges.pace],['Opp. DRtg',x.n,ranges.defense]];
   const path=steps.map(([label,n,limit])=>'<div><span>'+label+'</span><b>'+n+'</b><small>'+esc(limit)+'</small></div>').join('');
   const threshold=Math.floor(line)+.5;
-  const limited=r.base.n===1&&!date;
+  const pool=old?r.base:r.minutes;
+  const limited=pool.n===1&&!date;
   const single=a.shots.covered===1&&!date;
-  const anchorRule=date?'Dated checks exclude card PPG.':!['rs','six'].includes(sample)?
+  const anchorRule=!old?'The anchor is the mean of every '+esc(c.minutes)+' minutes game in the sample. The card PPG only checks the reading.':
+    date?'Dated checks exclude card PPG.':!['rs','six'].includes(sample)?
     'This sample always uses its own mean.':
     'Card PPG must be at least 0, below 60 and within 1 point of the sample mean. Otherwise the sample mean is used.';
   const inputs='<section class="ppgInputs"><h4>PPG for the anchor</h4>'+
-    '<dl><dt>Sample mean · '+r.base.n+' games</dt><dd>'+(limited?'hidden':samplePPG(r.base.mean))+'</dd>'+
+    '<dl><dt>'+(old?'Sample':'Same-minutes')+' mean · '+pool.n+(pool.n===1?' game':' games')+'</dt><dd>'+(limited?'hidden':samplePPG(pool.mean))+'</dd>'+
     (date?'':'<dt>Card</dt><dd>'+(Number.isFinite(c.ppg)?precise(c.ppg)+' PPG':'unavailable')+'</dd>')+
     (a.rate==null?'<dt>Anchor</dt><dd>Withheld</dd>':
-      '<dt>Used by Est · '+(a.useCard?'card':'sample')+'</dt><dd>'+ppgInput(a)+'</dd>')+
+      '<dt>Used by Est · '+(!old?'same minutes':a.useCard?'card':'sample')+'</dt><dd>'+ppgInput(a)+'</dd>')+
     '</dl><p>'+anchorRule+'</p><p>≈ means approximate. Scoring uses full precision.</p></section>';
   return '<details class="math derive"><summary>Show calculation and inputs</summary>'+
-    '<p>Player '+esc(c.pid)+' · seasons ending '+(c.era+1)+'–'+(c.era+5)+'. '+esc(sampleRules[sample])+
+    '<p>Player '+esc(c.pid)+' · seasons ending '+(c.era+1)+'–'+(c.era+5)+'. '+esc(old&&sample==='rs'?'All regular-season appearances, including short appearances.':sampleRules[sample])+
     (date?' Only earlier completed seasons in this era.':' Full era, retrospective.')+'</p>'+
     '<div class="funnel">'+path+'</div>'+
-    '<p>Minutes use seconds ÷ 60. Pace estimates possessions per 48 minutes. Defense uses season points allowed per 100 estimated possessions. Lower boundaries are inclusive. Hints are reconstructed and may differ from the card.</p>'+
+    (!old&&c.era===2020?'<p><b>Opp Def: NBA.com rating (2020–25).</b> The opponent’s official season defensive rating, the one the cards follow in these years.</p>':'')+
+    (!old&&c.era===2000&&C.trueMinutes?'<p><b>Minutes: true playing time.</b> Used for the 2000–05 games that were stored in whole minutes, where it changes the Minutes band by a minute or less. Bigger gaps keep the box score.</p>':'')+
+    '<p>Minutes use seconds ÷ 60. Pace estimates possessions per 48 minutes. Defense uses season points allowed per 100 '+(!old&&c.era===2020?'':'estimated ')+'possessions. Lower boundaries are inclusive. Hints are reconstructed and may differ from the card.</p>'+
     '<h4>H · observed clear rate</h4><p>One count per exact match. Points must exceed '+line+' ('+(Math.floor(line)+1)+'+). Ties stay in n.</p>'+
-    '<p class="equation">'+(x.n?'H = '+ratio(x)+' = '+pct(x.rate):'H unavailable · no matches')+'</p>'+
+    '<p class="equation">'+(x.n?'H = '+ratio(x)+(tooFew(r.count)?' · small sample':' = '+pct(x.rate)):'H unavailable · no matches')+'</p>'+
     '<p>Without the defense filter, '+ratio(r.paceSample)+' cleared. With only the minutes filter, '+ratio(r.minutes)+' cleared. Overall ignores all hints.</p>'+
-    '<h4>Est · experimental blend</h4><p>Requires complete shooting for all matches, at least 3 games and 30 total field goal attempts. '+a.shots.covered+' / '+x.n+' boxes available · '+(single?'hidden':a.shots.fg.attempts??'unknown')+' FGA.</p>'+
+    (w?'<h4>W · weighted history</h4><p>H treats each hint as exact. The game’s own pace and defense figures differ a little from ours, so W counts every '+esc(c.minutes)+' minutes game by how likely it is to have printed these two hints: P(pace hint) × P(defense hint), normal errors with SD '+C.spreads.pace+' for pace and '+C.spreads.defense+' for defense. Minutes stay exact.</p>'+
+      '<p class="equation">W = Σ(weight × cleared) / Σ(weight)'+(w.rate==null?'':' = '+pct(w.rate))+'</p>'+
+      (w.rate==null?'<p class="gold">'+esc(w.reason)+' · W withheld</p>':'<p>The '+r.minutes.n+' games weigh as much as '+w.n.toFixed(1)+' full matches.'+(w.small?' <span class="gold">Under '+C.limits.weightedGames+' is a small sample.</span>':'')+'</p>'):'')+
+    '<h4>Est · experimental blend</h4><p>Requires complete shooting for all matches, at least 3 games and 30 total field goal attempts'+(old?'':', and '+C.limits.estimateGames+' games of 5+ minutes in the era')+'. '+a.shots.covered+' / '+x.n+' boxes available · '+(single?'hidden':a.shots.fg.attempts??'unknown')+' FGA.</p>'+
     inputs+
     '<h4>S · shot model</h4><p>Pool makes ÷ attempts separately for twos (FG minus 3PT), threes and free throws. Zero attempts add no shots.</p>'+
     '<p>For each matched game, use its attempts at those rates. Sum the probabilities of all scores above '+line+' assuming independent shots. S is the mean of those clear probabilities, one per game.</p>'+
@@ -71,14 +82,18 @@ function calculation(c,r,line,sample,cut,date){
     '<p>Equal H/S weights, independent shots and three games of prior weight are heuristics. H and S share games. Validation was mixed. Neither is calibrated for a hidden draw.</p>'+
     (single?'<p>Single-game shot counts are behind Show games.</p>':assessmentView(a,date))+'</details>';
 }
-function evaluationView(c,r,line,sample,cut,date=''){
+// round: of the board the card stands on, where Lens knows it.
+function evaluationView(c,r,line,sample,cut,date='',round=0){
   const x=r.exact;
   if(!x)return '<p class="warning">'+esc(r.error)+' · H and Est unavailable</p>'+uncertainty(null);
   const stat=(label,value,caption)=>'<section><div class="caps">'+label+'</div><strong>'+value+'</strong><small>'+caption+'</small></section>';
+  const w=r.weighted,few=tooFew(r.count)&&x.n,small=smallNote(r.count);
   return '<div class="resultline">'+Object.entries({Pace:c.pace,Defense:c.defense,Minutes:c.minutes}).map(([k,v])=>'<span class="badge">'+k+' <b>'+esc(v)+'</b></span>').join('')+'</div>'+
-    '<div class="stats">'+stat('H · history',pct(x.rate),x.n?ratio(x)+' over':'No matches')+
-    stat('Est',pct(r.assessment.rate),'Experimental')+stat('Line',line,(Math.floor(line)+1)+'+ points')+'</div>'+
-    '<p class="caption">Overall '+pct(r.base.rate)+' · '+ratio(r.base)+' over. '+(date?'Dated reconstruction.':'Retrospective. Draw odds unknown.')+'</p>'+
+    '<div class="stats'+(w?' four':'')+'">'+stat('H · history',few?ratio(x):pct(x.rate),(few?'<span class="gold">Small sample</span>':x.n?ratio(x)+' over':'No matches')+realisticRate(Realistic.rate(r.player,c,line,round),w))+
+    (w?stat('W · weighted',pct(w.rate),(w.rate==null?esc(w.reason):'<span'+(w.small?' class="gold"':'')+'>'+w.n.toFixed(1)+' games</span>')):'')+
+    stat('Est',pct(r.assessment.rate),r.assessment.rate==null?esc(r.assessment.reason):'Experimental')+stat('Line',line,(Math.floor(line)+1)+'+ points')+'</div>'+
+    '<p class="caption">Overall '+(few?'':pct(r.base.rate)+' · ')+ratio(r.base)+' over. '+(date?'Dated reconstruction.':'Retrospective. Draw odds unknown.')+'</p>'+
+    (small?'<p class="gold caption">'+small+' of 5+ minutes '+(date?'before that season.':'in this era.')+(tooFew(r.count)?' Est and W need '+C.limits.estimateGames+'.':'')+'</p>':'')+
     (x.n&& (x.n<10||extreme(x))?'<p class="gold caption">'+(x.n<10?'Fewer than 10 matches. ':'')+(extreme(x)?'An extreme history does not guarantee the next result.':'')+'</p>':'')+
     calculation(c,r,line,sample,cut,date)+
     (x.n?'<section class="gameGate"><p class="caption">'+(date?'Only earlier completed seasons.':'Possible spoilers · any row could be the hidden game or a later game.')+'</p>'+
@@ -107,7 +122,7 @@ function assessmentView(a,date){
     '<p class="caption">Retrospective · experimental. '+(date?'Only completed seasons before the target season.':'The pool can include the hidden game and later games.')+' Draw odds are unknown.</p>'+
     (a.reason?'':a.small?'<p class="gold">Small sample · fewer than 10 matches or 30 attempts in a used shot type.</p>':'')+
     '<div class="stats">'+splits+'</div><p class="caption">hoopR NBA · '+s.covered+' / '+s.n+' games with box scores · '+
-    a.matches+' exact matches'+(a.rate==null?'':' · '+ppgInput(a)+(a.useCard?' from card':' from sample'))+
+    a.matches+' exact matches'+(a.rate==null?'':' · '+ppgInput(a)+(!isOld(a)?' in same-minutes games':a.useCard?' from card':' from sample'))+
     (a.rate==null?'':' · '+pct(a.simulated)+' shot model · '+pct(a.anchor)+' PPG anchor')+'</p></details>';
 }
 function sensitivityView(r,date,line) {
@@ -193,7 +208,7 @@ const extraHistory=[];
 window.lensArchive=entries=>{
   const fresh=entries.filter(p=>!C.findPlayer(extraHistory,p.name,p.era)&&
     C.findPlayer(directory,p.name,p.era)?.id===p.id&&p.games?.length);
-  if(fresh.length)extraHistory.push(...C.prepare({roster:fresh}).roster);
+  if(fresh.length)extraHistory.push(...C.prepare({...data,roster:fresh}).roster);
 };
 const savingKey='chalk.lens.autosave';
 function storageStatus(){
@@ -220,7 +235,7 @@ function recordBoard(group,kind,items,line,sample,round=null,live=null){
   });
   const revision=group.revision+1;
   const saved=journal.add({id:group.run+'-'+revision,run:group.run,revision,kind,source:'Local',
-    line,sample,round,time:Date.now(),offers,version:'1.13.5',data:archive.data,model:archive.model,
+    line,sample,round,time:Date.now(),offers,version:'1.14.0',data:archive.data,model:archive.model,
     archive:archive.archive});
   if(saved){group.signature=signature;group.revision=revision;selectedBoard=null;}
   storageStatus();
@@ -300,7 +315,7 @@ function readings(o){
       return {x:o.live,h:pct(o.live.rate),est:pct(o.live.estimate),note:o.result.error};
     }
     const x=o.result.exact;
-    return {x,h:pct(x?.rate),est:pct(o.result.assessment?.rate),note:o.result.error||o.result.assessment?.reason};
+    return {x,h:x?.n&&tooFew(o.result.count)?ratio(x):pct(x?.rate),est:pct(o.result.assessment?.rate),note:o.result.error||o.result.assessment?.reason};
   }
   const x={over:o.over,n:o.n};
   return {x,h:o.display?o.display+'%':o.n?pct(o.over/o.n):'—',
@@ -321,7 +336,7 @@ function chooseBoard(index){
     $('pastRows').innerHTML='';
     return;
   }
-  const note=b.source==='Local'?(b.temporary?'Session only':'Recorded locally')+' · '+C.samples[b.sample]+
+  const note=b.source==='Local'?(b.temporary?'Session only':'Recorded locally')+' · '+sampleName(b)+(b.method===Journal.earlier?' · earlier method':'')+
     (b.kind==='Live'?' · live list':'')+' · '+b.run:sourceNote[b.source];
   $('pastSummary').innerHTML='<b>'+esc(b.offers.length)+' players · over '+esc(b.line)+'</b> · '+(index+1)+' of '+filteredBoards.length+' boards<br>'+
     (b.offers.length<10?'Partial board · ':'')+esc(note)+'<br>H = history · Est = experimental · — unavailable. '+(b.source==='Local'?'':'H % may be derived from counts. ')+'Draw odds unknown.';
@@ -365,7 +380,8 @@ function previousPlayer(b,i){
   let body=context;
   if(local){
     const r=Journal.readResult(o.result);
-    body+='<p class="caption">'+esc(b.temporary?'Session only':'Local snapshot')+' · '+esc(C.samples[b.sample])+' · Card PPG '+precise(o.ppg)+'</p>'+
+    body+='<p class="caption">'+esc(b.temporary?'Session only':'Local snapshot')+' · '+esc(sampleName(b))+' · Card PPG '+precise(o.ppg)+'</p>'+
+      (b.method===Journal.earlier?'<p class="warning">Saved with an earlier odds method and shown as recorded. Scoring this board again can give other numbers.</p>':'')+
       (o.live?recorded+uncertainty(x,true)+'<p class="warning">'+esc(r.error)+' · original calculation unavailable.</p>':evaluationView(o,r,b.line,b.sample,r.cut))+
       '<details class="math provenance"><summary>Snapshot source</summary><p>'+esc(b.id)+' · Lens '+esc(b.version)+' · '+esc(b.method)+
       '</p><p>SHA-256<br>Model '+esc(b.model)+'<br>Data '+esc(b.data)+'<br>Archive '+esc(b.archive)+'</p></details>';
@@ -400,9 +416,9 @@ function previousPlayer(b,i){
         const diff=(o.n&&(o.n!==result.exact.n||o.over!==result.exact.over))||
           (est!=='—'&&pct(result.assessment.rate)!==est);
         container.innerHTML='<h3>Reconstructed now · '+esc(card.name)+'</h3>'+
-          '<p class="warning">Current model · all regular season assumed. '+
+          '<p class="warning">Current model · regular-season games of 5+ minutes. '+
           (diff?'Values differ from the report.':'A match cannot confirm the original method.')+' Archived values are unchanged.</p>'+
-          evaluationView(card,result,b.line,'rs',data.thresholds[card.era]);
+          evaluationView(card,result,b.line,'rs',data.thresholds[card.era],'',b.round);
         bindEvidence(card,result,b.line);
         container.scrollIntoView({block:'start'});
       };

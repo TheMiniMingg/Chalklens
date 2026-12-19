@@ -6,7 +6,7 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" checks
 swiftc -D STABILITY_CHECK -parse-as-library -module-cache-path build/modules -target "$(uname -m)-apple-macos14.4" \
   overlay/AreaCapture.swift overlay/DatabaseWindow.swift overlay/Reader.swift overlay/ChalkboardWindow.swift \
   overlay/Overlay.swift overlay/Scoring.swift overlay/SessionRuns.swift overlay/Lens.swift overlay/StabilityCheck.swift -o "$app/Contents/MacOS/StabilityCheck"
-sed -e 's/workspace1135/workspace1135.stability/' -e 's/Chalk Lens 1.13.5/Lens Synthetic Window/' -e 's/>ChalkLens</>StabilityCheck</' overlay/Info.plist >"$app/Contents/Info.plist"
+sed -e 's/workspace1140/workspace1140.stability/' -e 's/Chalk Lens 1.14.0/Lens Synthetic Window/' -e 's/>ChalkLens</>StabilityCheck</' overlay/Info.plist >"$app/Contents/Info.plist"
 cp build/ChalkLens.app/Contents/Resources/{ChalkLens.html,model.cjs,overlay-data.json,Preview-*.png} "$app/Contents/Resources/"
 codesign --force --sign - "$app"
 if [[ "${1:-}" != --compile ]]; then "$app/Contents/MacOS/StabilityCheck"; fi

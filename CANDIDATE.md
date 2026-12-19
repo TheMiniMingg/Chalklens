@@ -1,4 +1,37 @@
-# Chalk Lens 1.13.5 · build 23 · private local QA candidate
+# Chalk Lens 1.14.0 · build 24 · private local QA candidate
+
+[App](build/ChalkLens.app) · [Lens guide](overlay/README.md) · [Ladder book guide](overlay/README.md#ladder-book)
+
+[ZIP of build 24](build/ChalkLens-1.14.0-24.zip). No pin or hash list has been made for it yet. Those in `checks/` belong to build 23.
+
+## What is new since build 23
+
+* **Ladder book.** Lens saves each complete board and its picks, and flags a board that comes back as SOLVED, Near match or Conflict. See below.
+* **Steadier live list.** A card that cannot be read keeps its last reading and gets one small “rescanning” tag. The other cards keep their rates.
+* **Badges stay clear of the card.** Each badge is now one line in the gap between the player’s name and the Pace row, and SOLVED is on that line too. On 567 recorded frames with 1,146 badges, at window widths from 200 to 576 points, no badge touches a name, a hint or any other text that was read.
+* **Every round stays in its run.** While R1 is revealed, the Round 1 header can stay up with no cards, and that used to end the run. Now only a frame with cards can. After Lens is closed in the middle of a run, it offers to continue that run or asks for its last result. On the two recordings, 37 of 37 passed rounds are now marked passed, against 32 before. With Lens closed after every board and a yes each time, it is also 37 of 37, against none before. The [replay](checks/replay/runs.cjs) sends the real frames with stand-ins for the lower eight cards.
+* **Less flicker.** The moving shine on the button bar no longer hides the badges. Replayed over two recordings, badge hides on boards fell from 126 to 88 and from 102 to 75, and the count stays the same if the bar sits up to 6 rows higher or lower.
+
+* **Better odds.** Only games of 5+ minutes count, as in the card averages. 2020–25 uses NBA.com’s own defense ratings, and 2000–05 uses true playing times. See [the method](overlay/SHOOTING.md#calculation).
+* **W next to H.** W counts near misses on the pace and defense hints by how likely they are to have matched. H stays the main figure.
+* **Player figures.** Mean, high, low and SD now cover games of 5+ minutes, with all games below. Players with few games are marked **Small sample**.
+* **★ and ◆ need 5 matched games.** A card with fewer keeps its rate but is not ranked, so a 1-game 100% can no longer lead the board.
+* **Typical this round.** Under H, each card shows H adjusted to what is typical for such a card in this round. It is only to read: H still decides the order and every mark. See [how it works and how it scored](overlay/README.md#typical-this-round).
+* **Cash-out tip.** The live panel can suggest taking the cash once all ten cards are read and the best of these chances falls well short. Choose **Play safe** or **Max EV**. It never appears on the game window. See [how each one judges a board](overlay/README.md#cash-out-tip).
+* **Database labels.** The Database window now shows the same defense and minutes hints as H: NBA.com ratings for 2020–25 and true playing time for 2000–05. 4,295 and 257 games had shown another label. A game log filtered by a card's hints has the same count as its H. The stored data is unchanged.
+* **Earlier saved boards** open as they were recorded and are labeled **earlier method**.
+
+## Ladder book
+
+* Scroll through all ten cards, from the top, to save a board. Press **Record** to log your picks.
+* **SOLVED** means that this exact board was solved in an earlier run. **Near match** means that something, such as the card order, is not confirmed, so check it yourself. **Conflict** means that the same card has both cleared and missed on this board, so no answer is shown.
+* The book is at `~/Library/Application Support/Chalk Lens/ladder-book.sqlite`, outside the project folder.
+
+The [Lens guide](overlay/README.md#ladder-book) has the full steps, including what to do when Lens loses track of a run.
+
+# Earlier notes · 1.13.5 · build 23
+
+Everything from here on describes build 23.
 
 [App](build/ChalkLens.app) · [Private ZIP](build/ChalkLens-1.13.5-23.zip) · [Pin](checks/pin.sha256) · [Per-file hashes](checks/artifacts.sha256) · [Exact patch](checks/source.patch) · [Changed files](checks/changed.tsv) · [Bundle diff](checks/bundle-diff.json)
 

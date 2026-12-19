@@ -30,14 +30,16 @@ for(const r of rows){
   const before=p.games.filter(g=>g.phase==='RS' && g.end<target.end && g.date<date);
   assert.ok(before.every(g=>key(g)));
   const prior=before.filter(g=>!ids.has(key(g)));
+  // NBA.com's own ratings for 2020-25 cannot be rebuilt without those games.
   const revised=prior.map(g=>{
+    if(era===2020)return g;
     const band=grades[g.end][g.opp];
     assert.ok(C.bands.defense.includes(band));
     return {...g,defense:band};
   });
   function compute(games){
     const a=C.analyze([{id:pid,name,era,games}],{name,pid,era,pace,minutes,defense},line,'rs');
-    assert.ok(!a.assessment.useCard && a.games.every(g=>g.end<target.end && !ids.has(key(g))));
+    assert.ok(a.assessment.ppg===a.minutes.mean && a.games.every(g=>g.end<target.end && !ids.has(key(g))));
     return {run,cluster,observation,picked,clear:Number(points>line),matches:a.games.map(key).sort(),
       history:a.exact.rate,est:a.assessment.rate};
   }
@@ -63,10 +65,10 @@ const summary={removedGames:ids.size,targets:rows.length,storedGrades:summarize(
     changedOfLegacy:changed.length,changedOnCommon:changed.filter(r=>r.recomputedPaired).length,
     changedSelectedOfLegacy:changed.filter(r=>r.picked===1).length,originallyUnpaired:rows.length-legacy.length,
     changedOutsideLegacy:outside.length,changedAll:changed.length+outside.length,gained,lost,changed,outside};
-assert.equal(outside.length,5);
-assert.equal(outside.filter(r=>r.recomputedPaired).length,3);
+assert.equal(outside.length,3);
+assert.equal(outside.filter(r=>r.recomputedPaired).length,1);
 assert.deepEqual([ids.size,rows.length,legacy.length,rebuilt.length,a.length,b.length,
-    changed.length,summary.changedOnCommon,lost.length,gained.length],[310,279,170,171,168,168,40,38,2,3]);
-assert.equal(summary.storedGrades.combined.historyBrier.toFixed(5),'0.19584');
-assert.equal(summary.storedGrades.combined.estBrier.toFixed(5),'0.20086');
+    changed.length,summary.changedOnCommon,lost.length,gained.length],[310,279,171,170,169,169,22,20,2,1]);
+assert.equal(summary.storedGrades.combined.historyBrier.toFixed(5),'0.19740');
+assert.equal(summary.storedGrades.combined.estBrier.toFixed(5),'0.18455');
 console.log(JSON.stringify(summary,null,2));

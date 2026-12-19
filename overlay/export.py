@@ -13,7 +13,7 @@ OUT = ROOT / 'build'
 sys.path.insert(0, str(ROOT))
 import research
 import era_points
-from overlay import history
+from overlay import history, true_minutes
 import subprocess
 from zipfile import ZipFile
 
@@ -56,6 +56,8 @@ def export():
         entry = directory.setdefault((pid, era), dict(id=pid, name=player, era=era, games=[]))
         entry['games'].append(game)
     sources = list(db.execute("SELECT * FROM shooting_sources ORDER BY season_end"))
+    tracked = {(gid, pid): (date, seconds) for gid, pid, date, seconds in
+               db.execute('SELECT game_id,player_id,date,seconds FROM games WHERE era=2000')}
     points = era_points.payload(db)
     (OUT / 'era-points.json').write_text(points)
     db.close()
@@ -95,12 +97,19 @@ def export():
     (OUT / 'history-index.json').write_text(json.dumps(
         dict(players=index, thresholds=thresholds, reviews=reviews,
              defense=json.loads((ROOT / 'inputs/season_defense.json').read_text())), separators=(',', ':')))
+    # NBA.com season ratings replace our own for 2020-25 when Lens loads. The
+    # game rows above keep our values.
+    official = json.loads((ROOT / 'inputs/season_defense_nba_2020.json').read_text())
+    # The same for true playing time in 2000-05.
+    minutes = true_minutes.resolve(true_minutes.supplied(ROOT),
+                                   true_minutes.stored(ROOT) if league else tracked, complete=bool(league))
     data = dict(shootingSources=sources, roster=list(directory.values()), boards=boards, thresholds=thresholds,
+                nbaDefense=official, trueMinutes=minutes,
                 candidates=[dict(id=p['id'], era=p['era'], name=p['name']) for p in index])
     payload = json.dumps(data, separators=(',', ':')).replace('<', r'\u003c')
     (OUT / 'overlay-data.json').write_text(payload)
     template = (HERE / 'panel.html').read_text()
-    for name in ('panel.css', 'model.cjs', 'ladder.cjs', 'journal.cjs', 'scenario.js','review.js','runs.js', 'panel.js'):
+    for name in ('panel.css', 'model.cjs', 'ladder.cjs', 'realistic.cjs', 'journal.cjs', 'scenario.js','review.js','runs.js', 'book.js', 'panel.js'):
         template = template.replace('%%' + name + '%%', (HERE / name).read_text())
     # Keep manual evaluations completely outside the JSCore scoring payload.
     ledger = json.loads((ROOT/'history/offers.json').read_text())

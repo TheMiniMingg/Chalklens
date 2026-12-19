@@ -24,7 +24,7 @@ test('paired cluster resampling is deterministic and uses the same events',()=>{
 });
 test('chronological control ignores target and future box, pace, minutes, PPG and grades',()=>{
   const {predictor}=require('./validate-shooting.cjs');
-  const game={phase:'RS',points:25,pace:'Slow',minutes:'Med',defense:'Avg',end:2016,shots:[10,20,2,4,3,4]};
+  const game={phase:'RS',secs:1900,points:25,pace:'Slow',minutes:'Med',defense:'Avg',end:2016,shots:[10,20,2,4,3,4]};
   const prior=Array.from({length:5},(_,i)=>({...game,date:'2015-11-0'+(i+1)}));
   const p={name:'Fixture',id:9,era:2015,ppg:27,games:[...prior,{...game,end:2017,date:'2016-11-02'}]};
   const run=player=>predictor(player,2017)('2016-11-02','Avg');

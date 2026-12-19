@@ -1,4 +1,6 @@
-# Chalk Lens 1.13.5
+# Chalk Lens 1.14.0
+
+Build 24.
 
 [Matched shooting, data provenance, formula and holdout results](SHOOTING.md) explains the experimental estimate. The exact historical count remains primary.
 
@@ -14,13 +16,15 @@ The list survives stopping Live, Reset and reloading the Lens window. Quitting L
 
 ## Era points
 
-Look for **Pts SD** below a current player in the live list or on the board. RS gives the number of regular-season games. The year count shows how many seasons had data in the five-year era. Open an undated player detail and expand **Era points** to see scores. In **Database**, choose **Show database and scores** and then **Players**. Search by name or NBA ID. Choose **Playoffs only** under Source to see the three eras without regular-season data. The game log has a separate unfiltered era summary above its filters.
+Look for **Pts SD** below a current player in the live list or on the board. It covers regular-season games of 5+ minutes, the games the cards average, and “g” gives their number. The year count shows how many seasons had data in the five-year era. Open an undated player detail and expand **Era points** to see the mean, high, low and SD of those games. The line below them repeats the figures for all games, which must match the stored table.
 
-For a 2015–2020 window the five season ends are 2016 through 2020. High and low are single-game points in the included regular-season rows. The sample SD is √[Σ(points − mean)² / (n − 1)] and requires two games. A lower SD means less variation around that player’s own mean. It does not establish higher scoring, a better pick or an upper or lower bound. These measures have no effect on H or Est. See the [coverage notes](../CANDIDATE.md) for exceptions.
+Players with fewer than 20 such games are marked **Small sample** in orange. Under 5, Est and W show a dash and H shows only its fraction. Under 2 there is no SD. The card always stays in the list. Among the 3,935 on-demand player eras 962 have fewer than 20 and 448 fewer than 5. None of the 260 tracked ones do. In **Database**, choose **Show database and scores** and then **Players**. Search by name or NBA ID. Choose **Playoffs only** under Source to see the three eras without regular-season data. The game log has a separate unfiltered era summary above its filters.
+
+For a 2015–2020 window the five season ends are 2016 through 2020. High and low are single-game points in the included regular-season rows. The sample SD is √[Σ(points − mean)² / (n − 1)] and requires two games. A lower SD means less variation around that player’s own mean. It does not establish higher scoring, a better pick or an upper or lower bound. These measures have no effect on H, W or Est. See the [coverage notes](../CANDIDATE.md) for exceptions.
 
 ## Compare the offers
 
-★ marks the highest displayed rate and ◆ marks the other players within five percentage points, inclusive. H uses matched history. Switch to Est to compare only experimental estimates. The two bases never substitute for each other.
+★ marks the highest displayed rate and ◆ marks the other players within five percentage points, inclusive. A card needs 5 or more matched games to be ranked. With fewer it still shows its rate and orange flag, but it gets no mark and the cash comparison ignores it. On the game window, a yellow outline is the ★ and a teal one the ◆, by the same rule. H uses matched history. Switch to Est to compare only experimental estimates. The two bases never substitute for each other.
 
 Read the banked rung on the left of the arrow and the offered board on the right. Choose **Unknown** for a different or unverified payout schedule. Open **Math** for assumptions and exclusions. After confirming ten current and eligible offers, it also shows the cash value, the one-step return under an assumed rate, the difference and the break-even ratio. Incomplete reads withhold that comparison. The one-step comparison covers ladder payouts only. Neither rate is validated draw odds.
 
@@ -28,13 +32,86 @@ After R1 include the pick instruction in a capture. “Make 1 pick” and “Sel
 
 Header checks apply even to a read without complete cards. A recognized conflicting count or changed payout stays blocked through later reads of that board. Reset and rescan if a restriction was misread. R1 can show two required and one remaining. A remaining count cannot establish a one-pick total.
 
-In Live and regular-season or 6+ minute review of captured offers, **Check PPG** withholds experimental Est from the list, highlights and comparison. Read the printed PPG again or correct it in review. A newly missing PPG does not inherit its previous reading. H is independent of that input. Player details and stored calculations can still show the sample-based estimate with its anchor source. Other sample filters use sample PPG by design.
+In Live and regular-season or 6+ minute review of captured offers, **Check PPG** withholds experimental Est from the list, highlights and comparison. It means the PPG is missing or more than 1 point from our average over games of 5+ minutes. A gap of 0.2 to 1 point is only noted, as in “PPG 0.6 off”. Read the printed PPG again or correct it in review. A PPG that one live frame did not show keeps the card’s last good reading on the same board. After a break in the reading, or if two readings conflict, a missing PPG stays missing. The printed PPG only checks the reading. H, W and Est do not use it.
 
 While no cards are readable, the controls say **Waiting for cards**. Lens keeps checking incoming images and hides results until it can verify them again. Live readings follow sampled pixels. Wait for the page to settle and verify the names before relying on badges. Old badges may remain visible until Lens detects a change. A detected change clears the previous result and requires new confirmation. An identified countdown can continue without clearing the list. Delays, OCR errors, a frozen image, or two boards that look alike can prevent reliable change detection.
+
+When a live card cannot be read, the other cards keep their rates and Lens reads it again on every later frame. A known card with a missing field keeps its last reading and gets a small “rescanning” tag. A card whose name matches nobody is counted in one note in the list title. The tag and note appear after three such frames in a row, or about a second on a still screen, and clear the same way. Lens reads a new frame only when the picture changes, so on a completely still screen scroll a little to try the card again.
 
 Keep some of the source window on a connected display. If it leaves every display, the board and its confirmation clear. Return the source and rescan all ten offers. When using Choose window, start a new share. Merely covering an on-display source can leave capture active.
 
 Check the source for all ten current, eligible offers before confirming. **Reset** between runs, including when the round and line repeat. A frozen source can keep sending images. Live state expires after 15 seconds without usable images. Editable snapshot confirmation lasts up to 30 seconds. See [test evidence and limitations](../CANDIDATE.md).
+
+## Ladder book
+
+The ladder book remembers every Rewind board that Lens has read in the live overlay, and tells you when one comes back.
+
+1. **Scroll through all ten cards.** Start at the top of the board and scroll down. The note counts the cards read and changes to **Board saved · picks not logged** when the whole board is in the book. Nothing is saved from a partly read board. If the note names a card whose **PPG** is **not read**, scroll back to that card slowly. Without it, this board may only be a near match later.
+2. **Press Record for your picks.** Mark your picks, and the result if you know it. After a loss, also mark who would have cleared from the reveal. The note changes to **picks logged**. Lens marks those picks as cleared only once it sees the next round. Until then, or after the last round, choose the result yourself. **Log R1 picks** stays until the round has all its picks.
+3. **Read the flag when a board comes back.**
+   - **SOLVED** names the players who cleared on this exact board in an earlier run: same round, line, ten players, years, hints, card order and PPG.
+   - **Partly solved** means that some, but not enough, of the picks you need are known.
+   - **Near match · verify** means that the players and hints match but something else is not confirmed, such as the card order or a PPG. It never names an answer. Scroll from the top to settle it.
+   - **Conflict** means that the same card has both cleared and missed on this board, so the board does not decide the hidden game. No answer is shown.
+
+**New board** means that no earlier run showed this board, and **Seen this run** that only this one did. **Best R2** means that the furthest earlier run on this seed passed R2. A round that was lost does not count.
+
+**If Lens loses track of a run.** After a reconnect, or when R1 could only be partly read again, the next board starts a new run and Lens asks **Continue previous run?** Choose **Yes, continue** if it is the same game, and the earlier picks count as cleared once you are past their round. Choose **No, new run** to keep the runs apart. If the same R1 comes back after a bad frame, the Record sheet offers your earlier picks under **Same game?** Lens never fills them in by itself. After a results screen, a loss or a pass, the same R1 is a new game and nothing is offered. Lens also refuses to join two runs whose picks for the same round differ, and says why.
+
+**If you close Lens in the middle of a run.** The next time, Lens looks up the last run in the book. If its last round has no result and it was open in the last 30 minutes, the first board decides what you see. On the next round, or on the same board again, Lens asks **Continue previous run?** as above. On any other board the note says **Last run's R2 result wasn't logged**, and **Log result** opens that round's sheet. Lens never fills in that result or joins two runs without your tap.
+
+**If a saved board was misread.** **Differs from the board you recorded** means that this reading of the round contradicts the one you saved. Check the hints, then choose **Re-record this board** to replace it. The picks move by player. Until that is settled, reaching the next round does not mark the saved board passed. If you have moved on, the note keeps asking: **R1 differs from what you recorded**. **Re-record R1** then replaces the board with the other reading and moves the picks, but says nothing about the result. Use **Confirm R1 result** to mark it passed yourself.
+
+SOLVED stays through up to three frames, or about a second, in which one card has no readable name and every other card still matches. A PPG missing from one of the two readings counts only if the other is within 0.1 of that player's average over games of 5 or more minutes. The game rounds some averages the other way. Two PPGs that were both read must be equal.
+
+The book is one file that all Lens versions on this Mac share: `~/Library/Application Support/Chalk Lens/ladder-book.sqlite`. It is not part of the project folder and Lens does not back it up. From the project folder, `python3 overlay/ladder_book.py solved` lists the solved boards and `python3 overlay/ladder_book.py export > ladder.csv` writes everything to a spreadsheet file.
+
+## Typical this round
+
+Under H, each card also shows **Typical this round: NN%**: H adjusted to what is typical for such a card in this round. Two things make a raw H too sure of itself. The game's own pace and defense hints can be a band away from ours, and the game seems to deal cards whose chance sits near a target for each round. So an H of 95% in R4 is often a card that the two sides label differently.
+
+Lens labels every game of the player again 1,000 times, within what the hints leave open. It weighs the shown combination by how likely the game was to deal it and takes the average clear rate. The same card always gives the same number. Without a known round from R1 to R8 the line is left out.
+
+This number is there to read. On cards from the same board it ranked no better than H, so H stays the headline and decides the order, ★, ◆ and the outline on the game window. The numbers behind it are provisional.
+
+`python3 overlay/score_fair.py` compares H, W, Typical this round and a flat guess on recorded cards that were not chosen by their result: 97 other cards of lost rungs and 106 picks. Lower Brier scores are better.
+
+| 203 cards, 64.5% cleared | H | W | Flat guess | Typical this round |
+| --- | --- | --- | --- | --- |
+| Average chance given | 64.3% | 64.4% | 64.5% | 65.7% |
+| Brier score | 0.2303 | 0.2281 | 0.2289 | 0.2225 |
+| The same without the hidden game in the history, where its date is known | 0.2420 | 0.2384 | 0.2289 | 0.2282 |
+
+That is a small sample, and with the hidden game taken out the number is level with a flat guess. In R1 it said 84.2% on average and 77.6% of those 76 cards cleared. That gap can still be chance, but it is one to watch.
+
+To fit the numbers again, train only on cards that were read on the board before the pick. Never use cards from a winners list, or hints that a reveal filled in: those cards are known because they won.
+
+## Cash-out tip
+
+The live panel can suggest taking the cash. It is only a suggestion, it appears only in this panel and never on the game window, and Lens cannot cash out for you. No tip does not mean that you should stay in.
+
+The tip compares the highest **Typical this round** on the board, among cards with 5 or more matched games, with the chance you need to go on. Passing a round also wins the choice to go on, so that need counts the rounds above too. Lens remembers which way you want it judged:
+
+- **Play safe** is the default. It minds losing what you hold, as if you had 20 more entries to play with besides.
+- **Max EV** goes by the average alone.
+
+| On the board for | Cash now | Play safe wants | and speaks at | Max EV wants | and speaks at |
+| --- | --- | --- | --- | --- | --- |
+| R2 | 1.25x | 60.5% | 55.5% | 46.7% | 41.7% |
+| R3 | 2x | 61.8% | 56.8% | 48.5% | 43.5% |
+| R4 | 3.25x | 62.0% | 57.0% | 50.1% | 45.1% |
+| R5 | 5.5x | 59.9% | 54.9% | 49.7% | 44.7% |
+| R6 | 10x | 58.5% | 53.5% | 42.5% | 37.5% |
+| R7 | 20x | 55.3% | 50.3% | 40.0% | 35.0% |
+| R8 | 50x | 69.9% | 64.9% | 50.0% | 45.0% |
+
+It speaks only when the best card is at least 5 points short, because that number is no surer than that.
+
+The tip appears once all ten cards have been read with their names, years, hints and PPG, and the reading has held for three frames or about a second. It goes away at once when anything changes. There is no tip in R1, on a **SOLVED** or **Conflict** board, before the ladder book has answered, or when the round, the number of picks or the payouts are unclear. **Near match** names no answer, so the rates decide.
+
+The tip also works with the ladder book off, which is when Lens cannot run it on your Mac. Only the **SOLVED** and **Conflict** check is skipped then. Everything else stays the same.
+
+What a round above is worth depends on the cards you usually find there. Lens uses the average best chance of this kind on the recorded boards whose ten cards all have a full name, years and hints: 60 boards from three playtest logs, 19 in R2, 12 in R3, 11 in R4, 7 in R5 and 11 in R6 to R8 together. An older list of 101 boards has surnames without hints, so it is not used. `python3 overlay/round_odds.py` prints the table. On those 60 boards Play safe suggested the cash 12 times, once in R5 and on all 11 boards from R6 on. Max EV never did.
 
 ## Review previous players
 
@@ -44,9 +121,9 @@ Choose **History** from the launcher or the board. Search for a player and choos
 
 - **Capture area** (⌘R) reads one rectangle. Include the line, names, years and three hints. Escape cancels. If you see **Area shortcut**, press ⌃⇧⌘4, drag around the cards, then choose **Paste**. For more of the same board, scroll and capture overlapping rows. Choose **New board** between rounds.
 - **Live overlay** follows the native Chalkboard window. Keep it in front and pause after scrolling. On macOS 15.2 or later, **Choose window** lets you share one window for the session. Use **◼ Lens** in the menu bar to stop. Lens processes images locally. It removes the temporary area selection after reading it and does not record audio or keep live frames.
-- **Open board** lets you add or edit cards and import screenshots with ⌘O. **Details** exposes the sample and sorting controls. **Database** (⌘D) opens the tracked game explorer.
+- **Open board** lets you add or edit cards and import screenshots with ⌘O. **Details** exposes the sample and sorting controls. **Database** (⌘D) opens the tracked game explorer. Its hints are the ones H uses, so a game log filtered by a card's hints at **5+ minutes · RS** has as many games as that card's H.
 
-**Live and Preview use all regular-season appearances.** Finishers and other sample filters apply only while reviewing a board. **Stop & review cards** opens the live sample so the counts agree.
+**Live and Preview use regular-season games of 5+ minutes.** Finishers and other sample filters apply only while reviewing a board. **Stop & review cards** opens the live sample so the counts agree.
 
 Lens combines up to ten players across scrolls only while it can read the same round number and line. A missing round limits the list to the current frame. A changed round, conflicting round labels or a results screen clears the previous list. If a new run has the same round number and line and you skipped the results screen, press **Reset** to reread the board.
 
@@ -56,22 +133,24 @@ Lens accepts a clipped name only when the first name and a sufficiently long pre
 
 ## Read a historical rate
 
-**H** marks history on the native badges. A narrow badge replaces the percentage with a labeled fraction. In the smallest layout the clears appear above the total beside H. Below 32 points of available width or when the badge would run outside the view, check the live list. A dash means unavailable.
+The native badge is one line beside the years, between the player’s name and the Pace row, so it covers neither. It shows the same H percentage as the live list. With fewer than 5 matched games, or when all or none of them cleared, it shows the count instead, such as 3/4. On a solved card, **SOLVED** stands in front of the percentage on the same line. A narrow window shows a green ✓ there. The smallest windows turn the whole badge green. Below 32 points of available width or when the badge would run outside the view, check the live list. A dash means unavailable.
 
 The board and live list summarize only rated histories. The median weights each rated card equally. A real zero with one or more past games counts. A missing rate never enters that median or ranks above a rated card. The summary describes cards already read. The ten-card count indicates how much of the board has been seen. Rates from one board share a line and can be dependent.
+
+**W**, the weighted history, sits next to H. Our pace and defense figures differ a little from the ones behind the cards, so W counts every game in the card’s minutes band by the chance that it printed the same hints. “W 64.0% · 23.5 g” means a weighted rate of 64.0% from games worth 23.5 full matches. Under 10 is orange. H stays the main figure, and the badges and rankings do not use W. See [the formula](SHOOTING.md#w-the-weighted-history).
 
 **Est** is optional. In Live, select **Compare experimental Est** to compare. The count beside the checkbox shows how many recognized cards have an estimate. In review, choose **Est** under Sort or open **Show calculation and inputs** on a player. A separate Est warning concerns shot counts. The orange historical badge now depends only on historical match count and extremes.
 
 The detail view shows how far one changed result moves the history and the range after omitting each represented season in turn. These describe sensitivity to the observed sample. Even a narrow range can be biased by missing candidates and reconstructed hints. A dated review requires a unique appearance and omits its entire season and later seasons. The database keeps unknown results blank even if a player is absent from a winners list.
 
 
-By default, each regular-season appearance with recorded minutes counts once. The 2005–10 era spans 2005–06 through 2009–10. Points must exceed the line. Ties stay in the denominator. The displayed rate uses only games matching the player, era and all three reconstructed hints. The separate experimental estimate combines PPG with matched shooting and clears. Orange flags fewer than ten matches or a record of all or no clears. The eligible games and draw weights are unknown.
+By default, each regular-season game of 5+ minutes counts once. The 2005–10 era spans 2005–06 through 2009–10. Points must exceed the line. Ties stay in the denominator. The displayed rate uses only games matching the player, era and all three reconstructed hints. The separate experimental estimate combines the player’s average in the same minutes band with matched shooting and clears. Orange flags fewer than ten matches or a record of all or no clears. The eligible games and draw weights are unknown.
 
 Click a player to see how each filter changes the count. Compare the rate without defense and with minutes alone. **Scoring** shows the point distribution and sample standard deviation, which measures variation in points. After a reveal, open **Check a revealed game** and enter its date, then choose **Show target score and matchup** to see the score and which filters passed. The detail view switches to earlier completed seasons only. The board remains unchanged.
 
 **Kobe Bryant, 2005–10, over 15.5.** Of 394 regular-season games, 115 had medium minutes, 39 also had medium pace and 13 also faced elite defense. All 13 cleared. Without the defense filter, 37 of 39 cleared. The [January 3, 2010 game](https://www.nba.com/game/0020900493/box-score) is in the database. Bryant scored 15 in 32:04. His minutes and the estimated 95.18 pace fit the card. Dallas rated 104.46, above the [elite cutoff of 103.6](https://helps.chalkboard.io/en/articles/18322281-rewind-reading-the-card), so the defense filter excluded this miss.
 
-Across 279 checkable regular-season reveals, minutes agreed on 279, pace on 203 and defense on 255. All three agreed on **184 of 279**. These are retrospective checks of hint labels. They cannot establish the odds for a new draw. Defense uses season points allowed per 100 estimated possessions. The source rating agreed on 205 of 279. Rounding pace to tenths gave the same number of agreements as using full precision.
+Across 279 checkable regular-season reveals, minutes agreed on 279, pace on 203 and defense on 263. All three agreed on **191 of 279**. These are retrospective checks of hint labels. They cannot establish the odds for a new draw. Defense uses NBA.com’s season rating for 2020–25 and our season points allowed per 100 estimated possessions before that. For 2000–05, true playing times replace whole-minute ones where the minutes hint changes. Rounding pace to tenths gave the same number of agreements as using full precision.
 
 ## Coverage and checks
 
@@ -89,6 +168,8 @@ python3 overlay/verify-archive.py
 node overlay/validate-dated.cjs --app --rows
 node overlay/validate-shooting.cjs --app
 node overlay/validate-removal.cjs --app
+python3 overlay/score_methods.py
+node overlay/check-stats.cjs --list
 bash overlay/check-badges.sh
 bash overlay/check-webkit.sh
 ```

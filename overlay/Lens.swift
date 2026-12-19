@@ -21,6 +21,8 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
     private var liveStatus: String?
     private var presentation=LivePresentation()
     private var frameGeneration:Int {presentation.generation}
+    private var frameRound=0
+    private var ladderCall:Task<Void,Never>?
     private var readingCover:NSView?
     private var overlay: Overlay?
     private let area = AreaCapture()
@@ -371,6 +373,34 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
                 guard view === web, panelState == .ready else {return}
                 sendHistory(entries)
             }
+        case "ladder":
+            // The ladder book stores normalized card fields, picks and outcomes
+            // in a SQLite file shared by every Lens build. No images or OCR text.
+            guard let token=body["token"] as? String, let value=body["value"] as? [String:Any],
+                  JSONSerialization.isValidJSONObject(value),
+                  let input=try? JSONSerialization.data(withJSONObject:value),
+                  let helper=Bundle.main.url(forResource:"ladder_book", withExtension:"py") else {return}
+            // One helper at a time, in the order the panel asked. A reply can
+            // then never describe the book as it was before an earlier call.
+            let before=ladderCall
+            ladderCall=Task { [weak view=web] in
+                await before?.value
+                let reply=await Self.ladder(helper,input)
+                guard view === web, panelState == .ready else {return}
+                web.callAsyncJavaScript("window.ladderReply(id,reply)",arguments:["id":token,"reply":reply],
+                                        in:nil,in:.page,completionHandler:nil)
+            }
+        case "bookMarks":
+            // Exact ladder-book answers for the frame just sent to the panel.
+            // An empty answer always takes the tag down, whatever frame it is for.
+            // Otherwise an older generation, another round or a cleared frame is stale.
+            if (body["cards"] as? [Any])?.isEmpty != false {overlay?.forgetSolved();return}
+            guard liveStatus != nil, presentation.exposed,
+                  body["generation"] as? Int == frameGeneration,
+                  let round=body["round"] as? Int, (1...8).contains(round), round==frameRound,
+                  let line=body["line"] as? Double,
+                  let cards=Self.liveCards(body["cards"]), let board=Self.liveCards(body["board"]) else {return}
+            overlay?.showSolved(cards,of:board,round:round,line:line)
         case "pin":
             pinned = body["value"] as? Bool == true
             window.level = pinned ? .floating : .normal
@@ -481,6 +511,34 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
         }.value
     }
 
+    private static func liveCards(_ value:Any?) -> [LiveCard]? {
+        guard let value=value as? [[String:Any]], value.count<=10,
+              let data=try? JSONSerialization.data(withJSONObject:value) else {return nil}
+        return try? JSONDecoder().decode([LiveCard].self,from:data)
+    }
+
+    nonisolated private static func ladder(_ helper:URL,_ input:Data) async -> [String:Any] {
+        return await Task.detached(priority:.userInitiated) {
+            let task=Process()
+            let output=Pipe(), stdin=Pipe()
+            task.executableURL=URL(fileURLWithPath:"/usr/bin/python3")
+            task.arguments=["-I",helper.path]
+            task.currentDirectoryURL=helper.deletingLastPathComponent()
+            task.standardInput=stdin
+            task.standardOutput=output
+            task.standardError=FileHandle.nullDevice
+            do {
+                try task.run()
+                stdin.fileHandleForWriting.write(input)
+                try? stdin.fileHandleForWriting.close()
+                let data=output.fileHandleForReading.readDataToEndOfFile()
+                task.waitUntilExit()
+                guard task.terminationStatus==0 else {return ["error":"Ladder book unavailable."]}
+                return try JSONSerialization.jsonObject(with:data) as? [String:Any] ?? ["error":"Ladder book unavailable."]
+            } catch {return ["error":"Ladder book unavailable."]}
+        }.value
+    }
+
     private func probabilities(_ boxes:[[String:Any]]) async throws -> [Mark] {
         if scorer == nil, let model=Bundle.main.url(forResource:"model",withExtension:"cjs"),
            let data=Bundle.main.url(forResource:"overlay-data",withExtension:"json") {
@@ -585,13 +643,16 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
             return
         }
         presentation.publish(hasMarks:!marks.isEmpty)
+        frameRound=reset ? 0 : round
+        overlay?.keepSolved(round:frameRound)
         let terms=Reader.terms(in:boxes)
         if let trace=LiveTrace.active {
             let counts=Set(terms["picks"] ?? []).sorted().map{String(Int($0))}.joined(separator:",")
             trace.note("publish gen=\(frameGeneration) marked=\(!marks.isEmpty) clock=\(Reader.clock(in:boxes) != nil) picks=[\(counts)] retry=\(boxes.last?["priorTerms"] != nil)")
         }
-        web.callAsyncJavaScript("window.liveFrame(rows,number,reset,terms,generation)",
-            arguments:["generation":frameGeneration,"rows":rows,"number":round,"reset":reset,"terms":terms],
+        web.callAsyncJavaScript("window.liveFrame(rows,number,reset,terms,generation,top)",
+            arguments:["generation":frameGeneration,"rows":rows,"number":round,"reset":reset,"terms":terms,
+                       "top":Reader.top(in:boxes)],
             in:nil,in:.page,completionHandler:nil)
     }
 

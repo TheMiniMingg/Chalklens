@@ -1,8 +1,7 @@
 // Only the validator sees identities, dates, and outcomes of revealed games.
 // Estimates are conditional on card grades. Never pass card PPG to a holdout.
 const C=require('./model.cjs');
-const {DatabaseSync}=require('node:sqlite');
-const db=new DatabaseSync(__dirname+'/../build/nba.sqlite',{readOnly:true});
+const db=require('./corrected.cjs')();
 const rows=db.prepare(`SELECT r.run_id,r.round,r.line,r.player_id pid,r.player name,r.era,
     r.app_pace pace,CASE r.app_defense WHEN 'Med' THEN 'Avg' ELSE r.app_defense END defense,
     r.app_minutes minutes,r.points,r.game_date date,g.season_end end,
@@ -70,7 +69,7 @@ for(const mode of ['retrospective','strict','strict + all reveals removed']){
     const card={pid,name,era,pace,defense,minutes};
     const games=p.games.filter(g=>(mode==='retrospective'||(g.date<date && g.end<end)) &&
       (mode==='strict'||!blocked.has(pid+'/'+g.date)));
-    const r=C.analyze([{id:pid,name,era,games}],card,line);
+    const r=C.analyze([{...p,games}],card,line);
     if(mode==='strict'){
       const dated=C.analyzeBefore(roster,card,line,'rs',date);
       if(JSON.stringify(r.assessment)!==JSON.stringify(dated.assessment) && r.base.n)

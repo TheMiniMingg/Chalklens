@@ -28,6 +28,16 @@ enum Reader {
         return .known(n)
     }
 
+    // The round and line stay pinned while the board scrolls. Only the
+    // "PICK 1 PLAYER" heading above the first row scrolls away with it, so it
+    // is the one proof that a frame starts at the top of the board.
+    static func top(in boxes:[[String:Any]]) -> Bool {
+        boxes.contains {
+            ($0["t"] as? String ?? "").trimmingCharacters(in:.whitespacesAndNewlines).lowercased()
+                .wholeMatch(of:#/pick\s+(?:1|2|one|two)\s+players?/#) != nil
+        }
+    }
+
     private static func bounds(_ box:[String:Any]) -> CGRect? {
         guard let x=box["x"] as? CGFloat, let y=box["y"] as? CGFloat,
               let w=box["w"] as? CGFloat, let h=box["h"] as? CGFloat,
@@ -98,6 +108,34 @@ enum Reader {
         return clockEvidence(whole,crop:extra,width:image.width,height:image.height)
     }
 
+    // Text that every board shows around its instructions. "How to play" and the
+    // arrow beside it say nothing about the picks. "Make 1 pick", the "PICK 1
+    // PLAYER" heading and the "SELECT 2 PLAYERS" button are instructions, but Vision
+    // often reads a card's name or PPG right after them. Each is alone on its line,
+    // apart from the other labels of the header or the cash-out button, so it is a
+    // sentence of its own. An instruction that shares its line with any other text
+    // keeps that text. Paired with Ladder.screenText.
+    private static func screenText(_ boxes:[[String:Any]],_ words:inout [String]) {
+        let rects=boxes.map(bounds)
+        func besides(_ i:Int) -> [Int] {
+            guard let r=rects[i] else {return []}
+            return boxes.indices.filter {j in
+                guard j != i,!words[j].isEmpty,let o=rects[j] else {return false}
+                return abs(o.midY-r.midY)<max(o.height,r.height)/2
+            }
+        }
+        let help=boxes.indices.filter {words[$0].wholeMatch(of:#/(?:v\s+)?(?:[1i]\s+)?how\s+to\s+play/#) != nil}
+        for i in help {
+            for j in besides(i) where words[j]=="v" {words[j]=""}
+            words[i]=""
+        }
+        for i in boxes.indices where rects[i] != nil &&
+            words[i].wholeMatch(of:#/make\s+(?:1|2|one|two)\s+picks?|(?:pick|select)\s+(?:a|1|2|one|two)\s+players?|select\s+(?:1|one)\s+more/#) != nil {
+            guard besides(i).allSatisfy({words[$0].wholeMatch(of:#/line\s+to\s+beat|next\s+payout|cash\s*out\s+\d+(?:\.\d+)?\s*[x×]/#) != nil}) else {continue}
+            words[i]="\u{1f}"+words[i]+"\u{1f}"
+        }
+    }
+
     // Recognition order need not match screen order. A clock or the decimal
     // in a labelled card average can land immediately after "Make 1 pick".
     // Do not drop arbitrary digits, other boxes, or the rest of a sentence.
@@ -118,6 +156,7 @@ enum Reader {
                 words[i+1]=""
             }
         }
+        screenText(boxes,&words)
         return words.joined(separator:" ")
     }
 

@@ -12,10 +12,14 @@ const Ladder=(()=>{
   }
   function rates(x,est){
     if(!x||!history(x)||!x.n)return {H:null,Est:null};
-    return {H:x.rate,Est:x.n>=3&&probability(est)?est:null};
+    return {H:x.rate,Est:x.n>=3&&probability(est)?est:null,n:x.n};
   }
+  // A card needs this many matched games to be ranked. With fewer it keeps its
+  // rate and counts as rated, but gets no mark and is never the board's best.
+  const leastMatches=5;
   function rank(entries,metric){
-    const scores=entries.map(e=>metric==='H'||metric==='Est'?e?.[metric]:null);
+    const rated=entries.map(e=>metric==='H'||metric==='Est'?e?.[metric]:null);
+    const scores=rated.map((v,i)=>entries[i]?.n>=leastMatches?v:null);
     const valid=scores.filter(probability);
     const best=valid.length?Math.max(...valid):null;
     // Exactly the card formatter, compared as integer tenths of a point.
@@ -26,7 +30,7 @@ const Ladder=(()=>{
       const gap=displayed(best)-displayed(v);
       return gap===0?'top':gap<=50?'near':'';
     });
-    return {metric,best,marks,rated:valid.length,total:scores.length};
+    return {metric,best,marks,rated:rated.filter(probability).length,total:scores.length};
   }
   // Ten distinct offered players are required by Rewind rules. Identity,
   // completeness and currency are separate from the display ranking.
@@ -85,7 +89,7 @@ const Ladder=(()=>{
     const text=raw.normalize('NFKC').toLowerCase();
     const counts=[],remaining=[];
     // Bare R1 payout belongs to the header. Leave the full two-pick instruction for validation.
-    const parts=text.split(/\b(?:round\s+1\s+1\.25\s*[x×](?=\s+make\s+2\s+picks\b)|round\s*[1-8](?:\s+for\s+\d+(?:\.\d+)?\s*[x×])?|(?:cash\s*out|next\s+payout)\s*[:=]?\s*\d+(?:\.\d+)?\s*[x×]|line(?:\s+to\s+beat)?\s*[:=]?\s*\d+(?:[.,]\d+)?(?:\s*pts)?|[0-9]{2}:[0-5]\d|(?:19|20)\d{2}\s*[-–—]\s*(?:\d{2}|\d{4})|avg\.?\s*ppg)(?!\w)/gu);
+    const parts=text.split(/\x1f|\b(?:round\s+1\s+1\.25\s*[x×](?=\s+make\s+2\s+picks\b)|round\s*[1-8](?:\s+for\s+\d+(?:\.\d+)?\s*[x×])?|(?:cash\s*out|next\s+payout)\s*[:=]?\s*\d+(?:\.\d+)?\s*[x×]|line(?:\s+to\s+beat)?\s*[:=]?\s*\d+(?:[.,]\d+)?(?:\s*pts)?|[0-9]{2}:[0-5]\d|(?:19|20)\d{2}\s*[-–—]\s*(?:\d{2}|\d{4})|avg\.?\s*ppg)(?!\w)/gu);
     for(let part of parts){
       if(!/\b(?:p\s*ick(?:s|ing)?|selections?|select|choose|choices?|make|take|lock\s+in|players?|cards?)\b/u.test(part)){
         if(/\b(?:required|needed|mandatory|remaining|more|additional)\b/.test(part))counts.push(-1);
@@ -104,6 +108,28 @@ const Ladder=(()=>{
       }
     }
     return {picks:counts,remaining};
+  }
+  // One screenshot as text. "How to play" and the arrow beside it say nothing
+  // about the picks. "Make 1 pick", the "PICK 1 PLAYER" heading and the "SELECT 2
+  // PLAYERS" button are sentences of their own, even when a card's name was read
+  // right after them. An instruction that shares its line with any text other than
+  // a header label or the cash-out button keeps it. Paired with Reader.screenText.
+  function screenText(boxes){
+    const words=boxes.map(b=>String(b?.t??'').toLowerCase().trim());
+    const placed=b=>[b?.x,b?.y,b?.w,b?.h].every(Number.isFinite)&&b.w>0&&b.h>0;
+    const middle=b=>b.y+b.h/2;
+    const besides=i=>!placed(boxes[i])?[]:words.flatMap((w,j)=>j!==i&&w&&placed(boxes[j])&&
+      Math.abs(middle(boxes[j])-middle(boxes[i]))<Math.max(boxes[j].h,boxes[i].h)/2?[j]:[]);
+    const help=words.flatMap((w,i)=>/^(?:v\s+)?(?:[1i]\s+)?how\s+to\s+play$/.test(w)?[i]:[]);
+    for(const i of help){
+      for(const j of besides(i))if(words[j]==='v')words[j]='';
+      words[i]='';
+    }
+    words.forEach((w,i)=>{
+      if(!placed(boxes[i])||!/^(?:make\s+(?:1|2|one|two)\s+picks?|(?:pick|select)\s+(?:a|1|2|one|two)\s+players?|select\s+(?:1|one)\s+more)$/.test(w))return;
+      if(besides(i).every(j=>/^(?:line\s+to\s+beat|next\s+payout|cash\s*out\s+\d+(?:\.\d+)?\s*[x×])$/.test(words[j])))words[i]='\x1f'+w+'\x1f';
+    });
+    return words.join(' ');
   }
   function pickCounts(raw){return pickEvidence(raw,0).picks;}
   function batchContext(contexts){
@@ -130,6 +156,6 @@ const Ladder=(()=>{
     if(remaining.length)terms.remaining=remaining;
     return {round,terms,changed:!!round&&!termsOK(round,terms)};
   }
-  return {cash,board,probability,counts,history,validReading,rates,rank,complete,step,continuing,context,batchContext,termsOK,pickCounts,mergePicks,pickIssue};
+  return {cash,board,probability,counts,history,validReading,rates,leastMatches,rank,complete,step,continuing,context,screenText,batchContext,termsOK,pickCounts,mergePicks,pickIssue};
 })();
 if(typeof module!=='undefined')module.exports=Ladder;

@@ -100,7 +100,7 @@ import WebKit
           window.lensResult({text:testOffer+'\nPaul Pierce 2000-05 Fast Weak High\nAnthony Edwards 2020-25 Slow Elite High\nDamian Lillard 2020-25 Fast Weak High\nAllen Iverson 2005-10 Slow Elite High'});
           click('dismiss');
           const marks=[...document.querySelectorAll('.quickCard')].map(x=>x.dataset.rank||'');
-          check(marks.join(',')===',top,near,near,',JSON.stringify(marks));
+          check(marks.join(',')===',top,,,',JSON.stringify(marks));
           check($('step').innerText.includes('Incomplete')&&$('confirmOffersLabel').hidden,'5/10');
         """#)
         try await snapshot("within-five")
@@ -119,7 +119,7 @@ import WebKit
           click('activeView');change('sort','slot');
           $('rows').querySelector('[data-index="1"]').click();click('edit');click('remove');
           check($('step').innerText.includes('Incomplete')&&$('confirmOffersLabel').hidden&&
-            $('rows').innerText.includes('65.0%'),'remove leader without authorizing a partial board');
+            $('rows').innerText.includes('65.2%'),'remove leader without authorizing a partial board');
           click('reset');
           check(!$('scenario').getClientRects().length,'reset stale tips');
           showBoard(boards[3],'3');change('offerRound','2');
@@ -295,7 +295,9 @@ import WebKit
         """)
         try await snapshot("anchor-valid")
         try await js("""
-          feedAnchor(null);click('confirmLive');
+          feedAnchor(null);
+          check(liveCards[0].card.ppg===17.2&&!liveCards[0].checkPPG&&!$('confirmLiveLabel').hidden,'one frame without the PPG');
+          clearLive();feedAnchor(null);click('confirmLive');
           check($('confirmLiveLabel').hidden&&$('liveStep').innerText.includes('Check PPG')&&
             !$('liveRows').firstChild.dataset.rank&&$('liveRows').firstChild.innerText.includes('Est —')&&
             !liveCards[0].card.ppg,'lost PPG');

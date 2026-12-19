@@ -6,7 +6,7 @@ const Chalk=require(bundle?bundle+'model.cjs':'./model.cjs');
 const {roster,boards}=Chalk.prepare(require(bundle?bundle+'overlay-data.json':'../build/overlay-data.json'));
 const preview=i=>require((bundle?bundle+'Preview-':'../build/test-pages/page-')+i+'.json');
 test('all preview labels match the printed board and live test rates',()=>{
-  const expected=[895,882,875,733,944,897,800,800,875,903];
+  const expected=[895,882,875,786,944,897,800,833,875,903];
   const pages=Array.from({length:5},(_,i)=>preview(i+1));
   const batch=Chalk.readBatch(pages,roster);
   assert.equal(batch.line,boards[3].line);
