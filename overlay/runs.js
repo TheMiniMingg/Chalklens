@@ -12,11 +12,15 @@
     const mine={won:counted.filter(r=>r.outcome==='cashed').length,lost:counted.filter(r=>r.outcome==='lost').length,
       open:snapshot.rows.filter(r=>r.outcome==='unknown').length};
     const won=mine.won+(earlier.won||0),lost=mine.lost+(earlier.lost||0);
-    return {mine,won,lost,rate:won+lost?Math.round(100*won/(won+lost)):null};
+    // A record with both wins and losses never rounds to 0% or 100%.
+    const rate=won+lost?Math.round(100*won/(won+lost)):null;
+    return {mine,won,lost,rate:won&&lost?Math.min(99,Math.max(1,rate)):rate};
   }
   const plural=(n,one,many)=>n+' '+(n===1?one:many);
   function record(){
-    const t=tally(),since=earlier.since?new Date(earlier.since).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'';
+    const t=tally(),start=earlier.since?new Date(earlier.since):null;
+    const since=start?start.toLocaleDateString(undefined,{month:'short',day:'numeric',
+      ...(start.getFullYear()===new Date().getFullYear()?{}:{year:'numeric'})}):'';
     return '<section class="runRecord" aria-label="Win rate">'+
       '<p class="recordHead"><b id="recordRate">'+(t.rate==null?'–':t.rate+'%')+'</b> win rate</p>'+
       '<p class="recordCounts"><span class="won">'+t.won+' won or cashed out</span> · <span class="lost">'+t.lost+' lost</span></p>'+
@@ -26,14 +30,23 @@
       '<div class="runActions"><button class="link danger" id="resetRecord">'+(resetting?'Reset to 0 won · 0 lost':'Reset record…')+'</button>'+
       (resetting?'<button class="link" id="keepRecord">Keep</button>':'')+'</div></section>';
   }
+  // The button text, plus the W/L counts that panel.css and fit() drop
+  // when the window is too narrow to keep the live controls on one line.
   function label(){
     const t=tally(),count=snapshot.rows.length,review=snapshot.mode==='review';
-    if(t.rate==null)return 'Runs '+count+(review?' · Check':snapshot.pending?' · R1?':'');
-    // Keep the live controls on one line: Check replaces the counts, and so
-    // does a pair of numbers too long for the narrowest window.
-    const rate='WR '+t.rate+'%',counts=' · '+t.won+'W '+t.lost+'L';
-    return rate+(review?' · Check':(rate+counts).length<=16?counts:'');
+    if(t.rate==null)return {text:'Runs '+count+(review?' · Check':snapshot.pending?' · R1?':''),counts:''};
+    return {text:'WR '+t.rate+'%'+(review?' · Check':''),counts:review?'':' · '+t.won+'W '+t.lost+'L'};
   }
+  function fit(){
+    for(const b of buttons){
+      const counts=b.querySelector?.('.wl');
+      if(!counts||!b.getClientRects?.().length)continue;
+      counts.hidden=false;
+      if(b.scrollWidth>b.clientWidth+1)counts.hidden=true;
+    }
+  }
+  window.fitRuns=()=>snapshot&&fit();
+  window.addEventListener?.('resize',window.fitRuns);
   const visible=()=>sheet.open && !!$('runLog');
 
   function summary(row,tracking=false){
@@ -86,6 +99,7 @@
   }
   function edit(index){
     editing=true;
+    resetting=false;
     const adding=index<0, row=snapshot.rows[index];
     const number=adding?snapshot.rows.length+1:index+1;
     const latest=adding||index===snapshot.rows.length-1;
@@ -131,13 +145,15 @@
     const t=tally();
     for(const b of buttons){
       b.disabled=false;
-      b.textContent=label();
+      const {text,counts}=label();
+      b.innerHTML=esc(text)+(counts?'<span class="wl">'+esc(counts)+'</span>':'');
       b.toggleAttribute('data-check',next.mode==='review');
       b.setAttribute('aria-label',plural(next.rows.length,'run','runs')+' this launch'+
         (t.rate==null?'':', win rate '+t.rate+' percent, '+t.won+' won or cashed out, '+t.lost+' lost')+
         (next.mode==='review'?', check needed':'')+(next.pending?', uncounted reading':''));
       b.setAttribute('aria-haspopup','dialog');
     }
+    fit();
     if(!visible())return;
     const active=document.activeElement?.id;
     const note=accepted===false||editing&&accepted==null?'Live log changed. Check it and try your edit again.':'';

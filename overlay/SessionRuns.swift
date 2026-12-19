@@ -35,6 +35,10 @@ struct SessionRuns {
     }
     private(set) var state=Snapshot()
     private var last: Int { state.rows.count-1 }
+    // True while the same Game Over summary has stayed up since it was last
+    // read: no board, round header or reconnect in between. Readings of one
+    // screen settle one run, however often Vision reads it.
+    private var onSummary=false
 
     // Match whole messages, including adjacent split boxes. Reader.hint's broad
     // results category also covers replays and ordinary between-round screens.
@@ -130,13 +134,21 @@ struct SessionRuns {
             }
             return values.count==1 ? values[0]:nil
         }
+        // Vision also reads 0 as o and 1 as i or l.
         let won=value("rounds won") { text -> Int? in
-            guard let m=text.wholeMatch(of:#/([0-8]) ?[o0] ?f ?8/#) else {return nil}
-            return Int(m.1)
+            guard let m=text.wholeMatch(of:#/([0-8oil]) ?[o0] ?f ?8/#) else {return nil}
+            return Int(String(m.1).replacingOccurrences(of:"o",with:"0")
+                .replacingOccurrences(of:"i",with:"1").replacingOccurrences(of:"l",with:"1"))
         }
+        // $0, $12.5, $1,250.00: only whether anything was paid matters.
         let payout=value("payout") { text -> Double? in
-            guard let m=text.wholeMatch(of:#/\$ ?([0-9o]{1,6}(?:[.,][0-9o]{2})?)/#) else {return nil}
-            return Double(String(m.1).replacingOccurrences(of:"o",with:"0").replacingOccurrences(of:",",with:"."))
+            guard let m=text.wholeMatch(of:#/\$ ?([0-9o]{1,3}(?:[, ]?[0-9o]{3})*(?:[.,][0-9o]{1,2})?)/#) else {return nil}
+            var digits=String(m.1).replacingOccurrences(of:"o",with:"0").replacingOccurrences(of:" ",with:"")
+            if let cents=digits.firstMatch(of:#/[.,][0-9]{1,2}$/#) {
+                let whole=digits[..<cents.range.lowerBound].filter(\.isNumber)
+                digits=whole+"."+digits[cents.range].dropFirst()
+            } else {digits=digits.filter(\.isNumber)}
+            return Double(digits)
         }
         guard let won,let payout else {return nil}
         return (won,payout)
@@ -152,9 +164,13 @@ struct SessionRuns {
     }
 
     mutating func observe(_ boxes:[[String:Any]], offer:Bool) {
-        guard let event=Self.event(boxes,offer:offer) else {return}
+        let event=Self.event(boxes,offer:offer)
+        let same=onSummary && event?.won != nil
+        if event?.won != nil {onSummary=true}
+        else if offer || Reader.round(in:boxes) != .missing {onSummary=false}
+        guard let event else {return}
         let before=state
-        accept(event)
+        accept(event,sameScreen:same)
         if state != before {state.revision+=1}
     }
 
@@ -167,13 +183,14 @@ struct SessionRuns {
     }
 
     mutating func interrupt() {
+        onSummary=false
         guard !state.rows.isEmpty || state.pending != nil else {return}
         let before=state
         review("Live connection interrupted. Check whether this is the same run.",state.pending)
         if state != before {state.revision+=1}
     }
 
-    private mutating func accept(_ seen:Row) {
+    private mutating func accept(_ seen:Row,sameScreen:Bool) {
         var event=seen
         switch state.mode {
         case .waiting:
@@ -181,6 +198,36 @@ struct SessionRuns {
             state.reason=""
             state.mode = .ready
         case .review:
+            // The same Game Over again, or the one already counted, adds nothing.
+            if sameScreen {return}
+            if event.won != nil,let old=state.rows.last,old.outcome==event.outcome,old.round==event.round,
+               old.won==nil || old.won==event.won {
+                state.rows[last].won=event.won
+                return
+            }
+            // A fresh R1 offer starts the next run unless the open run could
+            // still be at that same R1. What was staged stays out of the count,
+            // and an open run before it keeps an Unknown result.
+            if event.basis == .offer,event.round==1,
+               state.rows.last.map({ $0.outcome != .unknown || ($0.round ?? 0)>1 }) ?? true {
+                if state.rows.last?.outcome == .unknown {state.rows[last].partial=true}
+                state.mode = .ready
+                state.reason=""
+                state.pending=event
+                return
+            }
+            // The game's own summary of the run that was open settles it.
+            if event.won != nil,continues(event) {
+                event.partial=true
+                let old=state.rows.removeLast()
+                event.keepContext(old)
+                event.excluded=old.excluded
+                state.rows.append(event)
+                state.mode = .ended
+                state.pending=nil
+                state.reason=""
+                return
+            }
             // A reconnect has no run identifier. Stage the latest observation
             // separately. Even identical source pixels cannot re-link a run.
             event.partial=true
@@ -190,17 +237,25 @@ struct SessionRuns {
             if event.ended {
                 let old=state.rows[last]
                 if let won=event.won {
-                    if old.outcome==event.outcome && old.round==event.round {return}
-                    // The payout can count up from $0 on screen: same rounds won, now paid.
-                    if !old.confirmed,old.won==won,old.outcome == .lost,event.outcome == .cashed {
-                        event.keepContext(old)
-                        event.partial=old.partial
-                        event.excluded=old.excluded
-                        state.rows[last]=event
+                    if sameScreen {
+                        // The payout can count up from $0 on screen: same rounds won, now paid.
+                        if !old.confirmed,old.won==won,old.outcome == .lost,event.outcome == .cashed {
+                            event.keepContext(old)
+                            event.partial=old.partial
+                            event.excluded=old.excluded
+                            state.rows[last]=event
+                        }
+                        // Any other reading of the same screen is a re-read.
                         return
                     }
-                    // Another summary is most likely the next run, started where
-                    // Lens did not see its R1. Keep the last result as it is.
+                    // This run's own summary, after a receipt or the user settled it.
+                    if old.won==nil,old.outcome==event.outcome,old.round==event.round {
+                        state.rows[last].won=won
+                        return
+                    }
+                    // A new Game Over after a board but no R1 offer is most likely
+                    // the next run, started where Lens did not see its R1. Keep the
+                    // last result as it is and let the user decide.
                     if old.outcome != .unknown || old.confirmed {
                         review("Result without a clear start. Confirm if played this launch.",event)
                         return
@@ -297,7 +352,9 @@ struct SessionRuns {
             if op=="link" {
                 guard canLink,index==last else {return false}
                 row.partial=true
-                row.keepContext(state.rows.removeLast())
+                let old=state.rows.removeLast()
+                row.keepContext(old)
+                row.excluded=old.excluded
             }
             row.confirmed=row.ended
             row.partial = row.partial || state.mode == .review
@@ -318,6 +375,7 @@ struct SessionRuns {
             } else {
                 guard state.rows.indices.contains(index) else {return false}
                 if !state.rows[index].confirmed {row.keepContext(state.rows[index])}
+                row.won=state.rows[index].won
                 row.excluded=state.rows[index].excluded
                 state.rows[index]=row
             }
@@ -333,8 +391,13 @@ struct SessionRuns {
     }
 
     var canLink:Bool {
-        guard state.mode == .review,let previous=state.rows.last,previous.outcome == .unknown,
-              let event=state.pending else {return false}
+        guard state.mode == .review,let event=state.pending else {return false}
+        return continues(event)
+    }
+
+    // Whether a reading can belong to the open run in the list.
+    private func continues(_ event:Row) -> Bool {
+        guard let previous=state.rows.last,previous.outcome == .unknown else {return false}
         guard let n=event.round,let prior=previous.round else {return true}
         return n>=prior || (event.outcome == .cashed && previous.basis == .offer && n==prior-1)
     }
@@ -351,8 +414,9 @@ struct RunRecord {
         var won:Int
         var lost:Int
     }
+    static let version=1
     struct Book: Codable, Equatable {
-        var version=1
+        var version=RunRecord.version
         var since:Int
         var launches=[Launch]()
     }
@@ -371,6 +435,12 @@ struct RunRecord {
     static func location() -> URL {
         if let custom=ProcessInfo.processInfo.environment["CHALK_RUN_RECORD"],!custom.isEmpty {
             return URL(fileURLWithPath:(custom as NSString).expandingTildeInPath)
+        }
+        // Check harnesses built from Lens.swift run with their own bundle id
+        // (workspace1140.stability and the like) or none, never the real record.
+        let id=Bundle.main.bundleIdentifier?.split(separator:".").last.map(String.init) ?? ""
+        guard id.hasPrefix("workspace") || id.hasPrefix("share") else {
+            return FileManager.default.temporaryDirectory.appendingPathComponent("chalk-lens-check-run-record.json")
         }
         return FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Application Support/Chalk Lens/run-record.json")
@@ -408,7 +478,8 @@ struct RunRecord {
     // Saves this launch's counts when they change. Returns the other launches'
     // counts, when the record starts and whether this launch is saved.
     mutating func update(_ rows:[SessionRuns.Row], now:Date=Date()) -> [String:Any] {
-        guard var book=read(now) else {
+        // A record from a later build may hold more than this one knows: leave it.
+        guard var book=read(now),book.version<=Self.version else {
             failed=true
             return ["won":0,"lost":0,"since":NSNull(),"saved":false]
         }
@@ -427,10 +498,14 @@ struct RunRecord {
     // Start the record again from now. The panel has already taken this
     // launch's settled results out of the count, so only the file changes.
     mutating func reset(now:Date=Date()) -> Bool {
-        guard var book=read(now) else {failed=true;return false}
-        book.since=Self.time(now)
-        book.launches.removeAll()
-        failed = !write(book)
+        if let old=read(now) {
+            guard old.version<=Self.version else {failed=true;return false}
+        } else {
+            // Unreadable: keep it beside the new one under another name.
+            let aside=url.deletingLastPathComponent().appendingPathComponent("run-record-unreadable-\(Self.time(now)).json")
+            do {try FileManager.default.moveItem(at:url,to:aside)} catch {failed=true;return false}
+        }
+        failed = !write(Book(since:Self.time(now)))
         return !failed
     }
 }

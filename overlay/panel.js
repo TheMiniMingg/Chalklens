@@ -1032,6 +1032,7 @@ function sessionControls(text,choosing){
   $('captureTools').hidden=true;
   mode=choosing?'picking':'live';
   $('liveList').hidden=choosing;
+  window.fitRuns?.();
   if(!choosing && !liveCards.length && !liveRound)clearLive();
   if(/Waiting|Reading|Starting text|Scroll to read/.test(text)){
     pauseLive();

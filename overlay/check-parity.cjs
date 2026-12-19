@@ -34,7 +34,7 @@ if(process.argv.includes('--app')){
 if(process.argv.includes('--app')){
   const contents=path.join(build,'ChalkLens.app/Contents');
   assert.equal(read(contents,'Info.plist'),read(__dirname,'Info.plist'));
-  assert.match(read(contents,'Info.plist'),/CFBundleShortVersionString<\/key><string>1\.14\.0</);
+  assert.match(read(contents,'Info.plist'),/CFBundleShortVersionString<\/key><string>1\.14\.1</);
   assert.match(read(contents,'Info.plist'),/CFBundleVersion<\/key><string>25</);
   assert.equal(data.candidates.length,3935);
   for(let page=1;page<=5;page++)for(const ext of ['json','png']){
