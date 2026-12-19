@@ -252,10 +252,13 @@ import Foundation
         expect(log.state.rows.isEmpty && log.state.mode == .review && log.state.pending?.round==3)
         for _ in 0..<5 {board(1);end("0OF8","$O")}
         expect(log.state.rows.count==5 && RunRecord.tally(log.state.rows)==RunRecord.Tally(won:0,lost:5))
-        // An interrupt on a counted Game Over neither stalls nor double counts.
+        // Stop overlay or a reconnect on a counted Game Over: nothing was open,
+        // so no review, and the same summary read again counts nothing.
+        let counted=log.state
         log.interrupt()
+        expect(log.state==counted)
         for _ in 0..<3 {end("0OF8","$O")}
-        expect(log.state.mode == .review && log.state.pending==nil && log.state.rows.count==5)
+        expect(log.state.mode == .ended && log.state.pending==nil && log.state.rows.count==5)
         board(1);board(2);end("1OF8","$O")
         expect(log.state.rows.count==6 && log.state.rows[5].outcome == .lost && log.state.rows[5].round==2 &&
                log.state.mode == .ended)
@@ -282,6 +285,29 @@ import Foundation
         expect(log.state.rows.count==9 && log.state.mode == .ready && log.state.rows[8].partial &&
                log.state.pending?.basis == .offer)
         print("PASS start on Game Over, interrupts on a summary and mid-run, a new R1 after an open run")
+
+        // After a break with nothing open, another summary is not that run's:
+        // it waits for a check, and the next R1 moves on. Waiting for an R1
+        // stays waiting through a break.
+        log=SessionRuns()
+        board(1);board(2);end("1OF8","$O")
+        expect(log.state.rows.count==1 && log.state.mode == .ended)
+        log.interrupt()
+        end("2OF8","$O")
+        expect(log.state.mode == .review && log.state.rows.count==1 && log.state.pending?.round==3)
+        board(1)
+        expect(log.state.mode == .ready && log.state.rows.count==1)
+        board(2);end("1OF8","$O")
+        expect(log.state.rows.count==2 && log.state.rows[1].round==2 && log.state.mode == .ended)
+        log.interrupt();header(1);end("1OF8","$O")
+        expect(log.state.mode == .review && log.state.rows.count==2)
+        expect(act("skip"))
+        let waiting=log.state
+        log.interrupt()
+        expect(log.state==waiting && log.state.mode == .waiting)
+        board(1);board(2);end("1OF8","$O")
+        expect(log.state.rows.count==3 && RunRecord.tally(log.state.rows)==RunRecord.Tally(won:0,lost:3))
+        print("PASS breaks with nothing open: no review, same summary ignored, another one checked")
 
         // A Game Over that follows another screen is a new one: never merged, never rewrites.
         log=SessionRuns()

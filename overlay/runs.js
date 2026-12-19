@@ -27,8 +27,10 @@
       '<p>'+(since?'All launches since '+esc(since)+'. ':'All launches. ')+'This launch: '+t.mine.won+' won · '+t.mine.lost+' lost'+
       (t.mine.open?' · '+plural(t.mine.open,'run open','runs open')+', not counted until it has a result':'')+'.</p>'+
       (earlier.saved===false?'<p class="runNotice">Lens could not save the record on this Mac. This launch still counts until you quit.</p>':'')+
-      '<div class="runActions"><button class="link danger" id="resetRecord">'+(resetting?'Reset to 0 won · 0 lost':'Reset record…')+'</button>'+
-      (resetting?'<button class="link" id="keepRecord">Keep</button>':'')+'</div></section>';
+      // While confirming, Keep takes the spot "Reset record…" had (the row runs
+      // right to left), so a second click or Enter lands on Keep.
+      '<div class="runActions'+(resetting?' confirming':'')+'">'+(resetting?'<button class="link" id="keepRecord">Keep</button>':'')+
+      '<button class="link danger" id="resetRecord">'+(resetting?'Reset to 0 won · 0 lost':'Reset record…')+'</button></div></section>';
   }
   // The button text, plus the W/L counts that panel.css and fit() drop
   // when the window is too narrow to keep the live controls on one line.
@@ -85,7 +87,13 @@
       '<p>Live tracks visible rounds. Offered means the board was shown. The game\'s Game Over summary sets the outcome: $0 payout is Lost, any payout is Cashed out. Use Edit for missed results.</p>';
     $('addRun').onclick=()=>edit(-1);
     $('resetRecord').onclick=()=>{
-      if(!resetting){resetting=true;list();$('resetRecord').focus();return;}
+      if(!resetting){
+        const width=$('resetRecord').offsetWidth;
+        resetting=true;list();
+        if(width)$('keepRecord').style.minWidth=width+'px';
+        $('keepRecord').focus();
+        return;
+      }
       resetting=false;
       command('reset',-1);
     };

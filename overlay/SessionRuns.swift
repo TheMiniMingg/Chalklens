@@ -39,6 +39,10 @@ struct SessionRuns {
     // read: no board, round header or reconnect in between. Readings of one
     // screen settle one run, however often Vision reads it.
     private var onSummary=false
+    // Live stopped or reconnected after the last run already had its result,
+    // so nothing was open and no review was needed. Until the next board or
+    // round header, the same Game Over read again is still that run's.
+    private var resumed=false
 
     // Match whole messages, including adjacent split boxes. Reader.hint's broad
     // results category also covers replays and ordinary between-round screens.
@@ -166,11 +170,12 @@ struct SessionRuns {
     mutating func observe(_ boxes:[[String:Any]], offer:Bool) {
         let event=Self.event(boxes,offer:offer)
         let same=onSummary && event?.won != nil
-        if event?.won != nil {onSummary=true}
-        else if offer || Reader.round(in:boxes) != .missing {onSummary=false}
+        let again=resumed && event?.won != nil
+        if event?.won != nil {onSummary=true;resumed=false}
+        else if offer || Reader.round(in:boxes) != .missing {onSummary=false;resumed=false}
         guard let event else {return}
         let before=state
-        accept(event,sameScreen:same)
+        accept(event,sameScreen:same,resumed:again)
         if state != before {state.revision+=1}
     }
 
@@ -184,13 +189,20 @@ struct SessionRuns {
 
     mutating func interrupt() {
         onSummary=false
+        resumed=false
         guard !state.rows.isEmpty || state.pending != nil else {return}
+        // No run open (the last one has its result, or Lens waits for an R1):
+        // Stop overlay or a reconnect has nothing to lose, so no review.
+        if state.pending == nil && [.ended, .waiting, .ready].contains(state.mode) {
+            resumed = state.mode == .ended
+            return
+        }
         let before=state
         review("Live connection interrupted. Check whether this is the same run.",state.pending)
         if state != before {state.revision+=1}
     }
 
-    private mutating func accept(_ seen:Row,sameScreen:Bool) {
+    private mutating func accept(_ seen:Row,sameScreen:Bool,resumed:Bool=false) {
         var event=seen
         switch state.mode {
         case .waiting:
@@ -248,6 +260,8 @@ struct SessionRuns {
                         // Any other reading of the same screen is a re-read.
                         return
                     }
+                    // The Game Over that was up when Live stopped or reconnected, read again.
+                    if resumed,old.won==won,old.outcome==event.outcome,old.round==event.round {return}
                     // This run's own summary, after a receipt or the user settled it.
                     if old.won==nil,old.outcome==event.outcome,old.round==event.round {
                         state.rows[last].won=won

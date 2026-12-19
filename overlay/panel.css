@@ -564,6 +564,7 @@ th{color:var(--dim);font-weight:500}
 #runLog .runRecord{padding:10px;margin:0 0 12px;background:#172421;border:1px solid var(--border);border-radius:9px}
 #runLog .runRecord p{margin:0 0 6px}
 #runLog .runRecord .runActions{justify-content:flex-end}
+#runLog .runRecord .runActions.confirming{flex-direction:row-reverse;justify-content:flex-start}
 #runLog .recordHead{font-size:12.5px;color:var(--fg);margin-bottom:2px}
 #runLog .recordHead b{font-size:24px;font-weight:680;color:var(--accent);margin-right:3px}
 #runLog .recordCounts{font-size:13px;font-weight:600;color:var(--fg)}

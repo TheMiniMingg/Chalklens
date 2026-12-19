@@ -157,7 +157,7 @@ test('real import and live handlers show the R1 entry and retain a conflict acro
   assert.ok(![...manual.messages,...live.messages].some(m=>m.action==='runs'));
 });
 test('win rate adds earlier launches, leaves open and reset rows out and asks twice before a reset',()=>{
-  const {window:w,el,messages}=panel();
+  const {window:w,el,messages,run}=panel();
   w.sessionRuns({revision:0,rows:[],mode:'ready'},false,null);
   assert.equal(words(el('homeRuns')),'Runs 0');
   w.sessionRuns({revision:0,rows:[],mode:'ready',pending:row(1,'unknown','offer')},false,null,{won:3,lost:1,since:Date.UTC(2026,11,19,12),saved:true});
@@ -175,7 +175,10 @@ test('win rate adds earlier launches, leaves open and reset rows out and asks tw
   assert.doesNotMatch(html,/could not save/);
   el('resetRecord').onclick();
   assert.equal(messages.length,0);
-  assert.match(el('runLog').innerHTML,/Reset to 0 won · 0 lost.*Keep/);
+  // Keep comes first in a right-to-left row, in the spot the first click hit, and has focus.
+  assert.match(el('runLog').innerHTML,/<div class="runActions confirming"><button class="link" id="keepRecord">Keep<\/button><button class="link danger" id="resetRecord">Reset to 0 won · 0 lost<\/button>/);
+  assert.equal(run('document.activeElement'),el('keepRecord'));
+  assert.match(read('panel.css'),/\.runActions\.confirming\{flex-direction:row-reverse;justify-content:flex-start\}/);
   el('keepRecord').onclick();
   assert.match(el('runLog').innerHTML,/Reset record…/);
   el('resetRecord').onclick();el('resetRecord').onclick();el('resetRecord').onclick();
