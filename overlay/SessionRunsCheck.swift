@@ -221,7 +221,9 @@ import Foundation
         expect(read(summary("2OF8","$O").map { var b=$0;b.removeValue(forKey:"w");return b })=="none")
         print("PASS Game Over summary: rounds won and payout on their labels, balance and reveal frames ignored")
 
-        func end(_ won:String,_ payout:String) {log.observe(summary(won,payout),offer:false)}
+        // A Game Over screen gives several frames; a reading counts once two agree.
+        func glance(_ won:String,_ payout:String) {log.observe(summary(won,payout),offer:false)}
+        func end(_ won:String,_ payout:String) {glance(won,payout);glance(won,payout)}
         func header(_ n:Int) {see("Round \(n)")}
         log=SessionRuns()
         board(1)
@@ -307,7 +309,40 @@ import Foundation
         expect(log.state==waiting && log.state.mode == .waiting)
         board(1);board(2);end("1OF8","$O")
         expect(log.state.rows.count==3 && RunRecord.tally(log.state.rows)==RunRecord.Tally(won:0,lost:3))
-        print("PASS breaks with nothing open: no review, same summary ignored, another one checked")
+        // A break while only an R1 offer is staged keeps it: the R2 board starts the run.
+        board(1)
+        let staged=log.state
+        log.interrupt()
+        expect(log.state==staged && log.state.mode == .ready && log.state.pending?.round==1)
+        board(2);end("1OF8","$O")
+        expect(log.state.rows.count==4 && log.state.rows[3].round==2 && log.state.mode == .ended)
+        print("PASS breaks with nothing open: no review, same summary ignored, another one checked, a staged R1 kept")
+
+        // One misread frame never settles or changes a run: a reading counts once the next agrees.
+        log=SessionRuns()
+        board(1);board(2);board(3)
+        glance("2OF8","$O")
+        expect(log.state.rows[0].outcome == .unknown)
+        glance("2OF8","$8");glance("2OF8","$O")
+        expect(log.state.rows[0].outcome == .unknown)
+        glance("2OF8","$O")
+        expect(log.state.rows[0].outcome == .lost && log.state.rows[0].round==3 && log.state.mode == .ended)
+        glance("2OF8","$8");glance("2OF8","$O");glance("2OF8","$8");glance("2OF8","$O")
+        expect(log.state.rows[0].outcome == .lost && RunRecord.tally(log.state.rows)==RunRecord.Tally(won:0,lost:1))
+        // A payout that counts up on screen still upgrades once two frames show it paid.
+        glance("2OF8","$1.25");glance("2OF8","$2")
+        expect(log.state.rows[0].outcome == .cashed && log.state.rows[0].round==2)
+        // A first frame misread to another digit waits; the agreeing frames decide.
+        board(1);board(2);board(3)
+        glance("3OF8","$O")
+        for _ in 0..<5 {glance("2OF8","$O")}
+        expect(log.state.rows.count==2 && log.state.rows[1].outcome == .lost && log.state.rows[1].round==3 &&
+               log.state.rows[1].won==2)
+        // Frames with no reading in between do not break the agreement.
+        board(1)
+        glance("0OF8","$O");log.observe([["t":"GAMEDVEB"]],offer:false);glance("0OF8","$O")
+        expect(log.state.rows.count==3 && log.state.rows[2].outcome == .lost && log.state.rows[2].round==1)
+        print("PASS one misread Game Over frame changes nothing; two agreeing frames settle the run")
 
         // A Game Over that follows another screen is a new one: never merged, never rewrites.
         log=SessionRuns()

@@ -44,7 +44,10 @@
       const counts=b.querySelector?.('.wl');
       if(!counts||!b.getClientRects?.().length)continue;
       counts.hidden=false;
-      if(b.scrollWidth>b.clientWidth+1)counts.hidden=true;
+      // The button itself, the row it sits in (Live: Stop overlay, Runs, Hide controls)
+      // or a button beside it squeezed until its own text overflows.
+      const row=b.parentElement,over=e=>e.scrollWidth>e.clientWidth+1;
+      if(over(b)||row&&(over(row)||[...(row.children||[])].some(over)))counts.hidden=true;
     }
   }
   window.fitRuns=()=>snapshot&&fit();
@@ -82,7 +85,8 @@
       '<button id="addRun" class="primary">Add run</button></div>'+
       '<p class="runNotice" role="status">'+esc(note)+'</p>'+
       (reason?'<p class="runNotice">'+esc(reason)+'</p>':'')+reading+
-      (mode==='review'?'<button class="link" id="skipReading">Skip and wait for R1</button>':'')+
+      (mode==='review'?'<button class="link" id="skipReading">Skip and wait for R1</button>'+
+        '<p>Skip leaves this reading'+(rows.at(-1)?.outcome==='unknown'?' and the open run':'')+' out of the count. Add a run by hand if you played it.</p>':'')+
       '<ol aria-label="Runs this launch">'+items+'</ol>'+
       '<p>Live tracks visible rounds. Offered means the board was shown. The game\'s Game Over summary sets the outcome: $0 payout is Lost, any payout is Cashed out. Use Edit for missed results.</p>';
     $('addRun').onclick=()=>edit(-1);

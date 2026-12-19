@@ -542,6 +542,7 @@ th{color:var(--dim);font-weight:500}
 #launcher .runCount,#views .runCount{padding:4px 8px;font-size:12px;background:#1c302e;color:var(--teal);min-height:24px}
 #launcher .runCount[data-check],#views .runCount[data-check]{background:#372b1d;color:var(--warn)}
 #homeRuns{margin-left:auto}
+.runCount{white-space:nowrap}
 @media(max-width:350px){#launcher #liveTools #liveRuns{padding-inline:5px;font-size:11.5px}#launcher #liveTools #liveRuns .wl{display:none}}
 #launcher .connection{gap:9px;flex-wrap:wrap}
 #launcher #homeHistory{margin-left:0}

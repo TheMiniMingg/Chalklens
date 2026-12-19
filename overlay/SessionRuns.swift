@@ -43,6 +43,10 @@ struct SessionRuns {
     // so nothing was open and no review was needed. Until the next board or
     // round header, the same Game Over read again is still that run's.
     private var resumed=false
+    // The last Game Over reading: rounds won, and paid or not. A reading counts
+    // only once the next one agrees, so one misread frame ("$8" for "$O") never
+    // settles or changes a run. Frames with no reading in between leave it waiting.
+    private var heard:[Int]?
 
     // Match whole messages, including adjacent split boxes. Reader.hint's broad
     // results category also covers replays and ordinary between-round screens.
@@ -169,6 +173,12 @@ struct SessionRuns {
 
     mutating func observe(_ boxes:[[String:Any]], offer:Bool) {
         let event=Self.event(boxes,offer:offer)
+        if let won=event?.won {
+            let reading=[won,event?.outcome == .cashed ? 1:0]
+            let agreed=heard==reading
+            heard=reading
+            if !agreed {return}
+        } else if offer || Reader.round(in:boxes) != .missing {heard=nil}
         let same=onSummary && event?.won != nil
         let again=resumed && event?.won != nil
         if event?.won != nil {onSummary=true;resumed=false}
@@ -190,10 +200,13 @@ struct SessionRuns {
     mutating func interrupt() {
         onSummary=false
         resumed=false
+        heard=nil
         guard !state.rows.isEmpty || state.pending != nil else {return}
-        // No run open (the last one has its result, or Lens waits for an R1):
-        // Stop overlay or a reconnect has nothing to lose, so no review.
-        if state.pending == nil && [.ended, .waiting, .ready].contains(state.mode) {
+        // No run open (the last one has its result, or Lens waits for an R1, or
+        // only an R1 offer is staged): Stop overlay or a reconnect has nothing
+        // to lose, so no review. A staged R1 stays, so its R2 still starts the run.
+        let staged=state.pending.map { $0.basis == .offer && $0.round==1 } ?? true
+        if staged && [.ended, .waiting, .ready].contains(state.mode) {
             resumed = state.mode == .ended
             return
         }

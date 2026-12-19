@@ -351,8 +351,12 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
               let action = body["action"] as? String else {return}
         switch action {
         case "runs":
-            let accepted=runs.apply(body)
-            if accepted,body["op"] as? String == "reset" {_=record.reset()}
+            // A reset changes the list only once the record file has been reset too:
+            // a newer Lens's file is left alone, and so are this launch's counts.
+            var trial=runs
+            var accepted=trial.apply(body)
+            if accepted,body["op"] as? String == "reset",!record.reset() {accepted=false}
+            if accepted {runs=trial}
             sendRuns(accepted:accepted)
         case "bookmark":
             bookmark=body["value"] as? [String:String]
