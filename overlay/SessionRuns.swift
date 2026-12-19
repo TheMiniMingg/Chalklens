@@ -35,26 +35,31 @@ struct SessionRuns {
     }
     private(set) var state=Snapshot()
     private var last: Int { state.rows.count-1 }
-    // True while the same Game Over summary has stayed up since it was last
-    // read: no board, round header or reconnect in between. Readings of one
-    // screen settle one run, however often Vision reads it.
+    // True while the Game Over on show has had a reading counted: no board,
+    // round header or reconnect since. Readings of one screen settle one run,
+    // however often Vision reads it.
     private var onSummary=false
     // Live stopped or reconnected after the last run already had its result,
     // so nothing was open and no review was needed. Until the next board or
     // round header, the same Game Over read again is still that run's.
     private var resumed=false
-    // Game Over readings of the screen on show: how often each (rounds won,
-    // paid or not) was read, with the event it gives. A reading counts once it
-    // has been read twice and more often than any other, so one misread frame
-    // ("$8" for "$O") never settles or changes a run. Lens reads a still screen
-    // only once, so when the screen is left (next board, round header or a
-    // break) the reading that leads settles the run if nothing did yet.
-    private var readings=[[Int]:(count:Int,row:Row)]()
+    // The latest Game Over reading of the screen on show (rounds won, paid or
+    // not) with the event it gives, and the reading that counted for it.
+    // Lens reads only frames that change, so a still screen is read once.
+    // A reading counts when the next one agrees, or when it is still the
+    // latest after a quiet second, on leaving the screen, on a break or when
+    // Lens quits. One misread frame between others changes nothing. Vision
+    // can read $0 as $8, so a lone "$8" only counts once a second frame agrees.
+    private var latest:(key:[Int],row:Row,doubtful:Bool)?
+    private var counted:[Int]?
     // Counts every Game Over reading, so Lens can tell that a second passed
     // with no new one (see settle).
     private(set) var readingsSeen=0
-    // A Game Over is on show and no reading of it has counted yet.
-    var unsettled:Bool {!onSummary && !readings.isEmpty}
+    // The latest Game Over reading has not counted yet and can count on its own.
+    var unsettled:Bool {
+        guard let latest=latest else {return false}
+        return latest.key != counted && !latest.doubtful
+    }
 
     // Match whole messages, including adjacent split boxes. Reader.hint's broad
     // results category also covers replays and ordinary between-round screens.
@@ -181,47 +186,47 @@ struct SessionRuns {
 
     mutating func observe(_ boxes:[[String:Any]], offer:Bool) {
         let event=Self.event(boxes,offer:offer)
-        let leaving=event?.won == nil && (offer || Reader.round(in:boxes) != .missing)
-        if leaving {settleSummary()}
-        if let event,let won=event.won {
-            let key=[won,event.outcome == .cashed ? 1:0]
-            let count=(readings[key]?.count ?? 0)+1
-            readings[key]=(count,event)
-            readingsSeen+=1
-            let others=readings.filter { $0.key != key }.map { $0.value.count }.max() ?? 0
-            guard count>=2,count>others else {return}
+        if event?.won == nil && (offer || Reader.round(in:boxes) != .missing) {
+            // The Game Over on show (if any) is left.
+            settle()
+            latest=nil
+            counted=nil
+            onSummary=false
+            resumed=false
         }
-        let same=onSummary && event?.won != nil
-        let again=resumed && event?.won != nil
-        if event?.won != nil {onSummary=true;resumed=false}
-        else if leaving {onSummary=false;resumed=false}
         guard let event else {return}
+        if let won=event.won {
+            let key=[won,event.outcome == .cashed ? 1:0]
+            let agreed=latest?.key==key
+            readingsSeen+=1
+            latest=(key,event,!agreed && Self.summary(boxes)?.payout==8)
+            if agreed {count(event,key)}
+            return
+        }
         let before=state
-        accept(event,sameScreen:same,resumed:again)
+        accept(event,sameScreen:false)
         if state != before {state.revision+=1}
     }
 
     // No new Game Over reading came since `mark` (Lens waits about a second),
-    // or Lens is quitting (no mark): the reading that leads settles the run.
-    // The readings stay, so later frames of the same screen still count as
-    // re-reads or a payout counting up.
+    // or the screen is left, Live breaks or Lens quits (no mark): the latest
+    // reading is what the still screen shows, so it counts. A lone $8 does not.
     mutating func settle(after mark:Int?=nil) {
-        guard mark == nil || mark==readingsSeen else {return}
-        settleSummary(leaving:false)
+        guard mark == nil || mark==readingsSeen,let latest=latest,!latest.doubtful else {return}
+        count(latest.row,latest.key)
     }
 
-    // The Game Over on show is being left before any reading of it counted:
-    // the one reading that leads settles the run. A tie settles nothing.
-    private mutating func settleSummary(leaving:Bool=true) {
-        defer {if leaving {readings=[:]}}
-        guard !onSummary,let top=readings.values.map({ $0.count }).max() else {return}
-        let leaders=readings.values.filter { $0.count==top }
-        guard leaders.count==1 else {return}
+    // A reading of the Game Over on show counts. The first one settles the run;
+    // a later one only matters as a payout counting up (see accept).
+    private mutating func count(_ row:Row,_ key:[Int]) {
+        guard key != counted else {return}
+        let same=onSummary
         let again=resumed
         onSummary=true
         resumed=false
+        counted=key
         let before=state
-        accept(leaders[0].row,sameScreen:false,resumed:again)
+        accept(row,sameScreen:same,resumed:again)
         if state != before {state.revision+=1}
     }
 
@@ -234,7 +239,9 @@ struct SessionRuns {
     }
 
     mutating func interrupt() {
-        settleSummary()
+        settle()
+        latest=nil
+        counted=nil
         onSummary=false
         resumed=false
         guard !state.rows.isEmpty || state.pending != nil else {return}

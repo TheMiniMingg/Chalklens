@@ -221,8 +221,8 @@ import Foundation
         expect(read(summary("2OF8","$O").map { var b=$0;b.removeValue(forKey:"w");return b })=="none")
         print("PASS Game Over summary: rounds won and payout on their labels, balance and reveal frames ignored")
 
-        // A changing Game Over screen gives several readings; one counts once it
-        // is read twice and leads. A still screen gives one, settled when left.
+        // A changing Game Over screen gives several readings; one counts once the
+        // next agrees. A still screen gives one, which counts as the latest.
         func glance(_ won:String,_ payout:String) {log.observe(summary(won,payout),offer:false)}
         func end(_ won:String,_ payout:String) {glance(won,payout);glance(won,payout)}
         func header(_ n:Int) {see("Round \(n)")}
@@ -319,27 +319,33 @@ import Foundation
         expect(log.state.rows.count==4 && log.state.rows[3].round==2 && log.state.mode == .ended)
         print("PASS breaks with nothing open: no review, same summary ignored, another one checked, a staged R1 kept")
 
-        // One misread frame never settles or changes a run: a reading counts once
-        // it is read twice and more often than any other.
+        // One misread frame between others never settles or changes a run.
         log=SessionRuns()
         board(1);board(2);board(3)
         glance("2OF8","$O")
-        expect(log.state.rows[0].outcome == .unknown)
+        expect(log.state.rows[0].outcome == .unknown && log.unsettled)
         glance("2OF8","$8")
+        expect(log.state.rows[0].outcome == .unknown && !log.unsettled)
+        glance("2OF8","$O")
         expect(log.state.rows[0].outcome == .unknown)
         glance("2OF8","$O")
         expect(log.state.rows[0].outcome == .lost && log.state.rows[0].round==3 && log.state.mode == .ended)
         glance("2OF8","$8");glance("2OF8","$O");glance("2OF8","$8");glance("2OF8","$O")
         expect(log.state.rows[0].outcome == .lost && RunRecord.tally(log.state.rows)==RunRecord.Tally(won:0,lost:1))
-        // A payout that counts up on screen upgrades once paid readings lead.
-        board(1);board(2)
+        // A lone $8 as the latest reading counts neither after a quiet second nor on leaving.
+        glance("2OF8","$8")
+        log.settle(after:log.readingsSeen)
+        board(1)
+        expect(log.state.rows.count==1 && log.state.rows[0].outcome == .lost && log.state.mode == .ready)
+        // A payout that counts up on screen upgrades the loss once two frames agree.
+        board(2)
         end("1OF8","$O")
         expect(log.state.rows.count==2 && log.state.rows[1].outcome == .lost && log.state.rows[1].round==2)
-        glance("1OF8","$0.25");glance("1OF8","$0.75")
+        glance("1OF8","$0.25")
         expect(log.state.rows[1].outcome == .lost)
-        glance("1OF8","$1.25")
+        glance("1OF8","$0.75")
         expect(log.state.rows[1].outcome == .cashed && log.state.rows[1].round==1)
-        // A first frame misread to another digit loses to the readings that agree.
+        // A first frame misread to another digit loses to the frames that agree.
         board(1);board(2);board(3)
         glance("3OF8","$O")
         for _ in 0..<5 {glance("2OF8","$O")}
@@ -364,16 +370,16 @@ import Foundation
                log.state.mode == .ended)
         glance("1OF8","$O");board(1)
         expect(log.state.rows.count==6 && log.state.mode == .ready)
-        // Two different single readings tie: nothing settles, the run stays open.
+        // A still screen whose only reading is a lone $8 leaves the run open.
         board(2)
-        glance("1OF8","$O");glance("1OF8","$8")
+        glance("1OF8","$8")
         board(1)
         expect(log.state.rows.count==7 && log.state.rows[6].outcome == .unknown)
         expect(RunRecord.tally(log.state.rows)==RunRecord.Tally(won:1,lost:5))
         print("PASS one misread Game Over frame changes nothing; a still screen settles when left")
 
-        // Lens settles a reading after a quiet second. Later frames of that
-        // screen are re-reads, and a payout counting up still upgrades it.
+        // Lens settles the latest reading after a quiet second. Later frames of
+        // that screen are re-reads, and a payout counting up still upgrades it.
         log=SessionRuns()
         board(1);board(2)
         glance("1OF8","$O")
@@ -383,39 +389,48 @@ import Foundation
                log.state.mode == .ended)
         glance("1OF8","$O")
         expect(log.state.rows.count==1 && log.state.rows[0].outcome == .lost)
+        // $0 twice, then the payout read once on a still screen.
         log=SessionRuns()
         board(1);board(2)
-        glance("1OF8","$O")
+        end("1OF8","$O")
+        glance("1OF8","$12.50")
+        expect(log.state.rows[0].outcome == .lost && log.unsettled)
         log.settle(after:log.readingsSeen)
-        glance("1OF8","$1.25")
-        expect(log.state.rows[0].outcome == .lost)
-        glance("1OF8","$1.25")
         expect(log.state.rows[0].outcome == .cashed && log.state.rows[0].round==1)
-        // A newer reading makes the mark stale. A tie settles nothing and keeps
-        // its readings, so the next agreeing frame decides.
+        // $0 once, then the payout once: the latest counts.
         board(1);board(2)
         glance("1OF8","$O")
         let mark=log.readingsSeen
-        glance("1OF8","$8")
+        glance("1OF8","$12.50")
         log.settle(after:mark)
         expect(log.unsettled && log.state.rows[1].outcome == .unknown)
         log.settle(after:log.readingsSeen)
-        expect(log.unsettled && log.state.rows[1].outcome == .unknown)
+        expect(!log.unsettled && log.state.rows[1].outcome == .cashed && log.state.rows[1].round==1)
+        // A lone $8 waits; the $0 read after it counts after a quiet second.
+        board(1);board(2)
+        glance("1OF8","$O");glance("1OF8","$8")
+        log.settle(after:log.readingsSeen)
+        expect(!log.unsettled && log.state.rows[2].outcome == .unknown)
         glance("1OF8","$O")
-        expect(!log.unsettled && log.state.rows[1].outcome == .lost && log.state.rows[1].round==2)
+        log.settle(after:log.readingsSeen)
+        expect(log.state.rows[2].outcome == .lost && log.state.rows[2].round==2)
+        // $8 read twice is a real $8.
+        board(1);board(2)
+        end("1OF8","$8")
+        expect(log.state.rows[3].outcome == .cashed && log.state.rows[3].round==1)
         // Quitting Lens on a Game Over read once counts it; the next board adds nothing.
         board(1);board(2)
         glance("1OF8","$O")
         log.settle()
-        expect(log.state.rows.count==3 && log.state.rows[2].outcome == .lost && log.state.rows[2].round==2)
+        expect(log.state.rows.count==5 && log.state.rows[4].outcome == .lost && log.state.rows[4].round==2)
         board(1)
-        expect(log.state.rows.count==3 && log.state.mode == .ready && log.state.pending?.round==1)
+        expect(log.state.rows.count==5 && log.state.mode == .ready && log.state.pending?.round==1)
         // Nothing waits once a reading has counted, or with no Game Over on show.
         expect(!log.unsettled)
         let settled=log.state
         log.settle()
         expect(log.state==settled)
-        expect(RunRecord.tally(log.state.rows)==RunRecord.Tally(won:1,lost:2))
+        expect(RunRecord.tally(log.state.rows)==RunRecord.Tally(won:3,lost:2))
         print("PASS a Game Over read once settles after a quiet second or when Lens quits")
 
         // A Game Over that follows another screen is a new one: never merged, never rewrites.

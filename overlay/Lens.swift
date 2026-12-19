@@ -753,8 +753,8 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
                 let revision=self.runs.state.revision
                 self.runs.observe(boxes,offer:marks.contains { $0.identity != nil })
                 if self.runs.state.revision != revision {self.sendRuns()}
-                // Lens reads a still screen once. A Game Over read once (or a
-                // tie) settles after a second with no new reading of it.
+                // Lens reads a still screen once. The latest Game Over reading
+                // counts after a second with no new one (not a lone $8).
                 if self.runs.unsettled {
                     let mark=self.runs.readingsSeen
                     DispatchQueue.main.asyncAfter(deadline:.now()+1.2) { [weak self] in
