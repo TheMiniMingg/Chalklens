@@ -221,6 +221,34 @@ import Foundation
         expect(read(summary("2OF8","$O").map { var b=$0;b.removeValue(forKey:"w");return b })=="none")
         print("PASS Game Over summary: rounds won and payout on their labels, balance and reveal frames ignored")
 
+        // The real cash-out screen, laid out as in the user's screenshot of Dec 19
+        // (726x1170): CASHED OUT over the same tiles, the ladder below, no PLAY AGAIN.
+        func cashScreen(_ won:String,_ payout:String,title:String="CASHED OUT") -> [[String:Any]] {
+            func box(_ t:String,_ x:Double,_ y:Double,_ w:Double,_ h:Double) -> [String:Any] {
+                ["t":t,"x":x/726,"y":y/1170,"w":w/726,"h":h/1170]
+            }
+            var b=[box("LOBBY",100,88,72,24),box("$471.28",556,88,99,25),
+                   box(won,99,342,82,31),box(payout,322,342,92,31),box("158",571,342,49,31),
+                   box("Rounds won",72,392,135,25),box("Payout",331,392,75,25),box("Points scored",523,392,147,25)]
+            let rungs=[(8,"100X","$500"),(7,"50X","$250"),(6,"20X","$100"),(5,"10X","$50"),
+                       (4,"5.5X","$27.50"),(3,"3.25X","$16.25"),(2,"2X","$10"),(1,"1.25X","$6.25")]
+            for (i,rung) in rungs.enumerated() {
+                let y=512.0+81*Double(i)
+                b+=[box("R\(rung.0)",72,y,27,22),box(rung.1,138,y-4,60,30),box(rung.2,600,y-4,68,30)]
+                b.append(rung.0>4 ? box("1 pick",249,y,60,22):box(["","Bryant","K. Martin","A. Davis","S. Gilgeous-A..."][rung.0],360,y,160,22))
+            }
+            if !title.isEmpty {b.append(box(title,165,200,407,72))}
+            return b
+        }
+        expect(SessionRuns.summary(cashScreen("4 OF 8","$27.50")).map { "\($0.won)/\($0.payout)/\($0.cashedOut)" }=="4/27.5/true")
+        expect(read(cashScreen("4OF8","$27.5O"))=="4/27.5")
+        expect(read(cashScreen("4 OF 8","$27.50",title:"CASHEDOUT"))=="4/27.5")
+        expect(read(cashScreen("4 OF 8","$O"))=="none")
+        expect(read(cashScreen("4 OF 8","$27.50",title:""))=="none")
+        expect(read(cashScreen("4 OF 8","$27.50",title:"CASH OUT"))=="none")
+        expect(SessionRuns.summary(summary("2OF8","$O")).map { $0.cashedOut }==false)
+        print("PASS cash-out summary: CASHED OUT title, payout on its label, ladder amounts ignored")
+
         // A changing Game Over screen gives several readings; one counts once the
         // next agrees. A still screen gives one, which counts as the latest.
         func glance(_ won:String,_ payout:String) {log.observe(summary(won,payout),offer:false)}
@@ -432,6 +460,29 @@ import Foundation
         expect(log.state==settled)
         expect(RunRecord.tally(log.state.rows)==RunRecord.Tally(won:3,lost:2))
         print("PASS a Game Over read once settles after a quiet second or when Lens quits")
+
+        // Cashing out from the R5 board: the CASHED OUT screen records R4 cashed,
+        // whether read once (still screen) or on every frame.
+        log=SessionRuns()
+        for n in 1...5 {board(n)}
+        log.observe(cashScreen("4 OF 8","$27.50"),offer:false)
+        expect(log.unsettled && log.state.rows[0].outcome == .unknown)
+        log.settle(after:log.readingsSeen)
+        expect(log.state.rows[0].outcome == .cashed && log.state.rows[0].round==4 && log.state.rows[0].won==4 &&
+               log.state.mode == .ended)
+        board(1)
+        for n in 2...5 {board(n)}
+        for _ in 0..<4 {log.observe(cashScreen("4 OF 8","$27.50"),offer:false)}
+        expect(log.state.rows.count==2 && log.state.rows[1].outcome == .cashed && log.state.rows[1].round==4)
+        // Under CASHED OUT a lone $8 is a real payout; a misread $0 frame is no reading.
+        board(1);board(2)
+        log.observe(cashScreen("1 OF 8","$O"),offer:false)
+        log.observe(cashScreen("1 OF 8","$8"),offer:false)
+        expect(log.unsettled)
+        log.settle(after:log.readingsSeen)
+        expect(log.state.rows.count==3 && log.state.rows[2].outcome == .cashed && log.state.rows[2].round==1)
+        expect(RunRecord.tally(log.state.rows)==RunRecord.Tally(won:3,lost:0))
+        print("PASS the CASHED OUT screen records a cash-out at the rung on Rounds won")
 
         // A Game Over that follows another screen is a new one: never merged, never rewrites.
         log=SessionRuns()

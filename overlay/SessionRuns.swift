@@ -49,7 +49,8 @@ struct SessionRuns {
     // A reading counts when the next one agrees, or when it is still the
     // latest after a quiet second, on leaving the screen, on a break or when
     // Lens quits. One misread frame between others changes nothing. Vision
-    // can read $0 as $8, so a lone "$8" only counts once a second frame agrees.
+    // can read $0 as $8, so a lone "$8" only counts once a second frame agrees,
+    // unless the title says CASHED OUT.
     private var latest:(key:[Int],row:Row,doubtful:Bool)?
     private var counted:[Int]?
     // Counts every Game Over reading, so Lens can tell that a second passed
@@ -134,9 +135,12 @@ struct SessionRuns {
 
     // The game's end-of-run screen, as recorded on Dec 15: GAME OVER, then
     // "2 OF 8" over "Rounds won" and "$0" over "Payout", PLAY AGAIN below.
-    // Vision reads the zero as the letter O ("2OF8", "$O"). The balance in the
-    // corner is another dollar amount, so each value must sit on its label.
-    static func summary(_ boxes:[[String:Any]]) -> (won:Int,payout:Double)? {
+    // A cash-out (user's screenshot, Dec 19) has the same tiles under CASHED
+    // OUT, e.g. "4 OF 8" and "$27.50", with the ladder below and no PLAY AGAIN
+    // in view. Vision reads the zero as the letter O ("2OF8", "$O"). The
+    // balance in the corner and the ladder's rung amounts are other dollar
+    // amounts, so each value must sit on its label.
+    static func summary(_ boxes:[[String:Any]]) -> (won:Int,payout:Double,cashedOut:Bool)? {
         let read=boxes.compactMap { box -> (text:String,rect:CGRect)? in
             guard let raw=box["t"] as? String,let x=number(box["x"]),let y=number(box["y"]),
                   let w=number(box["w"]),let h=number(box["h"]),w>0,h>0 else {return nil}
@@ -144,7 +148,9 @@ struct SessionRuns {
                 .split(whereSeparator:\.isWhitespace).joined(separator:" ")
             return (text,CGRect(x:x,y:y,width:w,height:h))
         }
-        guard read.contains(where:{ $0.text.wholeMatch(of:#/game over[!. ]*/#) != nil || $0.text.hasPrefix("play again") }) else {return nil}
+        let titles=read.compactMap { $0.text.wholeMatch(of:#/(game over|cashed ?out)[!. ]*/#)?.1 }
+        guard !titles.isEmpty || read.contains(where:{ $0.text.hasPrefix("play again") }) else {return nil}
+        let cashedOut=titles.contains { $0.hasPrefix("cashed") }
         func value<T>(_ label:String,_ parse:(String) -> T?) -> T? {
             let labels=read.filter { $0.text==label }
             guard labels.count==1,let name=labels.first?.rect else {return nil}
@@ -172,7 +178,9 @@ struct SessionRuns {
             return Double(digits)
         }
         guard let won,let payout else {return nil}
-        return (won,payout)
+        // CASHED OUT over a $0 payout is a misread: no reading.
+        if cashedOut && payout==0 {return nil}
+        return (won,payout,cashedOut)
     }
 
     private static func number(_ value:Any?) -> CGFloat? {
@@ -199,7 +207,8 @@ struct SessionRuns {
             let key=[won,event.outcome == .cashed ? 1:0]
             let agreed=latest?.key==key
             readingsSeen+=1
-            latest=(key,event,!agreed && Self.summary(boxes)?.payout==8)
+            let end=Self.summary(boxes)
+            latest=(key,event,!agreed && end?.payout==8 && end?.cashedOut != true)
             if agreed {count(event,key)}
             return
         }
