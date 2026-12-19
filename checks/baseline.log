@@ -1,0 +1,17 @@
+PASS scroll clears before submit, rejects late stamps, replaces 83.3/85.0 at same positions, empty and ambiguous clear
+R1 red 4:56 through 4:47 9 clears after initial frame; [[-1.0], [2.0], [-1.0], [2.0], [-1.0], [2.0], [-1.0], [2.0], [-1.0], [2.0]]
+R2 red 4:56 through 4:47 9 clears after initial frame; [[-1.0], [1.0], [-1.0], [1.0], [-1.0], [1.0], [-1.0], [1.0], [-1.0], [1.0]]
+normal repeated=0 tick invalidations=0 fresh=41
+short repeated=0 tick invalidations=20 fresh=41
+spaced repeated=0 tick invalidations=20 fresh=41
+split repeated=0 tick invalidations=20 fresh=41
+malformed repeated=0 tick invalidations=20 fresh=41
+mixed repeated=0 tick invalidations=20 fresh=41
+wrong-place repeated=0 tick invalidations=20 fresh=41
+duplicate repeated=0 tick invalidations=20 fresh=41
+unrelated repeated=0 tick invalidations=20 fresh=41
+overlap repeated=0 tick invalidations=20 fresh=41
+missing repeated=0 tick invalidations=20 fresh=41
+R1 clean, short, spaced, split, combined PPG, separate PPG [[2.0], [-1.0], [-1.0], [-1.0], [-1.0], [-1.0]]
+R2 clean, short, spaced, split, combined PPG, separate PPG [[1.0], [-1.0], [-1.0], [-1.0], [-1.0], [-1.0]]
+PASS immediate change before delivery, adjacent and remote changes, resize, stale token, placeholder, retries and ambiguity

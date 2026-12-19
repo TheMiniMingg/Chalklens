@@ -5,8 +5,9 @@
   "engines":{"node":">=24"},
   "dependencies":{"hyparquet":"1.35.1"},
   "scripts":{
+    "test:removal":"node overlay/validate-removal.cjs",
     "refresh":"node import.mjs && python3 research.py",
-    "test":"python3 research.py && python3 overlay/export.py && python3 -m unittest -v test_research test_audit overlay.test_history && node --check import.mjs && node --check overlay/panel.js && node --test overlay/check.cjs && python3 review_playtest.py --check && node overlay/validate.cjs",
+    "test":"python3 research.py && python3 overlay/export.py && python3 -m unittest -v test_research test_audit overlay.test_history overlay.test_prior && node --check import.mjs && node --check overlay/panel.js && node --check overlay/review.js && node overlay/check-parity.cjs && node --test --test-concurrency=1 overlay/check.cjs overlay/check-journal.cjs overlay/check-ladder.cjs overlay/check-panel.cjs overlay/check-runs.cjs overlay/check-shooting.cjs overlay/check-dated.cjs overlay/check-explorer.cjs && python3 review_playtest.py --check && node overlay/validate.cjs && node overlay/validate-shooting.cjs && node overlay/validate-boards.cjs && node overlay/validate-dated.cjs --rows",
     "test:mac":"./overlay/build.sh --check && ./recorder/build.sh --check && node --test overlay/check-preview.cjs && python3 -m unittest -v recorder.test_index"
   }
 }

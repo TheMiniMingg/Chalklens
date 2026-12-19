@@ -1,0 +1,40 @@
+PASS unrelated, conditional, conflicting, malformed and mixed screens
+{"reason":"","revision":15,"rows":[{"round":3,"basis":"result","outcome":"lost","confirmed":false,"partial":false},{"round":7,"basis":"result","outcome":"cashed","confirmed":false,"partial":false}],"mode":"ended"}
+PASS two runs, split boxes, progression, duplicate boards, receipts and unlabeled repeats
+PASS fresh launch, partial startup, conflicting signals, standalone receipt and manual protection
+PASS unknown end, skipped round, backwards round, interruptions, reconnect and explicit linking
+PASS stale command, range and enum validation, adding, editing, following and removing
+PASS two-part receipts, mixed screens, skipped readings, pending stop and partial duplicate
+PASS 159 assertions including all 8 rounds
+Native count grammar passed 151 prompts, whole and split Vision boxes
+PASS bare R1 and controls 22 whole and split, conflicting retry retained
+Retry evidence and R1 total with remaining progress passed
+PASS primary Optional((10.0, 440.0, 300.0, 440.0))
+PASS partial right Optional((1439.0, 500.0, 200.0, 300.0))
+PASS right edge only nil
+PASS entirely away nil
+PASS spanning Optional((-190.0, 150.0, 390.0, 450.0))
+PASS left display Optional((-1000.0, 180.0, 300.0, 320.0))
+PASS above primary Optional((250.0, 1080.0, 360.0, 390.0))
+PASS below primary Optional((1450.0, -630.0, 350.0, 330.0))
+PASS gap above nil
+PASS gap left nil
+PASS bottom edge nil
+PASS zero width nil
+PASS infinite nil
+PASS null nil
+PASS nonfinite nil
+PASS empty and removed displays
+✔ bare R1 matches labelled headers, ambiguous suffixes and changed terms stay blocked (9.081208ms)
+✔ launch count, numbered outcomes, live controls, gaps and last offer are distinct (1.632459ms)
+✔ manual edits, conflict response, removal confirmation and follow controls (1.291667ms)
+✔ actual journal survives panel reconstruction and fresh launch without a run key (4.316667ms)
+✔ real import and live handlers show the R1 entry and retain a conflict across later clean frames (4.646208ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 62.671125

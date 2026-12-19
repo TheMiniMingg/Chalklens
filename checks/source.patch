@@ -1,0 +1,2035 @@
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -1,6 +1,6 @@
+ # Chalkboard • NBA scoring history
+ 
+-Study points, minutes and matchups across five-season windows from 2000–01 through 2024–25. The tracked roster contains 90,868 appearances in 30,557 games, covering 196 players across 260 player-era pairs. The last NBA season in the snapshot ended in 2025.
++Study points, minutes and matchups across five-season windows from 2000–01 through 2024–25. The Players summary covers 4,198 player eras and 2,482 players, including three playoff-only eras with no regular-season measures. The tracked roster contains 90,868 appearances in 30,557 games, covering 196 players across 260 player-era pairs. The last NBA season in the snapshot ended in 2025.
+ 
+ Read the [playtest review](reports/Chalkboard_playtest_2026-12-15_review.md) or run `python3 review_playtest.py` after rebuilding the database. The [December 15 playtest](reports/Chalkboard_playtest_2026-12-15_combined.csv) covers 67 rounds and 96 selections. See the [capture notes](inputs/sessions/playtest-20261215-notes.md) for missing fields, evidence and duplicate handling. Original recordings stay local.
+ 
+@@ -21,7 +21,7 @@
+ | [Chalk Lens](overlay/README.md) | `./overlay/build.sh` | `open build/ChalkLens.app` | 14+ |
+ | Chalk Recorder | `./recorder/build.sh` | `open build/ChalkRecorder.app` | 15.2+ |
+ 
+-**Chalk Lens** displays the share of matching historical games above the line. Open [Launch-Chalk-Lens.command](Launch-Chalk-Lens.command) from this checkout. Look for **Lens 1.13.3**. See [the candidate notes](CANDIDATE.md) for highlights, ladder scenarios and native checks. This workspace copy has its own bundle identifier. See [Evaluation history](HISTORY.md) to revisit previous players, inspect the calculation or show matched game rows. [Matched shooting](overlay/SHOOTING.md) explains the experimental comparison and its validation. Use **Capture area** for one snapshot, **Live overlay** to follow visible cards or **Database** to browse tracked games. The [Lens guide](overlay/README.md) explains how to verify a revealed game and why even a perfect historical record can miss.
++**Chalk Lens** displays the share of matching historical games above the line. Open [Launch-Chalk-Lens.command](Launch-Chalk-Lens.command) from this checkout. Look for **Lens 1.13.4**. See [the candidate notes](CANDIDATE.md) for highlights, ladder scenarios and native checks. This workspace copy has its own bundle identifier. See [Evaluation history](HISTORY.md) to revisit previous players, inspect the calculation or show matched game rows. [Matched shooting](overlay/SHOOTING.md) explains the experimental comparison and its validation. Use **Capture area** for one snapshot, **Live overlay** to follow visible cards or **Database** to browse tracked games. The [Lens guide](overlay/README.md) explains how to verify a revealed game and why even a perfect historical record can miss.
+ 
+ **Chalk Recorder** saves a silent video of the selected window for later review. Choose the Chalkboard window and wait for the timer. Click **Stop & save** or let the 30-minute limit end the session. Start a new session to continue. The recorder does not add rounds to the database automatically.
+ 
+@@ -43,7 +43,7 @@
+ open build/Chalkboard.html
+ ```
+ 
+-The HTML file works offline in current browsers and can be copied independently. After choosing **Show database and scores**, the first view shows Shai Gilgeous-Alexander in 2020–25. Search for a name, choose a period and set any points line. Select a season, opponent, sample or combination of grades to narrow the game log. The group table splits the filtered games by any hint, all three hints, opponent or season. Select a column to sort. Export saves the selected games, line and outcomes.
++The HTML file works offline in current browsers and can be copied independently. After choosing **Show database and scores**, the first view shows Damian Lillard in 2015–20. Choose Players for all era summaries. Search for a name, choose a period and set any points line. Select a season, opponent, sample or combination of grades to narrow the game log. The group table splits the filtered games by any hint, all three hints, opponent or season. Select a column to sort. Export saves the selected games, line and outcomes.
+ 
+ The [tracked roster](reports/scorers.csv) includes the evidence level and raw regular-season PPG. The [candidate index](reports/candidates.csv) is a separate reference with no game logs. It lists other eras within 12.5–37.5 PPG in either the full regular-season sample or a six-minute sensitivity test. It does not establish eligibility and may include small samples. Its rows never enter the database automatically.
+ 
+diff --git a/checks/FrameProbe.swift b/checks/FrameProbe.swift
+new file mode 100644
+--- /dev/null
++++ b/checks/FrameProbe.swift
+@@ -0,0 +1,195 @@
++// Offline only. Appended to a disposable copy of Overlay.swift for access to
++// its private Frames. No NSApplication, stream, window, WebKit or Vision calls.
++@main struct Probe {
++    typealias Box=[String:Any]
++    static func box(_ t:String, _ x:Int=169,_ y:Int=24,_ w:Int=34,_ h:Int=12)->Box {
++        ["t":t,"x":CGFloat(x)/216,"y":CGFloat(y)/360,"w":CGFloat(w)/216,"h":CGFloat(h)/360]
++    }
++    static func image(_ tick:Int, change:(Int,Int)?=nil, scale:Int=1, scroll:Int=0)->CGImage {
++        let w=216*scale,h=360*scale
++        var bytes=[UInt8](repeating:12,count:w*h)
++        func patch(_ x:Int,_ y:Int,_ width:Int,_ height:Int){
++            for j in y*scale..<(y+height)*scale {
++                for i in x*scale..<(x+width)*scale {bytes[j*w+i]=230}
++            }
++        }
++        patch(11,24,110,4)
++        patch(14,160+scroll,64,8)
++        patch(140,244+scroll,30,4)
++        patch(171,27,13,3)
++        patch(187+(tick%6)*2,26,2,8)
++        if let (x,y)=change {patch(x,y,3,1)}
++        return CGImage(width:w,height:h,bitsPerComponent:8,bitsPerPixel:8,bytesPerRow:w,
++            space:CGColorSpaceCreateDeviceGray(),bitmapInfo:[],provider:CGDataProvider(data:Data(bytes) as CFData)!,
++            decode:nil,shouldInterpolate:false,intent:.defaultIntent)!
++    }
++    // RGB raster in memory, independent of Vision. Fixed cards plus a red
++    // segmented M:SS timer above a separate instruction. No font/UI access.
++    static func red(_ seconds:Int,extra:Bool=false)->CGImage {
++        let width=432,height=720
++        var rgb=[UInt8](repeating:14,count:width*height*4)
++        func paint(_ x:Int,_ y:Int,_ w:Int,_ h:Int,_ red:Bool=false) {
++            for j in y..<(y+h) {
++                for i in x..<(x+w) {
++                    let k=(j*width+i)*4
++                    rgb[k]=248
++                    rgb[k+1]=red ? 59:230
++                    rgb[k+2]=red ? 61:230
++                    rgb[k+3]=255
++                }
++            }
++        }
++        let bars=[(2,0,9,3),(10,2,3,9),(10,11,3,9),(2,19,9,3),(0,11,3,9),(0,2,3,9),(2,9,9,3)]
++        let segments=[63,6,91,79,102,109,125,7,127,111]
++        for (x,n) in [(342,4),(366,seconds/10),(382,seconds%10)] {
++            for (k,b) in bars.enumerated() where segments[n] & (1<<k) != 0 {
++                paint(x+b.0,49+b.1,b.2,b.3,true)
++            }
++        }
++        paint(359,55,3,3,true);paint(359,63,3,3,true)
++        paint(22,52,84,12);paint(100,100,180,10)
++        for y in [228,337,480] {paint(24,y,134,11);paint(236,y,144,11)}
++        if extra {paint(360,94,12,4)}
++        return CGImage(width:width,height:height,bitsPerComponent:8,bitsPerPixel:32,bytesPerRow:width*4,
++            space:CGColorSpace(name:CGColorSpace.sRGB)!,bitmapInfo:CGBitmapInfo(rawValue:CGImageAlphaInfo.noneSkipLast.rawValue),
++            provider:CGDataProvider(data:Data(rgb) as CFData)!,decode:nil,shouldInterpolate:false,intent:.defaultIntent)!
++    }
++    static func main() throws {
++        #if BASE21
++        let base=true
++        #else
++        let base=false
++        #endif
++        let clocks:[(String,[Box],Bool,Bool)]=[
++            ("normal",[box("00:42")],true,true),
++            ("short",[box("0:42")],false,true),
++            ("spaced",[box("00 : 42")],false,true),
++            ("split",[box("0",169,24,7),box(":",178,25,4,10),box("42",184,24,19)],false,true),
++            ("malformed",[box("0:75")],false,false),
++            ("mixed",[box("0:42 Make 1 pick")],false,false),
++            ("wrong-place",[box("0:42",125)],false,false),
++            ("duplicate",[box("0:42"),box("0:40",169,40)],false,false),
++            ("unrelated",[box("0",169,24,7),box(":",178,60,4,10),box("42",184,24,19)],false,false),
++            ("overlap",[box("0:42"),box("Pick 2",165,22,14,8)],false,false),
++            ("missing",[],false,false)]
++        var report=[String:[[String:[Double]]]]()
++        // Simulate replacing two players at the same anchors during a scroll.
++        // The callback simulates the token gate, not real badge painting.
++        do {
++            let boxes=[box("Round 1 1.25X",9,47,63,10),box("Make 2 picks",80,47,56,10),
++                       box("Line to beat 18.5",49,76,90,11),box("4:56")]
++            var board=LiveBoard(),visible=[Mark](),phases=[String](),token=0
++            let f=Frames(received:{_ in},invalidate:{_ in visible=[];phases.append("clear")},
++                         deliver:{_,n in precondition(visible.isEmpty);token=n;phases.append("submit")},
++                         ended:{_ in preconditionFailure()})
++            func mark(_ id:Int,_ over:Int,_ n:Int,_ x:CGFloat)->Mark {
++                let card=LiveCard(name:"Fixture "+String(id),pace:"Med",defense:"Avg",minutes:"Med",era:2020,pid:id,ppg:20)
++                return Mark(card:card,reason:nil,left:x,right:x+0.14,y:0.5,height:0.03,
++                            rate:Double(over)/Double(n),line:18.5,over:over,n:n)
++            }
++            func apply(_ marks:[Mark],_ n:Int) {
++                guard f.stamp==n else {return}
++                f.setClock(boxes,token:n)
++                visible=board.accept(marks,boxes:boxes)
++            }
++            let oldMarks=[mark(1,5,6,0.2),mark(2,17,20,0.7)]
++            f.acceptImage(image(0))
++            let old=token
++            apply(oldMarks,old)
++            precondition(visible.compactMap{$0.displayedH}==[833,850])
++            f.acceptImage(image(0,scroll:-8))
++            let middle=token
++            precondition(old != middle && visible.isEmpty)
++            f.acceptImage(image(0,scroll:-20))
++            apply(oldMarks,old);apply(oldMarks,middle)
++            precondition(token != middle && visible.isEmpty)
++            apply([mark(3,1,5,0.2),mark(4,2,5,0.7)],token)
++            apply(oldMarks,old)
++            precondition(visible.compactMap{$0.displayedH}==[200,400] && visible.compactMap{$0.card.pid}==[3,4])
++            precondition(phases==["clear","submit","clear","submit","clear","submit"])
++            precondition(board.accept([],boxes:boxes).isEmpty && board.bestH==nil)
++            precondition(board.accept(oldMarks,boxes:boxes+[box("Round 2",3,62,45,10)]).isEmpty)
++            print("PASS scroll clears before submit, rejects late stamps, replaces 83.3/85.0 at same positions, empty and ambiguous clear")
++        }
++        for round in [1,2] {
++            let label=box(round==1 ? "Round 1 1.25X":"Round 2 Next payout 2X",9,47,63,10)
++            let cue=box(round==1 ? "Make 2 picks":"Make 1 pick",80,47,56,10)
++            let line=box("Line to beat 11.5",49,76,90,11)
++            var clears=0,submissions=0
++            let f=Frames(received:{_ in},invalidate:{_ in clears+=1},deliver:{_,_ in submissions+=1},ended:{_ in exit(1)})
++            var series=[[String:[Double]]]()
++            for seconds in stride(from:56,through:47,by:-1) {
++                let timer=box("4:\(seconds)")
++                // Same geometry. Alternate OCR order to challenge flattened intake.
++                let boxes=seconds.isMultiple(of:2) ? [label,cue,timer,line]:[timer,label,cue,line]
++                f.acceptImage(red(seconds))
++                f.setClock(boxes,token:f.stamp)
++                series.append(Reader.terms(in:boxes))
++            }
++            print("R\(round) red 4:56 through 4:47",clears-1,"clears after initial frame;",series.map{$0["picks"] ?? []})
++            guard clears==submissions,clears==(base ? 10:1) else {exit(1)}
++            f.acceptImage(red(46,extra:true))
++            precondition(clears==(base ? 11:2))
++            report["red\(round)"]=series
++        }
++        for (name,boxes,old,fixed) in clocks {
++            var delivered=[Int](),sequence=[String](),fresh=0
++            let f=Frames(received:{_ in fresh+=1},invalidate:{_ in sequence.append("clear")},
++                         deliver:{_,n in delivered.append(n);sequence.append("deliver")},ended:{_ in preconditionFailure()})
++            f.acceptImage(image(0))
++            for _ in 0..<20 {f.acceptImage(image(0))}
++            precondition(delivered==[1])
++            for tick in 1...20 {
++                f.setClock(boxes,token:f.stamp)
++                f.acceptImage(image(tick))
++            }
++            let masked=base ? old:fixed
++            print(name,"repeated=0 tick invalidations=\(delivered.count-1) fresh=\(fresh)")
++            guard delivered.count==(masked ? 1:21),fresh==41 else {exit(1)}
++            for point in [(164,27),(207,26),(175,39),(180,18),(82,22),(91,119),(45,171),(150,250)] {
++                f.setClock(boxes,token:f.stamp)
++                let n=f.stamp
++                f.acceptImage(image(2,change:point))
++                guard f.stamp==n+1 else {print("missed",point);exit(1)}
++                f.acceptImage(image(2))
++            }
++            let n=f.stamp
++            f.setClock(boxes,token:n)
++            f.acceptImage(image(2,scale:2))
++            f.setClock(boxes,token:n)
++            f.acceptImage(image(3,scale:2))
++            precondition(f.stamp==n+2)
++            f.acceptImage(image(0).cropping(to:CGRect(x:0,y:0,width:2,height:2))!)
++            f.acceptImage(image(3,scale:2))
++            precondition(f.stamp==n+4 && sequence==delivered.flatMap{_ in ["clear","deliver"]})
++        }
++        for round in [1,2] {
++            let prefix=round==1 ? "Round 1 1.25X Make 2 picks":"Round 2 Next payout 2X Make 1 pick"
++            let heading=box(prefix,8,18,114,10),line=box("Line to beat 11.5",50,48,90,12)
++            let variants:[[Box]]=[
++                [heading,line],[heading,box("0:42"),line],[heading,box("00 : 42"),line],
++                [heading]+clocks[3].1+[line],
++                [heading,box("22.5 Avg. PPG",19,140,52,10),line],
++                [heading,box("22.5",19,130,22,10),box("Avg. PPG",19,142,32,10),line]]
++            let terms=variants.map {Reader.terms(in:$0)}
++            report["R\(round)"]=terms
++            print("R\(round) clean, short, spaced, split, combined PPG, separate PPG",terms.map{$0["picks"] ?? []})
++            let expected:[Double]=[round==1 ? 2:1]
++            guard terms.enumerated().allSatisfy({i,t in t["picks"]==(base && i>0 ? [-1]:expected)}) else {exit(1)}
++            let bad=["+ 1","or 2","& 2","2 required","2 more","2 remaining","if tied","/2","then 2","2","×2","Pick 1+","Make ? picks"]
++            for tail in bad {
++                let result=Reader.terms(in:[heading,box("0:42"),box(tail,30,36,40,9),line])
++                guard result["picks"]?.contains(-1)==true else {print("unsafe suffix",tail,result);exit(1)}
++            }
++            let dual=Reader.terms(in:[heading,box("0:42"),box(round==1 ? "Make 1 pick":"Make 2 picks",21,35,60,10),line])
++            if !base {precondition(Set(dual["picks"] ?? [])==[1,2])}
++            let unclear=Reader.terms(in:[box(prefix+" or 1",8,18,114,10),line])
++            let retry=Reader.terms(in:Reader.retryEvidence([box(prefix+" or 1",8,18,114,10),line],variants[0]))
++            precondition(retry["picks"]==expected+[-1])
++            report["bad\(round)"]=[unclear,dual,retry]
++        }
++        let data=try JSONSerialization.data(withJSONObject:report,options:[.sortedKeys])
++        try data.write(to:URL(fileURLWithPath:CommandLine.arguments[1]))
++        print("PASS immediate change before delivery, adjacent and remote changes, resize, stale token, placeholder, retries and ambiguity")
++    }
++}
+diff --git a/checks/build-offline.sh b/checks/build-offline.sh
+--- a/checks/build-offline.sh
++++ b/checks/build-offline.sh
+@@ -2,18 +2,20 @@
+ # Run in a disposable copy. Compile only. No application, renderer or fixture launch.
+ set -euo pipefail
+ cd "$(dirname "$0")/.."
+-base=../ChalkLens-1.13.2
+-test "$(shasum -a 256 "$base/checks/pin.sha256" | cut -d' ' -f1)" = 871a6aa56d8aee44b6afb1b1afdc41f253d89cecbcad8171d668c47f9b5b26a1
++base=../ChalkLens-1.13.3
++test "$(shasum -a 256 "$base/checks/pin.sha256" | cut -d' ' -f1)" = 56efedb625cc4012a0156cda2ddd56095270b77df14966b34d49722eb40e14e1
+ (cd "$base" && shasum -a 256 -c checks/pin.sha256 && codesign --verify --strict build/ChalkLens.app) >/dev/null
+ app=build/ChalkLens.app
+ test ! -e "$app" || { echo 'Use a fresh build directory. Existing app preserved.' >&2; exit 1; }
+ mkdir -p build/modules build/test-pages
+ res="$base/$app/Contents/Resources"
+-for name in Chalkboard.html overlay-data.json history-index.json league.zip; do cp "$res/$name" build/; done
++for name in overlay-data.json history-index.json league.zip; do cp "$res/$name" build/; done
+ for n in {1..5}; do
+     for ext in png json; do cp "$res/Preview-$n.$ext" "build/test-pages/page-$n.$ext"; done
+ done
+-# Preserve the evaluation JSON literally. No export, research, import or scoring.
++# Offline NBA tables only. Reuse the archived game-log and review payloads.
++python3 -I -B checks/database.py
++# Preserve the evaluation JSON literally.
+ python3 -I -B - "$res/ChalkLens.html" <<'PY'
+ from pathlib import Path
+ import sys
+@@ -28,7 +30,7 @@
+     assert page.count(key)==1
+     page=page.replace(key,Path('overlay',name).read_text())
+ page=page.replace('%%EVALUATIONS%%',ledger).replace('%%DATA%%',Path('build/overlay-data.json').read_text())
+-Path('build/ChalkLens.html').write_text(page)
++Path('build/ChalkLens.html').write_text(page.replace('%%ERA_POINTS%%',Path('build/era-points.json').read_text()))
+ PY
+ sources=(overlay/AreaCapture.swift overlay/DatabaseWindow.swift overlay/Reader.swift overlay/ChalkboardWindow.swift overlay/Overlay.swift overlay/Scoring.swift overlay/SessionRuns.swift overlay/Lens.swift overlay/Launcher.swift)
+ grep -Fxq "sources=(${sources[*]})" overlay/build.sh
+@@ -42,4 +44,4 @@
+ codesign --verify --deep --strict --verbose=2 "$app"
+ codesign -d --verbose=4 "$app"
+ node overlay/check-parity.cjs --app
+-(cd build && /usr/bin/zip -q -X -r ChalkLens-1.13.3-21.zip ChalkLens.app)
++(cd build && /usr/bin/zip -q -X -r ChalkLens-1.13.4-22.zip ChalkLens.app)
+diff --git a/checks/database.py b/checks/database.py
+new file mode 100644
+--- /dev/null
++++ b/checks/database.py
+@@ -0,0 +1,37 @@
++"""Build the offline NBA database, preserving the exact build 21 game logs and saved rounds."""
++import csv
++from pathlib import Path
++import sqlite3
++import sys
++import tempfile
++sys.path.insert(0,str(Path.cwd()))
++import research
++import era_points
++
++out = Path('build')
++with tempfile.TemporaryDirectory(dir=out) as work:
++    research.OUT = Path(work)
++    path = research.OUT/'nba.sqlite'
++    db = sqlite3.connect(path)
++    research.build(db)
++    assert db.execute('PRAGMA integrity_check').fetchall() == [('ok',)]
++    for table in ('era_points','points_coverage'):
++        result = db.execute('SELECT * FROM '+table+' ORDER BY 1,3')
++        with Path('checks',table+'.csv').open('w',newline='') as f:
++            writer = csv.writer(f,lineterminator='\n')
++            writer.writerow([c[0] for c in result.description])
++            writer.writerows(result)
++    points = era_points.payload(db)
++    db.close()
++    path.replace(out/'nba.sqlite')
++(out/'era-points.json').write_text(points)
++base = Path('../ChalkLens-1.13.3')
++previous = (base/'build/ChalkLens.app/Contents/Resources/Chalkboard.html').read_text()
++ledger = previous.split('id=review>')[1].split('</script>')[0]
++logs = previous.split("atob('")[1].split("')")[0]
++def fill(path):
++    return path.read_text().replace('PAYLOAD_HERE',logs).replace('REVIEW_HERE',ledger)
++assert previous == fill(base/'explorer.html')
++page = fill(Path('explorer.html'))
++assert page.count('ERA_POINTS_HERE') == 1
++(out/'Chalkboard.html').write_text(page.replace('ERA_POINTS_HERE',points))
+diff --git a/checks/exception-check.py b/checks/exception-check.py
+new file mode 100644
+--- /dev/null
++++ b/checks/exception-check.py
+@@ -0,0 +1,49 @@
++"""Read staged provenance and cross-check with the packaged resources. Never append source rows."""
++import csv, hashlib, json, gzip, zipfile, sys, subprocess
++from pathlib import Path
++from collections import Counter
++staged=Path('/Users/ericzhou/.codex/visualizations/2026/12/17/01a285d1-cf58-7e20-8134-4da968bfc7ed/public-points-build20')
++sha=lambda f:hashlib.sha256(f.read_bytes()).hexdigest()
++assert sha(staged/'SHA256SUMS')=='578c558eef352517204228532225956b4eb7279c5217dbd473cab74a3944eb3f'
++for row in (staged/'SHA256SUMS').read_text().splitlines():
++    h,name=row.split('  ')
++    assert sha(staged/name)==h
++res=Path('build/ChalkLens.app/Contents/Resources')
++report=json.loads((staged/'audit.json').read_bytes())
++for k,v in report['sha256'].items():
++    assert sha(res/k)==v
++print('PASS 14 staged files, three package resources match staged hashes')
++read=lambda name:list(csv.DictReader((staged/name).open()))
++assert not read('missing.csv')
++assert Counter(r['source_type'] for r in read('outside-scope.csv'))=={'5':640,'6':51}
++sources=json.load(open('inputs/sources.json'))
++for r in read('sources.csv'):
++    assert sources['player_boxscores_'+r['season_end']+'.parquet']==r['git_blob_sha1']
++    assert report['sourceRevision'] in r['source_url']
++profiles={(int(r['player_id']),int(r['era_start'])):r for r in read('profiles.csv')}
++points=json.load(open('build/era-points.json'))
++assert len(profiles)==len(points)==4198
++for r in points:
++    p=profiles[r[0],r[2]]
++    assert (r[3]+r[14],r[4] or 0,r[16])==(int(p['rs_games']),int(p['rs_points']),int(p['po_games']))
++print('PASS all 4198 raw profile counts and RS sums before DNP exclusion, no missing rows, 640 play-in and 51 Cup finals rows out of scope')
++external={(r['game_id'],int(r['player_id'])):r['points_or_status'] for r in read('external.csv')}
++assert len(external)==9
++with zipfile.ZipFile(res/'league.zip') as league:
++    for y in range(2001,2026):
++        for gid,day,home,away,length,*rest in json.loads(gzip.decompress(league.read(str(y)+'.json.gz')))['games']:
++            for team,lines in zip((home,away),rest[-2:]):
++                for pid,pts,seconds,_ in lines:
++                    observed=external.pop((gid,pid),None)
++                    if observed=='DNP':
++                        assert pts==0
++                        print(gid,pid,day,team,seconds,'seconds, team minutes with / without disputed row',sum(r[2] for r in lines)/60,sum(r[2] for r in lines if r[0]!=pid)/60,'expected',5*length)
++                        if pid==922:assert sum(r[2] for r in lines if r[0]!=pid)==5*length*60
++                    elif observed is not None:assert int(observed)==pts
++assert not external
++assert {(r['game_id'],int(r['player_id'])) for r in read('exceptions.csv') if 'DNP' in r['issue']}=={('0020400396',922),('0042100105',202693)}
++print('PASS staged seven score samples and two conflict keys against local boxes. No new independent site checks.')
++# Exercise the sealed read-only NBA helper, no Lens launch or user data.
++data=subprocess.check_output([sys.executable,'-I','-B',res/'history.py','[[922,2000],[202693,2020]]'])
++assert len(json.loads(data))==2
++Path('build/exceptions.json').write_bytes(data)
+diff --git a/checks/points-ui.cjs b/checks/points-ui.cjs
+new file mode 100644
+--- /dev/null
++++ b/checks/points-ui.cjs
+@@ -0,0 +1,133 @@
++// Exercise scripts from the signed resources. No browser, renderer, app or user storage.
++const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
++const text=name=>fs.readFileSync(name,'utf8'),base='build/ChalkLens.app/Contents/Resources/';
++const db=text(base+'Chalkboard.html'),lens=text(base+'ChalkLens.html');
++const points=text('build/era-points.json'),rows=JSON.parse(points);
++const rules=/Lower points SD.*own mean.*higher scorer or a better pick.*n − 1.*prediction/;
++class Element{
++  constructor(){this.children=[];this.value='';this.textContent='';this.options=[];}
++  setAttribute(k,v){this[k]=v}
++  get valueAsNumber(){return Number(this.value)}
++  checkValidity(){return true}
++  append(x){this.children.push(x)}
++  insertRow(){return this.insertCell()}
++  insertCell(){const el=new Element();this.append(el);return el}
++  add(option){if(!this.options.length)this.value=option.value;this.options.push(option)}
++  replaceChildren(...options){this.value='';this.children=[];this.options=[];options.forEach(x=>this.add(x))}
++}
++function explorer(broken=false){
++  const el={},get=id=>el[id]??=new Element();
++  const nav=['games','players','rounds'].map(view=>Object.assign(new Element(),{dataset:{view}}));
++  const document={getElementById:get,querySelectorAll:()=>nav,createElement:()=>new Element()};
++  for(const k of ['review','eraPoints'])get(k).textContent=db.split('id='+k+'>')[1].split('</script>')[0];
++  for(const [id,value] of Object.entries({line:'17.5',rosterLine:'17.5',split:'9',phase:'2',sample:'all'}))get(id).value=value;
++  assert.match(db,/<div id="database" hidden>/);
++  get('database').hidden=get('loading').hidden=true;
++  for(const id of ['roundFilter','sourceFilter','eraFilter'])get(id).add({value:'',textContent:'All'});
++  get('sourceFilter').value='league';
++  const ctx=vm.createContext({window:{scrollTo(){}},document,Blob,Response,DecompressionStream,
++    atob:broken?()=>{throw Error('fixture failure')}:atob,
++    Option:class{constructor(t,v){this.value=String(v);this.textContent=t}}});
++  const run=code=>vm.runInContext(code,ctx);
++  run(db.split('<script>')[1].split('</script>')[0]);
++  return {get,run,nav};
++}
++async function check(){
++  const {get,run,nav}=explorer();
++  assert.equal(run('all.length+points.size'),0);
++  const pending=get('showDatabase').onclick();
++  assert.ok(!get('loading').hidden&&get('showDatabase').disabled&&get('database').hidden);
++  await pending;
++  assert.equal(get('database').hidden,false,get('loading').textContent);
++  assert.ok(get('spoilers').hidden);
++  assert.equal(run('all.length'),260);
++  assert.equal(run('points.size'),4198);
++  assert.equal(get('roundFilter').options.length,9);
++  assert.ok(get('rows').children.length>0);
++  assert.match(get('title').textContent,/Damian Lillard.*2015/);
++  assert.match(get('eraExplain').textContent,rules);
++  const sel=()=>['eraHigh','eraLow','eraSD','eraMean'].map(k=>String(get(k).textContent));
++  assert.deepEqual(sel(),['61','7','9.12','26.86']);
++  get('phase').value='4';get('year').value='2017';get('phase').onchange();
++  assert.deepEqual(sel(),['61','7','9.12','26.86']);
++  run('showGames(1628983,2020,17.5)');
++  assert.deepEqual(sel(),['54','7','8.08','29.27']);
++  assert.match(get('eraSample').textContent,/310 games · 5\/5/);
++  run('drawEra([1628983,"fixture",2020,309])');assert.deepEqual(sel(),Array(4).fill('Unavailable'));
++  run('drawEra(null)');assert.ok(get('eraSummary').hidden);
++  nav[1].onclick();
++  assert.match(get('playerTotal').textContent,/of 4198 /);
++  get('sourceFilter').value='';get('sourceFilter').oninput();
++  assert.match(get('playerTotal').textContent,/of 260 /);
++  assert.match(get('rosterExplain').textContent,rules);
++  get('sourceFilter').value='league';get('sourceFilter').oninput();
++  assert.match(get('playerTotal').textContent,/of 4198 /);
++  const seen=new Set(),expected=new Map(rows.map(r=>[r[1]+' · '+r[0]+'/'+r[2],r]));
++  assert.equal(expected.size,4198);
++  let linked=0,missing=0,zero=0,pages=0;
++  do{
++    pages++;
++    for(const row of get('rosterRows').children){
++      const cells=row.children.map(c=>String(c.children[0]?.textContent??c.textContent));
++      const key=cells[0]+'/'+cells[1].slice(0,4);
++      assert.ok(!seen.has(key));seen.add(key);
++      const [id,name,e,n,total,high,low,sd,...tail]=expected.get(key);
++      const years=tail.slice(0,5);
++      if(!n)assert.deepEqual(cells.slice(2,8),['0','0/5',...Array(4).fill('Unavailable')]);
++      if(id===922&&e===2000)assert.match(cells[8],/Partial · 316 of 317 RS rows/);
++      if(id===202693&&e===2020)assert.match(cells[8],/playoffs only/);
++      if(tail[5])assert.match(cells[8],/0:00 included/);
++      if(n)
++      assert.deepEqual(cells.slice(2,8),[String(n),years.filter(Boolean).length+'/5',(total/n).toFixed(2),
++        String(high),String(low),sd==null?'Unavailable':sd.toFixed(2)],key);
++      linked+=!!row.children[0].children.length;
++      missing+=cells[7]==='Unavailable';zero+=cells[7]==='0.00';
++    }
++    if(get('nextPage').disabled)break;
++    get('nextPage').onclick();
++  }while(pages<45);
++  assert.deepEqual([pages,seen.size,linked,missing,zero],[42,4198,260,63,47]);
++  get('sourceFilter').value='po';get('sourceFilter').oninput();
++  assert.match(get('playerTotal').textContent,/of 3 /);
++  assert.deepEqual(get('rosterRows').children.map(r=>r.children[0].textContent).sort(),['Dorell Wright · 2748','Dwayne Jones · 101204','Luca Vildoza · 1630492']);
++  get('sourceFilter').value='other';get('sourceFilter').oninput();
++  assert.match(get('playerTotal').textContent,/of 3938 /);
++  get('playerSearch').value='Grant Long';get('playerSearch').oninput();
++  assert.ok(get('rosterRows').children.length>0);
++  const fail=explorer(true);await fail.get('showDatabase').onclick();
++  assert.ok(fail.get('database').hidden);assert.match(fail.get('loading').textContent,/Could not open/);
++  console.log('PASS packaged Database reveal and loading/error states, actual payload decompression, game rows, filter isolation, partial/missing sample, all 4198 displayed on 42 pages, search, 260 links, 63 unavailable and 47 zero SD');
++
++  const stub=text('overlay/check-runs.cjs').split('function panel(values=new Map()){')[1].split('const row=(round,')[0];
++  const read=name=>{
++    const js=text('overlay/'+name);
++    assert.ok(lens.includes('<script>'+js+'</script>'));return js;
++  };
++  const panel=new Function('vm','read','return function panel(values=new Map()){'+stub)(vm,read);
++  const p=panel();
++  p.el('eraPoints').textContent=points;
++  p.el('data').textContent=text(base+'overlay-data.json');
++  p.run("data.thresholds=JSON.parse($('data').textContent).thresholds;roster.push(...C.prepare(JSON.parse($('data').textContent)).roster);line=17.5;cards=[{pid:203081,era:2015,name:'Damian Lillard',pace:'Med',defense:'Weak',minutes:'High'}];detail(0)");
++  assert.match(p.el('sheet').innerHTML,/Era points.*shows scores/);
++  assert.doesNotMatch(p.el('sheet').innerHTML,/9\.12<\/strong>/);
++  const d=p.el('eraDisclosure');
++  d.open=true;d.ontoggle();
++  const values=p.el('eraValues').innerHTML;
++  assert.match(values,/369 regular-season games.*High.*61<.*Low.*7<.*Points SD.*9\.12</);
++  assert.match(values,rules);
++  d.open=false;d.ontoggle();assert.equal(p.el('eraValues').innerHTML,'');
++  p.run("detail(0,roster.find(r=>r.id===203081&&r.era===2015).games[0].date)");
++  assert.doesNotMatch(p.el('sheet').innerHTML,/eraDisclosure|eraValues|9\.12<\/strong>/);
++  assert.match(p.run("eraScoring({id:203081,era:2015,games:[]})"),/unavailable/);
++  const one=rows.find(r=>r[3]===1&&r[5]===0);
++  p.el('one').textContent=JSON.stringify({id:one[0],era:one[2],games:[{points:0,phase:'RS',end:one[2]+one.slice(8).indexOf(1)+1}]});
++  assert.match(p.run("eraScoring(JSON.parse($('one').textContent))"),/High.*0<.*Low.*0<.*Points SD.*Unavailable/);
++  p.el('extra').textContent=text('build/exceptions.json');
++  for(const [id,pattern] of [[922,/316 regular-season.*6.53.*Partial sample · 316 of 317/],[202693,/154 regular-season.*4.49.*playoff DNP/]]){
++    const view=p.run("eraScoring(C.prepare({roster:JSON.parse($('extra').textContent)}).roster.find(r=>r.id==="+id+"))");
++    assert.match(view,pattern);
++  }
++  assert.equal(p.writes.length,0);
++  console.log('PASS packaged Lens opt-in detail, correct values, close, no dated disclosure, truncated sample, one-game zero, insufficient SD, no journal writes');
++}
++check().catch(e=>{console.error(e.message.slice(0,500),e.stack.split('\n').filter(line=>line.includes('points-ui')).join('\n'));process.exitCode=1});
+diff --git a/checks/points.py b/checks/points.py
+new file mode 100644
+--- /dev/null
++++ b/checks/points.py
+@@ -0,0 +1,121 @@
++"""Independent reconciliation against every regular-season box in the signed app."""
++from collections import Counter,defaultdict
++import csv,gzip,json,math,sqlite3,statistics,sys,zipfile
++from pathlib import Path
++sys.path.insert(0,str(Path.cwd()))
++import era_points as calc
++
++for seq, expected in [([], (None,None,None)), ([None],(None,None,None)), ([-1],(None,None,None)),
++                      ([7,None,5],(None,None,None)), ([0],(0,0,None)), ([17],(17,17,None)),
++                      ([0,0],(0,0,0)), ([4,4,4],(4,4,0)), ([0,10,20],(20,0,10)),
++                      ([0,4],(4,0,math.sqrt(8)))]:
++    assert calc.describe(seq)==expected
++for e in range(2000,2025,5):
++    for y in range(e+1,e+6):
++        assert calc.era_for(y)==e
++for y in (2000,2026,2020.1,None):
++    try: calc.era_for(y)
++    except ValueError: continue
++    raise AssertionError(y)
++print('PASS extrema, zero scores, constant zero SD, sample divisor, missing/invalid, n=0/1, all seasons and boundaries')
++
++root=Path('build/ChalkLens.app/Contents/Resources')
++data=json.loads((root/'overlay-data.json').read_bytes())
++hist=json.loads((root/'history-index.json').read_bytes())
++points=Path('build/era-points.json').read_text()
++for filename in ('ChalkLens.html','Chalkboard.html'):
++    page=(root/filename).read_text()
++    assert page.count('>'+points+'</script>')==1 and 'ERA_POINTS' not in page
++db=sqlite3.connect(Path('build/nba.sqlite').resolve().as_uri()+'?mode=ro',uri=True)
++rows=json.loads(points)
++assert rows==[list(r) for r in db.execute('SELECT * FROM era_points ORDER BY player_id, era')]
++assert db.execute('PRAGMA integrity_check').fetchone()==('ok',)
++assert db.execute('SELECT COUNT(*) FROM games').fetchone()==(90868,)
++db.close()
++def by_id(rows):
++    result={(p['id'],p['era']):p for p in rows}
++    assert len(result)==len(rows)
++    return result
++roster,idx=by_id(data['roster']),by_id(hist['players'])
++assert by_id(data['candidates']).keys()==idx.keys()
++assert not roster.keys() & idx.keys()
++assert len(roster)==260 and len(idx)==3935
++keys=roster.keys()|idx.keys()
++scores=defaultdict(list)
++byseason=Counter()
++tracked={}
++po=Counter()
++clock=Counter()
++with zipfile.ZipFile(root/'league.zip') as z:
++    for y in range(2001,2026):
++        season=json.loads(gzip.decompress(z.read(str(y)+'.json.gz')))
++        for gid,date,home,away,*rest in season['games']:
++            era=next(e for e in [2000,2005,2010,2015,2020] if e<y<=e+5)
++            for team,lines in zip((home,away),rest[-2:]):
++                for pid,pts,secs,_ in lines:
++                    k=pid,era
++                    if gid.startswith('004'):
++                        po[k]+=1
++                        continue
++                    clock[k]+=secs==0
++                    scores[k].append(pts)
++                    byseason[k,y]+=1
++                    if k in roster:
++                        g=k,date,team
++                        assert g not in tracked
++                        tracked[g]=(pts,secs,y)
++assert scores.keys()==keys
++assert keys|po.keys()=={(p[0],p[2]) for p in rows} and len(rows)==4198
++assert len(set(p[0] for p in rows))==2482
++assert po.keys()-keys=={(2748,2015),(101204,2010),(1630492,2020)}
++tracked_n=len(tracked)
++for k,r in roster.items():
++    for game in r['games']:
++        if game[11]=='RS':
++            assert tracked.pop((k,game[0],game[1]))==(game[4],game[5],game[12])
++assert not tracked
++totals=Counter()
++coverage=Counter()
++for row in rows:
++    pid,name,e,n,total,high,low,sd,*tail=row
++    years=tail[:5]
++    zero,excluded,excludedPO,playoffs=tail[5:]
++    k=pid,e
++    assert po[k]==playoffs and zero==clock[k]
++    assert excluded==int(k==(922,2000)) and excludedPO==int(k==(202693,2020))
++    if k not in keys:
++        assert n==sum(years)==0 and total is high is low is sd is None and playoffs>0
++        print('PASS playoff only',k,name,playoffs,'RS unavailable')
++        continue
++    raw=scores[k]
++    v=list(raw)
++    if excluded:
++        v.remove(0)
++        byseason[k,2005]-=1
++        assert n==316 and (low,high)==(0,26) and round(sd,2)==6.53
++    if excludedPO:assert n==154 and round(sd,2)==4.49
++    p=(idx if k in idx else roster)[k]
++    assert name==p['name'],(k,name,p['name'])
++    assert (n,total,high,low)==(len(v),sum(v),max(v),min(v))
++    assert years==[byseason[k,y] for y in range(e+1,e+6)]
++    if k in idx:
++        assert p['n']==len(raw) and abs(p['ppg']-sum(raw)/len(raw))<=.00005001
++    if n>1: assert abs(statistics.stdev(v)-sd)<1e-12
++    else: assert sd is None
++    totals['SD available']+=sd is not None
++    totals['low zero']+=low==0
++    totals['SD zero']+=sd==0
++    totals['n=1']+=n==1
++    coverage[sum(x>0 for x in years)]+=1
++for file in ('reports/scorers.csv','reports/candidates.csv'):
++    table=list(csv.DictReader(open(file)))
++    for p in table:
++        k=int(p['player_id']),int(p['era'])
++        assert k in scores and len(scores[k])==int(p.get('games') or p['regular_games'])
++    print('PASS',file,len(table),'keys and game counts')
++print('PASS',len(keys),'player eras',len(set(k[0] for k in keys)),'players',sum(map(len,scores.values())),'RS appearances, including',tracked_n,'in tracked logs')
++print('PASS',len(roster),'tracked',len(idx),'on demand. All keys, counts, per-season counts, totals, extrema, sample SD vs statistics.stdev, names, index and both HTML payloads match SQLite')
++assert sum(r[3] for r in rows)==622782 and sum(r[13] for r in rows)==97
++print('PASS 4198 player eras / 2482 players / 622782 included RS after one disputed DNP / 97 retained 0:00')
++print('Measures',dict(totals),'seasons represented',dict(sorted(coverage.items())))
++print('Regular games',sum(int(p['games']) for p in csv.DictReader(open('checks/points_coverage.csv'))))
+diff --git a/checks/probe.sh b/checks/probe.sh
+new file mode 100644
+--- /dev/null
++++ b/checks/probe.sh
+@@ -0,0 +1,15 @@
++#!/bin/bash
++set -euo pipefail
++cd "$(dirname "$0")/.."
++mkdir -p build/modules
++for name in baseline candidate; do
++  flags=()
++  src=overlay
++  if [[ $name == baseline ]]; then src=../ChalkLens-1.13.3/overlay; flags=(-D BASE21); fi
++  cat "$src/Overlay.swift" checks/FrameProbe.swift > "build/$name.swift"
++  swiftc -parse-as-library -module-cache-path build/modules -target arm64-apple-macos14.0 \
++    ${flags[@]+"${flags[@]}"} "$src/Reader.swift" "$src/ChalkboardWindow.swift" "build/$name.swift" -o "build/$name-probe"
++  "build/$name-probe" "checks/$name.json" >"checks/$name.log"
++  cat "checks/$name.log"
++  if [[ ${1:-} == --baseline ]]; then break; fi
++done
+diff --git a/checks/scroll.cjs b/checks/scroll.cjs
+new file mode 100644
+--- /dev/null
++++ b/checks/scroll.cjs
+@@ -0,0 +1,151 @@
++// Feed the two compiled Reader traces to the corresponding exact packaged
++// scripts. Reuse the small VM shell, with invented players and game rows only.
++const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
++const text=p=>fs.readFileSync(p,'utf8');
++const stub=text('overlay/check-runs.cjs').split('function panel(values=new Map()){')[1].split('const row=(round,')[0];
++function runPanel(root){
++  const html=text(root+'/build/ChalkLens.app/Contents/Resources/ChalkLens.html');
++  const read=name=>{
++    const literal='<script>'+text(root+'/overlay/'+name)+'</script>';
++    const i=html.indexOf(literal);
++    assert.ok(i>=0,name);
++    return html.slice(i+8,i+literal.length-9);
++  };
++  const panel=new Function('vm','read','return function panel(values=new Map()){'+stub)(vm,read);
++  const p=panel();
++  p.run(`for(let id=2;id<=10;id++){
++    const player={...roster[0],id,name:'Test '+id};
++    roster.push(player);directory.push(player);
++  }`);
++  p.window.overlayStatus('Connected');
++  return p;
++}
++function cards(line=22.5) {
++  return Array.from({length:10},(_,i)=>({card:{pid:i+1,name:i?'Test '+(i+1):'Test Alpha',
++    era:2020,pace:'Med',defense:'Avg',minutes:'Med'},line,n:1,over:line<13?1:0,rate:line<13?1:0,estimate:null}));
++}
++const outcomes=/Favors (cash|climb)|Break-even/;
++function force(p){
++  p.el('confirmLive').checked=true;p.el('confirmLive').onchange();
++  return p.el('liveStep').textContent;
++}
++function blocked(p){
++  assert.doesNotMatch(force(p),outcomes);
++  assert.ok(!p.el('confirmLive').checked&&p.el('confirmLiveLabel').hidden);
++}
++for(const [name,root] of [['baseline','../ChalkLens-1.13.3'],['candidate','.']]){
++  const trace=JSON.parse(text('checks/'+name+'.json'));
++  for(const round of [1,2]){
++    const p=runPanel(root),w=p.window,el=p.el;
++    const notices=[];
++    for(const [i,terms] of trace['red'+round].entries()){
++      w.liveFrame(cards().slice((i%5)*2,(i%5)*2+2),round,false,terms);
++      notices.push(el('liveStep').textContent);
++    }
++    assert.match(el('liveTitle').textContent,/10 \/ 10.*10 rated/);
++    if(name==='baseline'){
++      assert.match(notices[0],/unclear/);assert.match(notices.at(-1),/Conflicting/);blocked(p);
++    }else{
++      assert.match(notices.at(-1),round===1?/No cash yet/:/Assessed only/);
++      if(round===1)blocked(p);
++      for(const [i,terms] of trace['bad'+round].entries()){
++        const q=runPanel(root);
++        q.window.liveFrame([],round,false,terms);
++        q.window.liveFrame(cards(),round,false,trace['R'+round][0]);
++        blocked(q);
++        assert.match(q.el('liveStep').textContent,i===1?/Conflicting/:/unclear/);
++      }
++    }
++    console.log(name,'R'+round,el('liveTitle').textContent,'first',notices[0],'last',notices.at(-1));
++  }
++}
++for(const line of [22.5,11.5]){
++  const p=runPanel('.'),{window:w,el}=p,rows=cards(line);
++  const terms={picks:[1]},expected=line>13?/Favors cash/:/Favors climb/;
++  let gen=0;
++  const turn=(arr,t=terms)=>w.liveFrame(arr,4,false,t,gen);
++  function clear(){
++    w.invalidateLive(++gen);
++    assert.ok(el('liveRows').hidden&&el('liveScenario').hidden&&el('reviewLive').disabled);
++    assert.equal(el('liveStep').textContent,'');blocked(p);
++    w.liveFrame(rows,4,false,terms,gen-1);
++    assert.ok(el('liveRows').hidden&&el('reviewLive').disabled);
++    assert.equal(el('liveStep').textContent,'');
++  }
++  for(let i=0;i<10;i+=2){
++    clear();turn(rows.slice(i,i+2));
++    if(i<8)blocked(p);
++  }
++  assert.match(el('liveStep').textContent,/Assessed only/);
++  assert.match(force(p),expected);
++  clear();turn([]);
++  clear();turn(rows.slice(0,2));
++  assert.match(el('liveTitle').textContent,/10 \/ 10.*2 rated.*rescan/);
++  assert.equal(el('liveRows').innerHTML.match(/Prior read/g).length,8);
++  blocked(p);
++  for(let i=2;i<10;i+=2){
++    clear();turn(rows.slice(i,i+2));
++    assert.equal((el('liveRows').innerHTML.match(/Prior read/g)||[]).length,8-i);
++    if(i<8)blocked(p);
++  }
++  assert.match(el('liveStep').textContent,/Assessed only/);
++  assert.match(force(p),expected);
++  clear();turn([{...rows[0],line:line+1}]);blocked(p);
++  clear();turn(rows,{picks:[2]});turn(rows);blocked(p);
++  assert.match(el('liveStep').textContent,/Conflicting/);
++  clear();w.liveFrame(rows.slice(0,2),5,false,terms,gen);
++  assert.match(el('liveTitle').textContent,/^2 \/ 10/);blocked(p);
++  clear();w.liveFrame([],0,true,{},gen);blocked(p);
++  assert.equal(el('liveRows').innerHTML,'');
++  console.log('PASS R4',line,'both confirmed and unconfirmed paths, stale generations, 8/6/4/2/0 prior reads, line, conflict, R5 and results');
++}
++for(const t of [{},{picks:[-1]},{picks:[2]},{picks:[1,2]},{picks:[1],next:[999]}]){
++  const p=runPanel('.');
++  p.window.liveFrame(cards(),2,false,t);blocked(p);
++  if(t.picks){p.window.liveFrame(cards(),2,false,{picks:[1]});blocked(p);}
++}
++console.log('PASS no missing, unreadable, multiple, contradictory or changed-schedule authorization');
++// Current packaged scenarios only. Both controls, exact fractions and rounded display.
++// Existing test shell uses a Map for local storage. No game or input automation.
++for(const live of [true,false]){
++  const p=runPanel('.'),{el,run}=p;
++  const math=live?'liveMath':'ladderMath',ack=live?'confirmLive':'confirmOffers',step=live?'liveStep':'step';
++  const sheet=()=>{el(math).onclick();const html=el('sheet').innerHTML;el('sheet').close();return html;};
++  function display(over,n,verified,len=10,picks=[1],round=2,metric='H',guide=true){
++    el(ack).checked=verified;
++    el(live?'livePlan':'plan').value=guide?'guide':'other';
++    const items=cards().slice(0,len).map(({card})=>({card,exact:{over,n},rates:{H:over/n,Est:over/n}}));
++    run(`liveRound=${round}; livePicks=boardPicks=${JSON.stringify(picks)}; roundControl.value='${round}'; boardTerms=undefined;
++      liveLine=line=22.5; paused=false;
++      {const items=${JSON.stringify(items)};
++      showScenario(${live},Ladder.rank(items.map(i=>i.rates),'${metric}'),items)}`);
++    return sheet();
++  }
++  for(const [over,n,ev,diff,label] of [[3,5,'$6.00000','$0.25000 below cash','Favors cash'],[5,8,'$6.25000','equal gross values','Break-even'],[7,10,'$7.00000','$0.75000 above cash','Favors climb']]){
++    const html=display(over,n,true);
++    for(const needle of ['stepEquation','Break-even = $6.25 ÷ $10','62.5000%',ev,diff,'× $10','(1 − p) × $0',over+'/'+n,'calibrated odds','independent probability','pool prizes'])assert.ok(html.includes(needle),needle);
++    assert.ok(el(step).textContent.includes(label));
++  }
++  assert.match(display(8,13,true,10,[1],3),/61\.5385%/);
++  assert.match(display(3,5,true,10,[1],2,'Est'),/top Est rate/);
++  for(const args of [[3,5,false],[3,5,true,9],[3,5,true,1],[3,5,true,10,[]],[3,5,true,10,[-1,1]],[3,5,true,10,[1,2]],[3,5,true,10,[2]],[3,5,true,10,[2],1],[3,5,true,10,[1],2,'H',false]]){
++    const html=display(...args);
++    assert.doesNotMatch(el(step).textContent,/Favors|Break-even|[<>]/);
++    assert.doesNotMatch(html,/stepEquation|Current offers|62\.5000%|Test Alpha/);
++  }
++  console.log('PASS',math,'gross return, gap, threshold, H counts, Est label, exact tie, R3 unrounded, 9 gates');
++}
++{
++  const p=runPanel('.'),{window:w,el}=p;
++  w.liveFrame(cards(),2,false,{picks:[1]},0);
++  force(p);const old=el('liveMath').onclick;old();
++  assert.ok(el('sheet').open && el('sheet').innerHTML.includes('stepEquation'));
++  w.invalidateLive(1);
++  assert.equal(el('sheet').open,false);
++  old();assert.equal(el('sheet').open,false);
++  w.liveFrame(cards(),2,false,{picks:[1]},0);
++  old();assert.equal(el('sheet').open,false);
++  w.liveFrame(cards().slice(0,2),2,false,{picks:[1]},1);
++  old();assert.equal(el('sheet').open,false);
++  console.log('PASS accepted frame to confirmation to math to invalidation, old callback and publication suppressed');
++}
+diff --git a/checks/verify-offline.py b/checks/verify-offline.py
+--- a/checks/verify-offline.py
++++ b/checks/verify-offline.py
+@@ -20,25 +20,26 @@
+         if key:
+             assert key not in self.ids, key
+             self.ids.add(key)
+-base=Path('../ChalkLens-1.13.2')
++base=Path('../ChalkLens-1.13.3')
+ bundle=Path('build/ChalkLens.app')
+-package=Path('build/ChalkLens-1.13.3-21.zip')
+-assert sha(base/'checks/pin.sha256')=='871a6aa56d8aee44b6afb1b1afdc41f253d89cecbcad8171d668c47f9b5b26a1'
+-assert sha(base/'build/ChalkLens-1.13.2-20.zip')=='1f810b16a49e22e19077688acbaf0780110c7a34200e26bcff5c84660c8b3e09'
++package=Path('build/ChalkLens-1.13.4-22.zip')
++assert sha(base/'checks/pin.sha256')=='56efedb625cc4012a0156cda2ddd56095270b77df14966b34d49722eb40e14e1'
++assert sha(base/'build/ChalkLens-1.13.3-21.zip')=='58e4f65f209f2c131c106337fc79ef3c669d4ce82f1b2922f49ede1a1bcc3911'
+ prior=verify(base/bundle)
+ new=verify(bundle)
+ assert new.keys()==prior.keys()
+ changed=[p for p in new if prior[p]!=new[p]]
+-assert changed==['Contents/Info.plist','Contents/MacOS/ChalkLens','Contents/Resources/ChalkLens.html','Contents/_CodeSignature/CodeResources'],changed
++assert changed==['Contents/Info.plist','Contents/MacOS/ChalkLens','Contents/Resources/ChalkLens.html','Contents/Resources/Chalkboard.html','Contents/_CodeSignature/CodeResources'],changed
+ info=plistlib.loads((bundle/'Contents/Info.plist').read_bytes())
+-assert [info[k] for k in ('CFBundleIdentifier','CFBundleShortVersionString','CFBundleVersion')]==['design.minime.chalklens.workspace1133','1.13.3','21']
++assert [info[k] for k in ('CFBundleIdentifier','CFBundleShortVersionString','CFBundleVersion')]==['design.minime.chalklens.workspace1134','1.13.4','22']
+ print('Manifest keys match. Files changed including signature:',changed)
+ page=bundle/'Contents/Resources/ChalkLens.html'
+ ledger=archive(page)
+ assert ledger==archive(base/page)==Path('build/evaluations.json').read_bytes()
+-for f in ['model.cjs','journal.cjs','history.py','Scoring.swift','scenario.js','panel.js','Launcher.swift']:
++for f in ['model.cjs','journal.cjs','history.py','Scoring.swift','Launcher.swift','runs.js','SessionRuns.swift','ChalkboardWindow.swift']:
+     assert sha(base/'overlay'/f)==sha(Path('overlay')/f),f
+-print('Same model, scoring, journal, History helper, launcher/store, scenario and panel.js')
++assert (base/'overlay/review.js').read_text().replace("version:'1.13.3'", "version:'1.13.4'")==Path('overlay/review.js').read_text()
++print('Same model, scoring, journal, History helper, launcher/store, review.js apart from version, Runs and source verification')
+ print('Identical inline evaluation SHA-256',hashlib.sha256(ledger).hexdigest())
+ markup=Markup()
+ markup.feed(page.read_text())
+diff --git a/era_points.py b/era_points.py
+new file mode 100644
+--- /dev/null
++++ b/era_points.py
+@@ -0,0 +1,121 @@
++"""Descriptive NBA regular-season scoring by player ID and five-season era.
++
++Consume the same sealed 25-season league snapshot as on-demand lookup.
++Roster-only, matched, filtered and dated rows are never substitutes.
++"""
++from collections import defaultdict, Counter
++import gzip
++import hashlib
++import json
++import math
++from zipfile import ZipFile
++
++LEAGUE_SHA256 = 'eeb2dd30b7cd2d4129b27037dd8d7524d1061a9c85fdd65d807c5267bd926d41'
++
++
++def era_for(end):
++    if type(end) is not int or not 2001 <= end <= 2025:
++        raise ValueError('Outside the season archive')
++    return (end - 1) // 5 * 5
++
++
++def describe(scores):
++    if not scores or any(type(x) is not int or x < 0 for x in scores):
++        return None, None, None
++    n, total = len(scores), sum(scores)
++    # Integer sums preserve scoreless games and avoid rounding the mean.
++    sd = math.sqrt((n * sum(x*x for x in scores) - total*total) / (n*(n-1))) if n > 1 else None
++    return max(scores), min(scores), sd
++
++
++# Staged audit 578c558e…4eb3f, exceptions.csv + external.csv. The raw
++# snapshot stays intact for scoring. Only the descriptive sample is adjusted.
++DNP_CONFLICTS = {('0020400396', 922): ('2004-12-27',2520),
++                 ('0042100105', 202693): ('2022-04-26',0)}
++
++
++def build(root, db):
++    path = root / 'history/league.zip'
++    if hashlib.sha256(path.read_bytes()).hexdigest() != LEAGUE_SHA256:
++        raise ValueError('Unverified league snapshot')
++    tree = {s.split()[3]: s.split()[2] for s in (root/'history/league-tree.txt').read_text().splitlines()}
++    tracked = {(pid, gid): (year, score) for pid, gid, year, score in
++               db.execute("SELECT player_id,game_id,season_end,points FROM games WHERE phase='RS'")}
++    names = {(p['player_id'], p['era']): p['name'] for p in json.loads((root/'inputs/roster.json').read_text())}
++    roster = set(names)
++    po, withheld, po_conflicts, zero_clocks = Counter(), Counter(), Counter(), Counter()
++    conflicts = dict(DNP_CONFLICTS)
++    scores, counts = defaultdict(list), defaultdict(lambda: [0]*5)
++    db.execute("""CREATE TABLE points_coverage(season_end INTEGER PRIMARY KEY, games INTEGER,
++               appearances INTEGER, scoreless INTEGER, zero_clock INTEGER, unscored_schedule_ids TEXT,
++               git_blob TEXT, excluded_rs INTEGER, excluded_po INTEGER)""")
++    with ZipFile(path) as z:
++        if sorted(z.namelist()) != [f'{y}.json.gz' for y in range(2001, 2026)]:
++            raise ValueError('Incomplete or duplicate league seasons')
++        for year in range(2001, 2026):
++            era = era_for(year)
++            name = f'{year}.json.gz'
++            blob = z.read(name)
++            oid = hashlib.sha1(f'blob {len(blob)}\0'.encode() + blob).hexdigest()
++            if tree[name] != oid:
++                raise ValueError('Wrong season blob')
++            d = json.loads(gzip.decompress(blob))
++            if d['year'] != year or any(reason != 'unscored schedule row' for _, reason in d['issues']):
++                raise ValueError('Inconsistent season or box scores')
++            seen = set()
++            n = scoreless = zero = excluded = excluded_po = 0
++            for game in d['games']:
++                gid = game[0]
++                regular = gid[:3] == '002'
++                if gid[:3] not in ('002','004') or int(gid[3:5]) + 2001 != year or gid in seen:
++                    raise ValueError(f'Invalid season, phase or duplicate game {gid}')
++                seen.add(gid)
++                ids = set()
++                for side in game[-2:]:
++                    for pid, pts, seconds, _ in side:
++                        key = pid, era
++                        if pid in ids or type(pts) is not int or pts < 0:
++                            raise ValueError(f'Invalid points or duplicate appearance {pid} {gid}')
++                        ids.add(pid)
++                        conflict = conflicts.pop((gid,pid), None)
++                        if conflict and (conflict != (game[1], seconds) or pts != 0):
++                            raise ValueError('DNP flag no longer matches source row')
++                        names.setdefault(key, d['names'][str(pid)])
++                        if not regular:
++                            po[key] += 1
++                            if conflict:
++                                excluded_po += 1
++                                po_conflicts[key] += 1
++                            continue
++                        if key in roster and tracked.pop((pid,gid), None) != (year,pts):
++                            raise ValueError('Tracked log disagrees with league snapshot')
++                        n += 1
++                        scoreless += pts == 0
++                        zero += seconds == 0
++                        if conflict:
++                            excluded += 1
++                            withheld[key] += 1
++                            continue
++                        zero_clocks[key] += seconds == 0
++                        scores[key].append(pts)
++                        counts[key][year-era-1] += 1
++            db.execute('INSERT INTO points_coverage VALUES (?,?,?,?,?,?,?,?,?)',
++                       (year,sum(g.startswith('002') for g in seen),n,scoreless,zero,' '.join(x[0] for x in d['issues']),oid,excluded,excluded_po))
++    if conflicts or tracked or not roster.issubset(scores):
++        raise ValueError('Unreconciled tracked log')
++    db.execute("""CREATE TABLE era_points(player_id INTEGER, player TEXT, era INTEGER, games INTEGER,
++               total_points INTEGER, high INTEGER, low INTEGER, sample_sd REAL,
++               year1 INTEGER, year2 INTEGER, year3 INTEGER, year4 INTEGER, year5 INTEGER,
++               zero_clock INTEGER, excluded_rs INTEGER, excluded_po INTEGER, playoff_rows INTEGER,
++               PRIMARY KEY(player_id,era)) WITHOUT ROWID""")
++    for key in sorted(names):
++        pid, era = key
++        v = scores[key]
++        db.execute('INSERT INTO era_points VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
++                   (pid,names[key],era,len(v),sum(v) if v else None,*describe(v),*counts[key],
++                    zero_clocks[key],withheld[key],po_conflicts[key],po[key]))
++
++
++def payload(db):
++    rows = db.execute('SELECT * FROM era_points ORDER BY player_id,era').fetchall()
++    return json.dumps(rows, separators=(',', ':'), allow_nan=False).replace('<', r'\u003c')
+diff --git a/explorer.html b/explorer.html
+--- a/explorer.html
++++ b/explorer.html
+@@ -19,11 +19,21 @@
+ #players h1,#rounds h1{font-size:32px}
+ #detail{font-size:14px;margin-top:10px}
+ @media(max-width:620px){header nav{width:100%;justify-content:space-between}header button{padding:8px}header small{display:none}}
++#eraSummary{border-left:4px solid #125248;padding:12px 16px}
++#eraSummary strong{font-size:21px}
++#eraSummary p,#players .explain{font-size:13px;margin:6px 0}
++#eraFigures{display:flex;gap:12px 32px;flex-wrap:wrap;margin-top:8px}
++#eraFigures span{display:grid;gap:1px}
++#playerTotal{margin:0}
++#pages{margin:10px 0}
++#pages button{padding:5px 10px}
++#pages button:disabled{opacity:.5;cursor:default}
+ </style>
+ <section id="spoilers" style="max-width:540px;margin:10vh auto">
+ <h1>Historical results</h1>
+ <p>The game log and saved rounds include scores, revealed targets and later games. Opening the database will show these results.</p>
+ <button id="showDatabase">Show database and scores</button>
++<p role="status" id="loading" hidden>Loading local game records…</p>
+ </section>
+ <div id="database" hidden>
+ <header><b>Chalkboard &nbsp; / &nbsp; NBA</b><nav aria-label="Database views"><button data-view="players">Players</button><button data-view="games" aria-pressed="true">Game log</button><button data-view="rounds">Saved rounds</button></nav><small>LOCAL SNAPSHOT</small></header>
+@@ -31,14 +41,15 @@
+ <div id=stats></div>
+ <div id=players hidden>
+ <h1>Players by era</h1>
+-<p>All regular-season appearances. Select a name to check individual games and filter by hints.</p>
++<p>All player eras includes league summaries and playoff-only records. Select a linked name for a tracked game log. Games count regular-season appearances. Seasons shows how many years include an appearance.</p>
++<p class="explain" id="rosterExplain"></p>
+ <div class=row>
+ <label style="flex:2">Find a player<input type=search id=playerSearch placeholder="Player name or NBA ID"></label>
+ <label>Era<select id=eraFilter><option value="">All eras</option></select></label>
+-<label>Source<select id=sourceFilter><option value="">All tracked</option></select></label>
++<label>Source<select id=sourceFilter><option value="league">All player eras</option><option value="">All tracked</option><option value="other">League summaries only</option><option value="po">Playoffs only · no RS</option></select></label>
+ <label>Points line<input type=number min=0 max=150 step=0.5 value=17.5 id=rosterLine></label>
+ </div>
+-<p id=playerTotal></p>
++<div class=row id=pages><p id=playerTotal role=status></p><div><button id=previousPage>Previous</button> <button id=nextPage>Next</button></div></div>
+ <section class="scroll tablebox"><table><thead><tr id=rosterHead></tr></thead><tbody id=rosterRows></tbody></table></section>
+ </div>
+ <div id=rounds hidden>
+@@ -57,6 +68,12 @@
+ <div id=games>
+ <div class=row><h1 id=title>Opening game history…</h1><button id=save disabled>Export filtered CSV</button></div>
+ <p id=subtitle>Open this file in a current browser. All data stays on this device.</p>
++<section id=eraSummary aria-label="Era scoring">
++<b>Single-game points</b> · <span id=eraSample></span>
++<div id=eraFigures><span>High <strong id=eraHigh></strong></span><span>Low <strong id=eraLow></strong></span><span>Points SD <strong id=eraSD></strong></span><span>Mean <strong id=eraMean></strong></span></div>
++<p id=eraYears></p><p id=eraExplain></p>
++</section>
++<b>Filtered game sample</b>
+ <section><div class=row id=controls>
+ <label>Roster<select id=roster><option value="">All tracked</option><option>Observed card</option><option>Revealed game</option><option>Earlier research</option><option>Requested example</option></select></label>
+ <label style="flex:1.3">Find a player<input id=q type=search placeholder="Name or NBA ID"></label>
+@@ -83,11 +100,46 @@
+ <p>This roster separates observed cards, reveals without pre-round cards, earlier research and requested examples. Other potential scorers have no game logs in this database. The log uses home/away designations from the schedule, including neutral sites. Many early box scores, particularly in 2003–05, provide only whole minutes.</p></details>
+ </div>
+ </main></div>
++<script type=application/json id=eraPoints>ERA_POINTS_HERE</script>
+ <script type=application/json id=review>REVIEW_HERE</script>
+ <script>
+ const $=id=>document.getElementById(id), fmt=x=>Number.isFinite(x)?x.toFixed(2):'—'
+ const norm=x=>x.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+-const archive=JSON.parse($('review').textContent)
++let archive
++const points=new Map()
++const keyFor=(pid,e)=>pid+'/'+e
++const explain='hoopR NBA · Recorded regular-season games (RS) only. Includes scoreless games and flagged 0:00 rows. Excludes disputed DNPs, playoffs, play-ins and Cup finals. No hint or minutes filter. Lower points SD means scores varied less around this player’s own mean in this five-year sample. It does not by itself mean a higher scorer or a better pick. Sample SD = √[Σ(points − mean)² / (n − 1)] for n ≥ 2. Mean ± SD is descriptive and gives neither limits nor a prediction.'
++function readPoints(){
++ for(const entry of JSON.parse($('eraPoints').textContent)){
++  const [pid,name,e,n,total,high,low,sd]=entry,years=entry.slice(8,13)
++  const [zero,excluded,excludedPO,playoffs]=entry.slice(13)
++  if(n===0&&playoffs>0&&[high,low,sd,total].every(x=>x===null)&&years.every(x=>x===0)){
++   points.set(keyFor(pid,e),{pid,name,e,n,seasons:0,playoffs})
++   continue
++  }
++  if(!Number.isInteger(n)||n<1||years.length!==5||years.some(y=>!Number.isInteger(y)||y<0)||
++     years.reduce((a,b)=>a+b,0)!==n||![high,low,total].every(v=>Number.isInteger(v)&&v>=0)||
++     high<low||total<n*low||total>n*high||(n===1?sd!==null:!Number.isFinite(sd)||sd<0))continue
++  points.set(keyFor(pid,e),{pid,name,e,n,high,low,sd,mean:total/n,years,zero,excluded,excludedPO,playoffs,seasons:years.filter(Boolean).length})
++ }
++ $('rosterExplain').textContent=$('eraExplain').textContent=explain
++}
++function flags(p){
++ if(!p)return 'Unavailable'
++ if(!p.n)return 'No RS games · '+p.playoffs+' playoff rows'
++ return [p.excluded?'Partial · '+p.n+' of '+(p.n+p.excluded)+' RS rows · disputed DNP excluded':'',
++   p.excludedPO?'Disputed DNP in playoffs only':'',p.zero?p.zero+' at 0:00 included':''].filter(Boolean).join(' · ')||'—'
++}
++function drawEra(x){
++ const row=x&&points.get(keyFor(x[0],x[2])), p=row&&row.n&&row.n===x[3]?row:null
++ $('eraSummary').hidden=!x
++ $('eraSample').textContent=p?eraLabel(p.e)+' · '+p.n+' games · '+p.seasons+'/5 seasons played · unfiltered':'Era sample unavailable'
++ $('eraYears').textContent=p?'Games by season ending '+p.years.map((n,i)=>(p.e+i+1)+' ('+n+')').join(' · ')+(flags(p)==='—'?'':' · '+flags(p)):''
++ $('eraHigh').textContent=p?.high??'Unavailable'
++ $('eraLow').textContent=p?.low??'Unavailable'
++ $('eraSD').textContent=p?.sd!=null?fmt(p.sd):'Unavailable'
++ $('eraMean').textContent=p?fmt(p.mean):'Unavailable'
++}
+ const eraLabel=e=>e?e+'–'+(e+5):'—'
+ const count=n=>n.toLocaleString('en-US')
+ function switchView(id){
+@@ -126,35 +178,57 @@
+  td.append(b)
+  return td
+ }
+-let sortBy=0,ascending=true
+-const columns=['Player','Era','Games','PPG','Over','Under','Push','Over %','Source']
++let sortBy=0,ascending=true,page=0
++const pageSize=100
++const columns=['Player · NBA ID','Era','Games','Seasons','PPG','High','Low','Points SD','Sample notes','Over','Under','Push','Over %','Source']
+ function drawRoster(){
+  const query=norm($('playerSearch').value.trim()),era=$('eraFilter').value,source=$('sourceFilter').value
+  const line=$('rosterLine').valueAsNumber,valid=Number.isFinite(line)&&$('rosterLine').checkValidity()
+- const values=[]
++ const values=[],tracked=new Set()
++ const matches=(pid,name,e)=>(!era||+era===e)&&norm(name+' '+pid).includes(query)
+  for(const [pid,name,e,n,ppg,src,games] of all){
+-  if((era&&+era!==e)||(source&&source!==src)||!norm(name+' '+pid).includes(query))continue
++  const key=keyFor(pid,e)
++  tracked.add(key)
++  if((source&&source!=='league'&&source!==src)||!matches(pid,name,e))continue
++  const row=points.get(key),p=row?.n===n?row:null
+   let hits=0,ties=0
+   for(const g of games)if(g[11][2]==='2'){hits+=g[3]>line;ties+=g[3]===line}
+-  values.push([name,e,n,ppg,hits,n-hits-ties,ties,100*hits/n,src,pid])
+- }
+- const compare=(a,b)=>typeof a==='string'?a.localeCompare(b):a-b
+- values.sort((a,b)=>(ascending?1:-1)*compare(a[sortBy],b[sortBy])||a[0].localeCompare(b[0]))
+- $('playerTotal').textContent=valid?values.length+' player eras · Select a column to sort':'Enter a whole or half point from 0 to 150.'
++  values.push([name,e,n,p?.seasons,p?.mean??ppg,p?.high,p?.low,p?.sd,flags(p),hits,n-hits-ties,ties,100*hits/n,src,pid])
++ }
++ if(source==='league'||source==='other'||source==='po'){
++  for(const [key,p] of points){
++   if((source==='po'&&p.n)||tracked.has(key)||!matches(p.pid,p.name,p.e))continue
++   values.push([p.name,p.e,p.n,p.seasons,p.mean,p.high,p.low,p.sd,flags(p),null,null,null,null,p.n?'League summary':'Playoffs only',p.pid])
++  }
++ }
++ function compare(a,b){
++  const x=a[sortBy],y=b[sortBy]
++  if(x==null||y==null)return Number(x==null)-Number(y==null)
++  return (ascending?1:-1)*(typeof x==='string'?x.localeCompare(y):x-y)
++ }
++ values.sort((a,b)=>compare(a,b)||a[0].localeCompare(b[0])||a[1]-b[1])
++ page=Math.min(page,Math.max(0,Math.ceil(values.length/pageSize)-1))
++ const first=page*pageSize,last=Math.min(values.length,first+pageSize)
++ $('playerTotal').textContent=(values.length?(first+1)+'–'+last+' of ':'')+values.length+' player eras · '+(valid?'Line counts apply to tracked logs only':'Enter a whole or half point from 0 to 150.')
++ $('previousPage').disabled=!page
++ $('nextPage').disabled=last===values.length
+  $('rosterHead').replaceChildren()
+  columns.forEach((name,i)=>{
+    const th=document.createElement('th'),b=document.createElement('button')
+    b.textContent=name+(i===sortBy?(ascending?' ↑':' ↓'):'')
+-   b.onclick=()=>{ascending=sortBy===i?!ascending:i<2;sortBy=i;drawRoster()}
++   b.onclick=()=>{ascending=sortBy===i?!ascending:i<2;sortBy=i;page=0;drawRoster()}
+    th.append(b);$('rosterHead').append(th)
+  })
+  $('rosterRows').replaceChildren()
+- for(const [name,e,n,ppg,hits,misses,ties,pct,src,pid] of values){
++ for(const [name,e,n,seasons,ppg,high,low,sd,notes,hits,misses,ties,pct,src,pid] of values.slice(first,last)){
+   const row=$('rosterRows').insertRow()
+-  addCell(row,name,valid?()=>showGames(pid,e,line):null)
+-  for(const v of [eraLabel(e),n,fmt(ppg),...(valid?[hits,misses,ties,pct.toFixed(1)+'%']:['—','—','—','—']),src])addCell(row,v)
+- }
+-}
++  addCell(row,name+' · '+pid,valid&&hits!=null?()=>showGames(pid,e,line):null)
++  for(const v of [eraLabel(e),n,seasons==null?'Unavailable':seasons+'/5',n?fmt(ppg):'Unavailable',high??'Unavailable',low??'Unavailable',
++     sd==null?'Unavailable':fmt(sd),notes,...(valid&&hits!=null?[hits,misses,ties,pct.toFixed(1)+'%']:['—','—','—','—']),src])addCell(row,v)
++ }
++}
++$('previousPage').onclick=()=>{if(page)page--;drawRoster()}
++$('nextPage').onclick=()=>{page++;drawRoster()}
+ function drawRecords(){
+  const kind=$('logKind').value,q=norm($('logQuery').value.trim()),r=+$('roundFilter').value
+  const records=archive.records.filter(g=>($('logScope').value==='all'||g.playtest)&&(!r||r===g.round)&&
+@@ -183,7 +257,7 @@
+  }
+ }
+ for(const id of ['logScope','logKind','roundFilter','logQuery'])$(id).oninput=drawRecords
+-for(const id of ['playerSearch','eraFilter','sourceFilter','rosterLine'])$(id).oninput=drawRoster
++for(const id of ['playerSearch','eraFilter','sourceFilter','rosterLine'])$(id).oninput=()=>{page=0;drawRoster()}
+ const fields=['Date','Team','Opp','PTS','Time','Est. pace','Opp DRtg','Pace','Defense','Minutes','Finish','Game ID','Site','FGM','FGA','3PM','3PA','FTM','FTA']
+ let all=[],filtered=[],order=0,direction=-1
+ function options(){
+@@ -205,10 +279,11 @@
+ }
+ function draw(){
+  const x=all[$('pick').value], s=$('sample').value
++ drawEra(x)
+  if(s==='six')$('phase').value='2'
+  $('phase').disabled=s==='six'
+  $('title').textContent=x?x[1]+'  /  '+x[2]+'–'+(x[2]+5):'No matching player'
+- $('subtitle').textContent=x?'NBA ID '+x[0]+'   ·   '+x[3]+' regular-season appearances   ·   '+fmt(x[4])+' era PPG   ·   '+x[5]:'Clear the player search to start over.'
++ $('subtitle').textContent=x?'NBA ID '+x[0]+'   ·   '+x[3]+' regular-season appearances   ·   '+fmt(points.get(keyFor(x[0],x[2]))?.mean??x[4])+' era PPG   ·   '+x[5]:'Clear the player search to start over.'
+  filtered=(x?.[6]||[]).filter(r=>{
+  const status=r[10], season=2001+Number(r[11].slice(3,5))
+  return (!$('opp').value||r[2]===$('opp').value)&&(!$('phase').value||r[11][2]===$('phase').value)&&(!$('year').value||season===+$('year').value)&&
+@@ -248,7 +323,7 @@
+   const tr=$('groups').insertRow(),g=values.length,o=values.filter(v=>v>line).length,t=values.filter(v=>v===line).length
+   for(const v of [key,g,fmt(values.reduce((a,b)=>a+b,0)/g),valid?o:'—',valid?g-o-t:'—',valid?t:'—',pct(o,g)])tr.insertCell().textContent=v
+  }
+- $('metrics').innerHTML=['Over %','Games','Mean PTS','Median PTS','Sample SD','Range'].map((k,i)=>'<div><small>'+k+'</small><strong>'+[pct(over,n),n,fmt(avg),fmt(med),fmt(sd),n?p[0]+'–'+p[n-1]:'—'][i]+'</strong></div>').join('')
++ $('metrics').innerHTML=['Over %','Games','Mean PTS','Median PTS','Filtered SD','Range'].map((k,i)=>'<div><small>'+k+'</small><strong>'+[pct(over,n),n,fmt(avg),fmt(med),fmt(sd),n?p[0]+'–'+p[n-1]:'—'][i]+'</strong></div>').join('')
+  const bins=Array(Math.max(10,Math.floor((p.at(-1)||0)/5)+1)).fill(0)
+  p.forEach(v=>bins[Math.floor(v/5)]++)
+  $('bars').innerHTML=bins.map((b,i)=>'<div class=col>'+b+'<div class=bar style="height:'+b*76/Math.max(1,...bins)+'px"></div>'+5*i+'–'+(5*i+4)+'</div>').join('')
+@@ -276,20 +351,30 @@
+ for(let k of ['phase','sample','year','pace','def','mins','opp'])$(k).onchange=draw
+ $('reset').onclick=()=>{for(let k of ['phase','sample','year','pace','def','mins','opp'])$(k).selectedIndex=0;$('sample').value='all';draw()}
+ async function loadData(){
+- const bytes=Uint8Array.from(atob('PAYLOAD_HERE'),c=>c.charCodeAt(0))
++ const raw=atob('PAYLOAD_HERE')
++ const bytes=new Uint8Array(raw.length)
++ for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i)
+  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
+  all=await new Response(stream).json()
++ archive=JSON.parse($('review').textContent)
++ readPoints()
+  all.sort((a,b)=>a[1].localeCompare(b[1])||a[2]-b[2])
+  for(const e of [...new Set(all.map(p=>p[2]))].sort())$('eraFilter').add(new Option(eraLabel(e),e))
+  for(const src of new Set(all.map(p=>p[5])))$('sourceFilter').add(new Option(src,src))
+  for(let i=1;i<=8;i++)$('roundFilter').add(new Option('Round '+i,i))
+- $('stats').textContent=count(new Set(all.map(p=>p[0])).size)+' players  ·  '+all.length+' player eras  ·  '+count(archive.games)+' NBA games  ·  '+count(all.reduce((s,p)=>s+p[6].length,0))+' appearances'
++ $('stats').textContent=count(new Set(all.map(p=>p[0])).size)+' tracked players  ·  '+all.length+' tracked eras  ·  '+count(archive.games)+' NBA games  ·  '+count(all.reduce((s,p)=>s+p[6].length,0))+' tracked appearances · '+count(points.size)+' player eras in Players'
+  if(all.some(p=>p[0]===203081&&p[2]===2015))showGames(203081,2015,17.5,'Med','Weak','High')
+  else options()
+ }
+-$('showDatabase').onclick=()=>{
+- $('spoilers').hidden=true
+- $('database').hidden=false
+- loadData().catch(e=>{$('title').textContent='Could not load data';$('subtitle').textContent=String(e)})
++$('showDatabase').onclick=async()=>{
++ $('showDatabase').disabled=true
++ $('loading').hidden=false
++ try{
++  await loadData()
++  $('spoilers').hidden=true
++  $('database').hidden=false
++ }catch(e){
++  $('loading').textContent='Could not open local game records. Close and reopen Database. '+String(e)
++ }
+ }
+ </script></html>
+diff --git a/overlay/DatabaseWindow.swift b/overlay/DatabaseWindow.swift
+--- a/overlay/DatabaseWindow.swift
++++ b/overlay/DatabaseWindow.swift
+@@ -11,6 +11,8 @@
+     private let page = Bundle.main.resourceURL!
+         .appendingPathComponent("Chalkboard.html")
+     private var modified: Date?
++    private var loading: WKNavigation?
++    private let status = NSTextField(wrappingLabelWithString: "Opening local database…")
+ 
+     override init() {
+         let config = WKWebViewConfiguration()
+@@ -23,7 +25,20 @@
+                           backing: .buffered, defer: false)
+         super.init()
+         view.navigationDelegate = self
+-        window.contentView = view
++        let host = NSView(frame: NSRect(origin: .zero, size: size))
++        view.frame = host.bounds
++        view.autoresizingMask = [.width, .height]
++        host.addSubview(view)
++        status.translatesAutoresizingMaskIntoConstraints = false
++        status.alignment = .center
++        status.font = .systemFont(ofSize: 16, weight: .medium)
++        host.addSubview(status)
++        NSLayoutConstraint.activate([
++            status.centerXAnchor.constraint(equalTo: host.centerXAnchor),
++            status.centerYAnchor.constraint(equalTo: host.centerYAnchor),
++            status.widthAnchor.constraint(lessThanOrEqualTo: host.widthAnchor, multiplier: 0.85)
++        ])
++        window.contentView = host
+         window.isReleasedWhenClosed = false
+         window.title = "Chalkboard · Database"
+         window.minSize = NSSize(width: 420, height: 360)
+@@ -43,11 +58,36 @@
+         }
+         if date != modified || view.url == nil {
+             modified = date
+-            view.loadFileURL(page, allowingReadAccessTo: page)
++            status.stringValue = "Opening local database…"
++            status.isHidden = false
++            view.isHidden = true
++            loading = view.loadFileURL(page, allowingReadAccessTo: page)
++            if loading == nil { unavailable() }
+         }
+         window.makeKeyAndOrderFront(nil)
+         NSApp.activate(ignoringOtherApps: true)
+     }
++
++    private func unavailable() {
++        modified = nil
++        loading = nil
++        view.isHidden = true
++        status.stringValue = "Database unavailable. Reopen Database to retry."
++        status.isHidden = false
++    }
++    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
++        guard let loading, loading === navigation else { return }
++        self.loading = nil
++        view.isHidden = false
++        status.isHidden = true
++    }
++    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
++        if let loading, loading === navigation { unavailable() }
++    }
++    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
++        if let loading, loading === navigation { unavailable() }
++    }
++    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { unavailable() }
+ 
+     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+                  decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+diff --git a/overlay/Info.plist b/overlay/Info.plist
+--- a/overlay/Info.plist
++++ b/overlay/Info.plist
+@@ -1,13 +1,13 @@
+ <?xml version="1.0" encoding="UTF-8"?>
+ <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd">
+ <plist version="1.0"><dict>
+-  <key>CFBundleIdentifier</key><string>design.minime.chalklens.workspace1133</string>
+-  <key>CFBundleName</key><string>Chalk Lens 1.13.3</string>
+-  <key>CFBundleDisplayName</key><string>Chalk Lens 1.13.3</string>
++  <key>CFBundleIdentifier</key><string>design.minime.chalklens.workspace1134</string>
++  <key>CFBundleName</key><string>Chalk Lens 1.13.4</string>
++  <key>CFBundleDisplayName</key><string>Chalk Lens 1.13.4</string>
+   <key>CFBundleExecutable</key><string>ChalkLens</string>
+   <key>CFBundlePackageType</key><string>APPL</string>
+-  <key>CFBundleVersion</key><string>21</string>
+-  <key>CFBundleShortVersionString</key><string>1.13.3</string>
++  <key>CFBundleVersion</key><string>22</string>
++  <key>CFBundleShortVersionString</key><string>1.13.4</string>
+   <key>LSMinimumSystemVersion</key><string>14.0</string>
+   <key>NSHighResolutionCapable</key><true/>
+   <key>NSScreenCaptureUsageDescription</key><string>Read the area you select on this Mac. The optional live overlay reads only Chalkboard. Lens does not retain screenshots or record audio.</string>
+diff --git a/overlay/LadderCheck.swift b/overlay/LadderCheck.swift
+--- a/overlay/LadderCheck.swift
++++ b/overlay/LadderCheck.swift
+@@ -91,8 +91,8 @@
+           check(innerWidth===356,'production board size');
+           window.testOffer='Round 2\nLine 22.5\nCASH OUT 1.25X\nSELECT A PLAYER\nNext payout 2X\nAl Harrington 2005-10 Med Avg High';
+           window.lensResult({text:testOffer});
+-          check(line===22.5 && $('step').innerText.includes('Incomplete · top H 60.0% < 62.5%'),$('step').innerText);
+-          check($('basis').innerText.includes('$6.25 / $10'),'gross');
++          check(line===22.5 && $('step').innerText.includes('Incomplete · H 1/10 · no comparison'),$('step').innerText);
++          check(!$('basis').innerText.includes('$6.25 / $10'),'partial gross comparison withheld');
+           click('dismiss');
+         """#)
+         try await snapshot("partial")
+@@ -106,8 +106,8 @@
+         try await snapshot("within-five")
+         try await js("""
+           click('ladderMath');
+-          check($('sheet').innerText.includes('53.5%')&&$('sheet').innerText.includes('62.5000%')&&
+-            $('sheet').innerText.includes('Al Harrington')&&$('sheet').innerText.includes('60.0000% · Below'),'offer detail');
++          check(!$('stepEquation')&&!$('sheet').innerText.includes('Al Harrington')&&
++            $('sheet').innerText.includes('no comparison'),'incomplete math withheld');
+         """)
+         try await snapshot("one-step")
+         try await js("""
+@@ -194,7 +194,7 @@
+             return {card,line:22.5,...r.exact,estimate:r.assessment.rate};
+           });
+           window.liveFrame(fakeRows,2,false,\(json));
+-          check($('liveStep').innerText.includes('Incomplete · top H 60.0% < 62.5%')&&
++          check($('liveStep').innerText.includes('Incomplete · H 1/10 · no comparison')&&
+             noVerdict('liveStep')&&$('confirmLiveLabel').hidden,'1/10 live');
+         """)
+         try await snapshot("free-live")
+@@ -211,6 +211,10 @@
+           check(noVerdict('liveStep')&&!$('confirmLiveLabel').hidden,'10 current offers remain conditional');
+           click('confirmLive');
+           check($('liveStep').innerText.includes('Favors cash · top H 60.0% < 62.5%'),$('liveStep').innerText);
++          click('liveMath');
++          check($('stepEquation').innerText.includes('62.5000%')&&$('stepEquation').innerText.includes('$6.00000')&&
++            $('sheet').innerText.includes('Al Harrington')&&$('sheet').innerText.includes('60.0000% · Below'),'confirmed step math');
++          click('close');
+         """#)
+         try await snapshot("confirmed")
+         try await js("""
+diff --git a/overlay/Lens.swift b/overlay/Lens.swift
+--- a/overlay/Lens.swift
++++ b/overlay/Lens.swift
+@@ -529,11 +529,22 @@
+     private func invalidateFrame() {
+         frameGeneration+=1
+         let generation=frameGeneration,key=session
++        LiveTrace.active?.note("clear gen=\(generation) visible=\(window.isVisible)")
+         if readingCover==nil,window.isVisible {
+             let cover=NSView(frame:web.bounds)
+             cover.autoresizingMask=[.width,.height]
+             cover.wantsLayer=true
+             cover.layer?.backgroundColor=NSColor(srgbRed:0.07,green:0.09,blue:0.12,alpha:1).cgColor
++            // Never expose the previous calculation while WebKit is clearing.
++            // An opaque, empty cover looked like a failed panel on slow reads.
++            let status=NSTextField(labelWithString:"Reading Chalkboard…")
++            status.font = .systemFont(ofSize:14,weight:.medium)
++            status.textColor = .labelColor
++            status.sizeToFit()
++            status.setFrameOrigin(NSPoint(x:(cover.bounds.width-status.frame.width)/2,
++                                          y:(cover.bounds.height-status.frame.height)/2))
++            status.autoresizingMask=[.minXMargin,.maxXMargin,.minYMargin,.maxYMargin]
++            cover.addSubview(status)
+             web.addSubview(cover)
+             readingCover=cover
+         }
+@@ -545,6 +556,7 @@
+                 guard case .success=result else {self.finishOverlay("Capture changed. Reconnect to rescan.");return}
+                 self.readingCover?.removeFromSuperview()
+                 self.readingCover=nil
++                LiveTrace.active?.note("clear acknowledged gen=\(generation)")
+         }
+     }
+ 
+@@ -558,6 +570,7 @@
+     }
+ 
+     private func interruptRuns() {
++        LiveTrace.active?.note("source interrupted")
+         let revision=runs.state.revision
+         runs.interrupt()
+         if runs.state.revision != revision {sendRuns()}
+@@ -573,8 +586,13 @@
+             web.evaluateJavaScript("window.liveFrame([],0,true)")
+             return
+         }
++        let terms=Reader.terms(in:boxes)
++        if let trace=LiveTrace.active {
++            let counts=Set(terms["picks"] ?? []).sorted().map{String(Int($0))}.joined(separator:",")
++            trace.note("publish gen=\(frameGeneration) marked=\(!marks.isEmpty) clock=\(Reader.clock(in:boxes) != nil) picks=[\(counts)] retry=\(boxes.last?["priorTerms"] != nil)")
++        }
+         web.callAsyncJavaScript("window.liveFrame(rows,number,reset,terms,generation)",
+-            arguments:["generation":frameGeneration,"rows":rows,"number":round,"reset":reset,"terms":Reader.terms(in:boxes)],
++            arguments:["generation":frameGeneration,"rows":rows,"number":round,"reset":reset,"terms":terms],
+             in:nil,in:.page,completionHandler:nil)
+     }
+ 
+diff --git a/overlay/Overlay.swift b/overlay/Overlay.swift
+--- a/overlay/Overlay.swift
++++ b/overlay/Overlay.swift
+@@ -219,6 +219,23 @@
+     }
+ }
+ 
++// Opt-in local QA only. Fixed event categories, never pixels, OCR strings,
++// identities or evaluations. No files. Keep I/O off the capture and main queues.
++final class LiveTrace {
++    static let active:LiveTrace? = CommandLine.arguments.contains("--lens-live-trace") ? LiveTrace():nil
++    private let lock=NSLock()
++    private let writer=DispatchQueue(label:"design.minime.chalklens.trace")
++    private var remaining=180
++    func note(_ tag:String) {
++        lock.withLock {
++            guard remaining>0 else {return}
++            remaining-=1
++            let line="Lens \(DispatchTime.now().uptimeNanoseconds/1_000_000)ms \(tag)\n"
++            writer.async {try? FileHandle.standardError.write(contentsOf:Data(line.utf8))}
++        }
++    }
++}
++
+ // The stream supplies pixels from one application window, with no audio.
+ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate {
+     let queue = DispatchQueue(label:"design.minime.chalklens.video",qos:.userInitiated)
+@@ -238,15 +255,13 @@
+     // previously masked corner also contained instructions and prices.
+     private var clock:CGRect?
+     func setClock(_ boxes:[[String:Any]],token:Int) {
+-        let clocks=boxes.compactMap { box -> CGRect? in
+-            guard let t=box["t"] as? String,t.wholeMatch(of:#/[0-9]{2}:[0-5][0-9]/#) != nil,
+-                  let x=box["x"] as? CGFloat,let y=box["y"] as? CGFloat,
+-                  let w=box["w"] as? CGFloat,let h=box["h"] as? CGFloat,
+-                  x>=0.68,y>=0,y+h<=0.18,w>0,w<=0.22,h>0,h<=0.09 else {return nil}
+-            return CGRect(x:x*CGFloat(Self.width),y:y*CGFloat(Self.height),
+-                          width:w*CGFloat(Self.width),height:h*CGFloat(Self.height)).insetBy(dx:-2,dy:-2)
+-        }
+-        lock.withLock {if token==serial {clock=clocks.count==1 ? clocks[0]:nil}}
++        let timer=Reader.clock(in:boxes).map { match in
++            let box=match.rect
++            return CGRect(x:box.minX*CGFloat(Self.width),y:box.minY*CGFloat(Self.height),
++                          width:box.width*CGFloat(Self.width),height:box.height*CGFloat(Self.height))
++                .insetBy(dx:-2,dy:-2)
++        }
++        lock.withLock {if token==serial {clock=timer}}
+     }
+     private static func sameBoard(_ pixels:[UInt8], _ reference:[UInt8],clock:CGRect?) -> Bool {
+         guard pixels.count == reference.count else {return false}
+@@ -330,8 +345,17 @@
+         previousPixel=now
+         received(now)
+         let timer=lock.withLock {clock}
+-        if size==previousSize && Self.sameBoard(thumb,previous,clock:timer) {return}
++        if size==previousSize && Self.sameBoard(thumb,previous,clock:timer) {
++            if let trace=LiveTrace.active,timer != nil,!Self.sameBoard(thumb,previous,clock:nil) {
++                trace.note("clock-only suppressed token=\(stamp)")
++            }
++            return
++        }
+         let token=advance()
++        if let trace=LiveTrace.active {
++            let reason=previous.isEmpty ? "start/gap" : (size==previousSize ? "pixels":"resize")
++            trace.note("change token=\(token) reason=\(reason) clockMask=\(timer != nil)")
++        }
+         // A captured CGImage may still reference a reusable stream surface.
+         // Detach changed frames before passing them to the slower Vision queue.
+         guard let context=CGContext(data:nil,width:image.width,height:image.height,
+diff --git a/overlay/PanelCheck.swift b/overlay/PanelCheck.swift
+--- a/overlay/PanelCheck.swift
++++ b/overlay/PanelCheck.swift
+@@ -50,8 +50,8 @@
+             try buffer.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:output+name+".png"))
+         }
+         try await run("""
+-          window.configureLens('1.13.3',true,true);
+-          check($('version').textContent.includes('1.13.3'),'version');
++          window.configureLens('1.13.4',true,true);
++          check($('version').textContent.includes('1.13.4'),'version');
+         """)
+         view.frame.size=CGSize(width:358,height:700)
+         try await run("""
+diff --git a/overlay/README.md b/overlay/README.md
+--- a/overlay/README.md
++++ b/overlay/README.md
+@@ -1,4 +1,4 @@
+-# Chalk Lens 1.13.3
++# Chalk Lens 1.13.4
+ 
+ [Matched shooting, data provenance, formula and holdout results](SHOOTING.md) explains the experimental estimate. The exact historical count remains primary.
+ 
+@@ -12,11 +12,17 @@
+ 
+ The list survives stopping Live, Reset and reloading the Lens window. Quitting Lens clears the list. Saved evaluations use their existing separate History store. Preview, opened images, pastes, area captures and History do not add runs. See [the candidate notes](../CANDIDATE.md) for coverage and limits.
+ 
++## Era points
++
++Open an undated player detail and expand **Era points** to see scores. In **Database**, choose **Show database and scores** and then **Players**. Search by name or NBA ID. Choose **Playoffs only** under Source to see the three eras without regular-season data. The game log has a separate unfiltered era summary above its filters.
++
++For a 2015–2020 window the five season ends are 2016 through 2020. High and low are single-game points in the included regular-season rows. The sample SD is √[Σ(points − mean)² / (n − 1)] and requires two games. A lower SD means less variation around that player’s own mean. It does not establish higher scoring, a better pick or an upper or lower bound. These measures have no effect on H or Est. See the [coverage notes](../CANDIDATE.md) for exceptions.
++
+ ## Compare the offers
+ 
+ ★ marks the highest displayed rate and ◆ marks the other players within five percentage points, inclusive. H uses matched history. Switch to Est to compare only experimental estimates. The two bases never substitute for each other.
+ 
+-Read the banked rung on the left of the arrow and the offered board on the right. Choose **Unknown** for a different or unverified payout schedule. Open **ⓘ** for the exact payout ratio, individual comparisons, model assumptions and exclusions. The one-step comparison covers ladder payouts only. Neither rate is validated draw odds.
++Read the banked rung on the left of the arrow and the offered board on the right. Choose **Unknown** for a different or unverified payout schedule. Open **Math** for assumptions and exclusions. After confirming ten current and eligible offers, it also shows the cash value, the one-step return under an assumed rate, the difference and the break-even ratio. Incomplete reads withhold that comparison. The one-step comparison covers ladder payouts only. Neither rate is validated draw odds.
+ 
+ After R1 include the pick instruction in a capture. “Make 1 pick” and “Select a player” are supported. A missing instruction requires a rescan. Unclear, conflicting and multi-pick requirements suppress the comparison. Start a new board if a conflicting reading was wrong. An entirely hand-entered board retains the labeled guide assumption.
+ 
+diff --git a/overlay/Reader.swift b/overlay/Reader.swift
+--- a/overlay/Reader.swift
++++ b/overlay/Reader.swift
+@@ -26,6 +26,71 @@
+         let numbers=Set(matches.compactMap {Int($0.1)})
+         guard matches.count==labels.count,numbers.count==1,let n=numbers.first else {return .ambiguous}
+         return .known(n)
++    }
++
++    private static func bounds(_ box:[String:Any]) -> CGRect? {
++        guard let x=box["x"] as? CGFloat, let y=box["y"] as? CGFloat,
++              let w=box["w"] as? CGFloat, let h=box["h"] as? CGFloat,
++              x>=0, y>=0, w>0, h>0, x+w<=1, y+h<=1 else {return nil}
++        return CGRect(x:x,y:y,width:w,height:h)
++    }
++
++    // Vision may return a single M:SS or MM:SS box, or split at the colon.
++    // The mask and pick parser must agree on exactly which boxes are a timer.
++    static func clock(in boxes:[[String:Any]]) -> (rect:CGRect, indices:Range<Int>)? {
++        var match:(rect:CGRect, indices:Range<Int>)?
++        let text=boxes.map { ($0["t"] as? String ?? "").trimmingCharacters(in:.whitespacesAndNewlines) }
++        for i in boxes.indices {
++            guard text[i].wholeMatch(of:#/[0-9]{1,2}(?:\s*:\s*(?:[0-5][0-9])?)?/#) != nil,
++                  var rect=bounds(boxes[i]),rect.minX>=0.68,rect.maxY<=0.18 else {continue}
++            var token=text[i]
++            for j in i..<min(i+3,boxes.count) {
++                if j>i {
++                    guard let next=bounds(boxes[j]), next.minX>=rect.maxX-0.002,
++                          next.minX-rect.maxX<=rect.height*0.55,
++                          abs(next.midY-rect.midY)<=rect.height*0.30 else {break}
++                    rect=rect.union(next)
++                    token+=" "+text[j]
++                }
++                guard rect.width<=0.22,rect.height<=0.09,rect.maxY<=0.18 else {break}
++                if token.wholeMatch(of:#/[0-9]{1,2}\s*:\s*[0-5][0-9]/#) != nil {
++                    guard match==nil else {return nil}
++                    match=(rect,i..<(j+1))
++                    break
++                }
++            }
++        }
++        guard let match else {return nil}
++        // Two samples of antialiasing margin, as in build 21. Never cover
++        // a second OCR field, even at the edge of the clock.
++        let padded=match.rect.insetBy(dx:-2.0/216,dy:-2.0/360)
++        for i in boxes.indices where !match.indices.contains(i) {
++            if let other=bounds(boxes[i]),padded.intersects(other) {return nil}
++        }
++        return match
++    }
++
++    // Recognition order need not match screen order. A clock or the decimal
++    // in a labelled card average can land immediately after "Make 1 pick".
++    // Do not drop arbitrary digits, other boxes, or the rest of a sentence.
++    private static func instructionText(_ boxes:[[String:Any]]) -> String {
++        var words=boxes.map { ($0["t"] as? String ?? "").lowercased().trimmingCharacters(in:.whitespacesAndNewlines) }
++        if let timer=clock(in:boxes) {
++            for i in timer.indices {words[i]=""}
++        }
++        for i in boxes.indices {
++            guard let r=bounds(boxes[i]),r.minY>=0.18 else {continue}
++            if words[i].wholeMatch(of:#/[0-5]?[0-9][.,][0-9]\s+avg\.?\s*ppg/#) != nil {
++                words[i]=""
++            } else if words[i].wholeMatch(of:#/[0-5]?[0-9][.,][0-9]/#) != nil,
++                      i+1<words.count,words[i+1].wholeMatch(of:#/avg\.?\s*ppg/#) != nil,
++                      let label=bounds(boxes[i+1]),label.minY>=r.midY,
++                      label.minY-r.maxY<=r.height, label.minX<=r.midX, r.midX<=label.maxX {
++                words[i]=""
++                words[i+1]=""
++            }
++        }
++        return words.joined(separator:" ")
+     }
+ 
+     // Only labelled numbers cross the bridge. An unreadable cash or
+@@ -42,7 +107,7 @@
+             let v=Double(m.1) ?? -1
+             out["next",default:[]].append(v.isFinite ? v : -1)
+         }
+-        let evidence=pickEvidence(in:text,entry:round(in:boxes) == .known(1))
++        let evidence=pickEvidence(in:instructionText(boxes),entry:round(in:boxes) == .known(1))
+         if !evidence.picks.isEmpty {out["picks"]=evidence.picks}
+         if !evidence.remaining.isEmpty {out["remaining"]=evidence.remaining}
+         if let prior=boxes.last?["priorTerms"] as? [String:[Double]] {
+diff --git a/overlay/SHOOTING.md b/overlay/SHOOTING.md
+--- a/overlay/SHOOTING.md
++++ b/overlay/SHOOTING.md
+@@ -1,4 +1,4 @@
+-# Matched shooting in Lens 1.13.3
++# Matched shooting in Lens 1.13.4
+ 
+ **Use the historical count as the primary result.** The direction of the Brier comparison changes when archived panel winners are included with the selected outcomes. It does not establish the probability of winning a draw. The eligible games, selection weights and within-board dependencies are unknown.
+ 
+diff --git a/overlay/build.sh b/overlay/build.sh
+--- a/overlay/build.sh
++++ b/overlay/build.sh
+@@ -2,7 +2,7 @@
+ set -euo pipefail
+ cd "$(dirname "$0")/.."
+ source ./mac-bundle.sh
+-for input in research.py results.py shooting.py explorer.html history/roster.json.gz history/shooting.json.gz inputs/*.csv inputs/*.json inputs/sessions/*.csv; do
++for input in era_points.py history/league.zip history/league-tree.txt research.py results.py shooting.py explorer.html history/roster.json.gz history/shooting.json.gz inputs/*.csv inputs/*.json inputs/sessions/*.csv; do
+     if [[ ! -f build/nba.sqlite || ! -f build/Chalkboard.html || "$input" -nt build/Chalkboard.html ]]; then
+         python3 research.py
+         break
+@@ -55,7 +55,7 @@
+             rm -f "$check/Contents/Resources/$name"
+         fi
+     done
+-    sed -e 's/chalklens.workspace1133/chalklens.workspace1133.selftest/' -e 's/Chalk Lens/Chalk Lens Self Test/g' \
++    sed -e 's/chalklens.workspace1134/chalklens.workspace1134.selftest/' -e 's/Chalk Lens/Chalk Lens Self Test/g' \
+         -e 's/14\.0/14.4/' -e 's/<string>ChalkLens<\//<string>ChalkLensSelfTest<\//' overlay/Info.plist > "$check/Contents/Info.plist"
+     swiftc -D STREAM_CHECK -parse-as-library -module-cache-path build/modules -target "$(uname -m)-apple-macos14.4" \
+         overlay/AreaCapture.swift overlay/Reader.swift overlay/ChalkboardWindow.swift overlay/Overlay.swift overlay/Scoring.swift overlay/StreamCheck.swift -o "$check/Contents/MacOS/ChalkLensSelfTest"
+diff --git a/overlay/check-focus.sh b/overlay/check-focus.sh
+--- a/overlay/check-focus.sh
++++ b/overlay/check-focus.sh
+@@ -6,6 +6,6 @@
+ swiftc -parse-as-library -module-cache-path build/modules -target "$(uname -m)-apple-macos14.0" \
+   overlay/AreaCapture.swift overlay/DatabaseWindow.swift overlay/Reader.swift overlay/ChalkboardWindow.swift \
+   overlay/Overlay.swift overlay/Scoring.swift overlay/SessionRuns.swift overlay/Lens.swift overlay/RecoveryCheck.swift -o "$app/Contents/MacOS/RecoveryFocusCheck"
+-sed -e 's/workspace1133/workspace1133.recoverytest/' -e 's/Chalk Lens 1.13.3/Lens Recovery Test/' -e 's/>ChalkLens</>RecoveryFocusCheck</' overlay/Info.plist >"$app/Contents/Info.plist"
++sed -e 's/workspace1134/workspace1134.recoverytest/' -e 's/Chalk Lens 1.13.4/Lens Recovery Test/' -e 's/>ChalkLens</>RecoveryFocusCheck</' overlay/Info.plist >"$app/Contents/Info.plist"
+ codesign --force --sign - "$app"
+ if [[ "${1:-}" != --compile ]]; then "$app/Contents/MacOS/RecoveryFocusCheck" --focus; fi
+diff --git a/overlay/check-parity.cjs b/overlay/check-parity.cjs
+--- a/overlay/check-parity.cjs
++++ b/overlay/check-parity.cjs
+@@ -13,6 +13,7 @@
+ assert.equal(manifest.data,sha(json));
+ assert.equal(manifest.archive,sha(fs.readFileSync(path.join(build,'league.zip'))));
+ expected=expected.replace('%%EVALUATIONS%%',()=>ledger);
++expected=expected.replace('%%ERA_POINTS%%',()=>read(build,'era-points.json'));
+ expected=expected.replace('%%DATA%%',()=>json);
+ assert(read(build,'ChalkLens.html')===expected,'HTML is stale');
+ const data=JSON.parse(json);
+@@ -31,12 +32,12 @@
+ if(process.argv.includes('--app')){
+   const contents=path.join(build,'ChalkLens.app/Contents');
+   assert.equal(read(contents,'Info.plist'),read(__dirname,'Info.plist'));
+-  assert.match(read(contents,'Info.plist'),/CFBundleShortVersionString<\/key><string>1\.13\.3</);
+-  assert.match(read(contents,'Info.plist'),/CFBundleVersion<\/key><string>21</);
++  assert.match(read(contents,'Info.plist'),/CFBundleShortVersionString<\/key><string>1\.13\.4</);
++  assert.match(read(contents,'Info.plist'),/CFBundleVersion<\/key><string>22</);
+   assert.equal(data.candidates.length,3935);
+   for(let page=1;page<=5;page++)for(const ext of ['json','png']){
+     assert(fs.readFileSync(path.join(contents,'Resources','Preview-'+page+'.'+ext))
+       .equals(fs.readFileSync(path.join(build,'test-pages','page-'+page+'.'+ext))));
+   }
+-  console.log('1.13.3 build 21, 3935 candidates and all 5 preview pairs match');
++  console.log('1.13.4 build 22, 3935 candidates and all 5 preview pairs match');
+ }
+diff --git a/overlay/check-runs.cjs b/overlay/check-runs.cjs
+--- a/overlay/check-runs.cjs
++++ b/overlay/check-runs.cjs
+@@ -28,7 +28,7 @@
+   const ctx=vm.createContext({document,window,Option:class{}});
+   for(const f of ['model.cjs','ladder.cjs','journal.cjs','panel.js','scenario.js','review.js','runs.js'])
+     vm.runInContext(read(f),ctx,{filename:f});
+-  window.configureLens('1.13.3',true,true);
++  window.configureLens('1.13.4',true,true);
+   return {window,el,messages,writes,run:code=>vm.runInContext(code,ctx)};
+ }
+ const row=(round,outcome='unknown',basis='result')=>({round,outcome,basis});
+@@ -121,7 +121,7 @@
+   assert.equal(storage.size,1);
+   const original=[...storage.entries()];
+   assert.match(original[0][0],/^chalk\.lens\.evaluation\.1\./);
+-  assert.equal(JSON.parse(original[0][1]).version,'1.13.3');
++  assert.equal(JSON.parse(original[0][1]).version,'1.13.4');
+   for(const state of [example,example,{revision:0,rows:[],mode:'ready'}]){
+     const {window:w,el,writes,run}=panel(storage);
+     w.sessionRuns(state,false,null);
+diff --git a/overlay/check-stability.sh b/overlay/check-stability.sh
+--- a/overlay/check-stability.sh
++++ b/overlay/check-stability.sh
+@@ -6,7 +6,7 @@
+ swiftc -D STABILITY_CHECK -parse-as-library -module-cache-path build/modules -target "$(uname -m)-apple-macos14.4" \
+   overlay/AreaCapture.swift overlay/DatabaseWindow.swift overlay/Reader.swift overlay/ChalkboardWindow.swift \
+   overlay/Overlay.swift overlay/Scoring.swift overlay/SessionRuns.swift overlay/Lens.swift overlay/StabilityCheck.swift -o "$app/Contents/MacOS/StabilityCheck"
+-sed -e 's/workspace1133/workspace1133.stability/' -e 's/Chalk Lens 1.13.3/Lens Synthetic Window/' -e 's/>ChalkLens</>StabilityCheck</' overlay/Info.plist >"$app/Contents/Info.plist"
++sed -e 's/workspace1134/workspace1134.stability/' -e 's/Chalk Lens 1.13.4/Lens Synthetic Window/' -e 's/>ChalkLens</>StabilityCheck</' overlay/Info.plist >"$app/Contents/Info.plist"
+ cp build/ChalkLens.app/Contents/Resources/{ChalkLens.html,model.cjs,overlay-data.json,Preview-*.png} "$app/Contents/Resources/"
+ codesign --force --sign - "$app"
+ if [[ "${1:-}" != --compile ]]; then "$app/Contents/MacOS/StabilityCheck"; fi
+diff --git a/overlay/compare-packages.cjs b/overlay/compare-packages.cjs
+--- a/overlay/compare-packages.cjs
++++ b/overlay/compare-packages.cjs
+@@ -1,11 +1,11 @@
+ // Read-only comparison of the two actual app bundles. No app or OCR launch.
+-// Pass explicit .app paths, in order: frozen 20, successor 21.
++// Pass explicit .app paths, in order: frozen 21, successor 22.
+ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+ const {execFileSync}=require('node:child_process');
+ const sha=bytes=>require('node:crypto').createHash('sha256').update(bytes).digest('hex');
+ const apps=process.argv.slice(2).map(p=>path.resolve(p));
+ assert.equal(apps.length,2);
+-const names=['1.13.2 (20)','1.13.3 (21)'];
++const names=['1.13.3 (21)','1.13.4 (22)'];
+ const common=['model.cjs','overlay-data.json','history.py','history-index.json','league.zip'];
+ const samples=['rs','six','research','finishers','both','po'];
+ function readBundle(app,i){
+diff --git a/overlay/export.py b/overlay/export.py
+--- a/overlay/export.py
++++ b/overlay/export.py
+@@ -12,6 +12,7 @@
+ OUT = ROOT / 'build'
+ sys.path.insert(0, str(ROOT))
+ import research
++import era_points
+ from overlay import history
+ import subprocess
+ from zipfile import ZipFile
+@@ -55,6 +56,8 @@
+         entry = directory.setdefault((pid, era), dict(id=pid, name=player, era=era, games=[]))
+         entry['games'].append(game)
+     sources = list(db.execute("SELECT * FROM shooting_sources ORDER BY season_end"))
++    points = era_points.payload(db)
++    (OUT / 'era-points.json').write_text(points)
+     db.close()
+     names = {}
+     for (pid, era), player in directory.items():
+@@ -107,7 +110,7 @@
+     encoded = json.dumps(ledger, separators=(',', ':')).replace('<', r'\u003c')
+     (OUT/'evaluations.json').write_text(encoded)
+     template = template.replace('%%EVALUATIONS%%', encoded)
+-    (OUT / 'ChalkLens.html').write_text(template.replace('%%DATA%%', payload))
++    (OUT / 'ChalkLens.html').write_text(template.replace('%%DATA%%', payload).replace('%%ERA_POINTS%%', points))
+ 
+ 
+ if __name__ == '__main__':
+diff --git a/overlay/ladder.cjs b/overlay/ladder.cjs
+--- a/overlay/ladder.cjs
++++ b/overlay/ladder.cjs
+@@ -59,8 +59,10 @@
+   function pickIssue(round,counts){
+     if(!board(round)||counts===null)return '';
+     if(!counts.length)return round===1?'':'Pick count missing · rescan';
+-    if(counts.length!==1)return 'Conflicting picks · reset';
+-    if(counts[0]!==1&&counts[0]!==2)return 'Pick count unclear · reset';
++    // An unreadable frame (-1) is not a second explicit count. Both
++    // conditions still block the entire batch until reset or a new round.
++    if(counts.includes(1)&&counts.includes(2))return 'Conflicting picks · reset';
++    if(counts.length!==1||(counts[0]!==1&&counts[0]!==2))return 'Pick count unclear · reset';
+     if(counts[0]!== (round===1?2:1))return round===1?'Entry needs two picks':'Multiple picks · joint odds unknown';
+     return '';
+   }
+diff --git a/overlay/panel.css b/overlay/panel.css
+--- a/overlay/panel.css
++++ b/overlay/panel.css
+@@ -499,11 +499,11 @@
+ .liveRow[data-rank]{padding-inline:7px}
+ .liveRow .rank{margin-right:4px}
+ .scenario{color:var(--fg);font-size:12px;line-height:1.36;font-variant-numeric:tabular-nums}
+-.guideLine{display:flex;align-items:center;gap:5px;margin-bottom:2px}
++.guideLine{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-bottom:2px}
+ .guideLine select,.guideLine b{background:#283837;padding:3px 4px;border-radius:5px;font-size:11.5px;font-weight:600}
+ .guideLine select:nth-child(2){max-width:81px}
+ .guideLine span{margin-left:auto;font-size:11px;color:var(--teal);white-space:pre}
+-.guideLine button{height:21px;width:21px;font:16px -apple-system;color:var(--fg)}
++.guideLine button{height:22px;min-width:40px;padding:0 4px;font:600 12px -apple-system;color:var(--teal);border:1px solid var(--border);border-radius:5px}
+ .scenarioText b,.scenarioText span{display:block}
+ .scenarioText .decision{font-size:13px;color:var(--accent)}
+ .scenarioText span{font-size:11px;color:#c6d5d2}
+@@ -553,3 +553,7 @@
+ #runLog select{display:block;width:100%;padding:7px;margin:4px 0 10px;background:var(--soft);color:var(--fg);border:1px solid #465258}
+ #runLog #followLabel{display:flex;align-items:center;gap:5px;margin-bottom:12px}
+ #runLog input{accent-color:var(--teal)}
++
++#eraDisclosure summary{font-size:14px;font-weight:600}
++#eraDisclosure .stats{grid-template-columns:repeat(3,minmax(0,1fr))}
++#eraDisclosure .stats strong{font-size:16px;color:var(--fg);overflow-wrap:anywhere}
+diff --git a/overlay/panel.html b/overlay/panel.html
+--- a/overlay/panel.html
++++ b/overlay/panel.html
+@@ -30,7 +30,7 @@
+     <section class="scenario" id="liveScenario" hidden>
+       <div class="guideLine"><b id="liveMove"></b>
+         <select id="livePlan" aria-label="Gross payout schedule"><option value="guide">If guide</option><option value="other">Unknown</option></select>
+-        <span id="liveKey"></span><button class="info" id="liveMath" aria-label="Ladder math and limitations">ⓘ</button>
++        <span id="liveKey"></span><button class="info" id="liveMath" aria-label="Cash or continue math and limitations">Math</button>
+       </div>
+       <div class="scenarioText" role="status"><b id="liveStep"></b><span id="liveBasis"></span><span id="liveCondition"></span></div>
+       <label class="verifyOffers" id="confirmLiveLabel" hidden><input type="checkbox" autocomplete="off" id="confirmLive">All 10 are current and eligible for this board</label>
+@@ -118,7 +118,7 @@
+     <section class="scenario" id="scenario" hidden>
+       <div class="guideLine"><select id="offerRound" aria-label="Banked rung to offered board"><option value="">Rung?</option></select>
+         <select id="plan" aria-label="Gross payout schedule"><option value="guide">If guide</option><option value="other">Unknown</option></select>
+-        <span id="rankKey"></span><button class="info" id="ladderMath" aria-label="Ladder math and limitations">ⓘ</button>
++        <span id="rankKey"></span><button class="info" id="ladderMath" aria-label="Cash or continue math and limitations">Math</button>
+       </div>
+       <div class="scenarioText" role="status"><b id="step"></b><span id="basis"></span><span id="condition"></span></div>
+       <label class="verifyOffers" id="confirmOffersLabel" hidden><input type="checkbox" autocomplete="off" id="confirmOffers">All 10 are current and eligible for this board</label>
+@@ -138,6 +138,7 @@
+ <dialog id="sheet" aria-labelledby="sheetTitle"></dialog>
+ <div id="drop" hidden>Drop screenshots from one board</div>
+ <script type="application/json" id="data">%%DATA%%</script>
++<script type="application/json" id="eraPoints">%%ERA_POINTS%%</script>
+ <script>%%model.cjs%%</script>
+ <script type="application/json" id="evaluations">%%EVALUATIONS%%</script>
+ <script>%%ladder.cjs%%</script>
+diff --git a/overlay/panel.js b/overlay/panel.js
+--- a/overlay/panel.js
++++ b/overlay/panel.js
+@@ -183,6 +183,39 @@
+     return '<div class="bin" title="'+range+' points · '+r.over+' over out of '+r.n+'"><span>'+r.n+'</span><i style="height:'+(r.n*58/high)+'px;background:'+color+'"></i><span>'+range+'</span></div>';
+   }).join('')+'</div>';
+ }
++// Only reveal retrospective scores on explicit request in an undated
++// player sheet. Do not add them to evaluations, ranks, badges or History.
++let eraIndex;
++function eraScoring(player) {
++  const missing='<p>Era points unavailable for this sample.</p>';
++  if(!eraIndex){
++    const raw=$('eraPoints')?.textContent;
++    if(!raw)return missing;
++    eraIndex=new Map(JSON.parse(raw).map(row=>[row[0]+'/'+row[2],row]));
++  }
++  const row=eraIndex.get(player.id+'/'+player.era);
++  if(!row)return missing;
++  const [,,era,n,total,high,low,sd]=row,years=row.slice(8,13);
++  const [zero,excluded,excludedPO]=row.slice(13);
++  const raw=player.games.filter(g=>g.phase==='RS');
++  // The prepared games omit game IDs. Match the single verified exception
++  // by exact identity, date, team, opponent, seconds and score or fail closed.
++  const rs=excluded?raw.filter(g=>!(player.id===922&&era===2000&&g.date==='2004-12-27'&&
++    g.team==='DET'&&g.opp==='NJN'&&g.secs===2520&&g.points===0)):raw;
++  if(!n||raw.length!==n+excluded||rs.length!==n||years.length!==5||!Number.isInteger(high)||!Number.isInteger(low)||
++     years.some((count,i)=>rs.filter(g=>g.end===era+i+1).length!==count)||
++     rs.some(g=>!Number.isInteger(g.points)||g.points<0||g.end<=era||g.end>era+5)||
++     rs.reduce((s,g)=>s+g.points,0)!==total)return missing;
++  const cell=(label,value)=>'<section><div class="caps">'+label+'</div><strong>'+value+'</strong></section>';
++  return '<p>'+C.eraLabel(era)+' · '+n+' regular-season games · '+years.filter(Boolean).length+'/5 seasons played · mean '+(total/n).toFixed(2)+' points</p>'+
++    '<div class="stats">'+cell('High',high)+cell('Low',low)+cell('Points SD',n>1&&Number.isFinite(sd)?sd.toFixed(2):'Unavailable')+'</div>'+
++    (excluded?'<p>Partial sample · '+n+' of '+raw.length+' rows. Disputed DNP on 2004-12-27 excluded here. Scoring and card checks retain the original data.</p>':'')+
++    (excludedPO?'<p>The disputed playoff DNP on 2022-04-26 is outside this sample.</p>':'')+
++    (zero?'<p>Includes '+zero+' appearance(s) with a recorded clock of 0:00.</p>':'')+
++    '<p>hoopR NBA · Regular season only, including zero points. Excludes disputed DNPs, playoffs, play-ins and Cup finals. No hint or minutes filter.</p>'+
++    '<p>Lower points SD means scores varied less around this player’s own mean in this five-year sample. It does not by itself mean a higher scorer or a better pick.</p>'+
++    '<p>Sample SD = √[Σ(points − mean)² / (n − 1)] for n ≥ 2. Mean ± SD describes past scores and gives neither limits nor a prediction. These measures do not affect H or Est.</p>';
++}
+ function detail(index,date='') {
+   const c=cards[index], sample=$('sample').value;
+   const r=date?C.analyzeBefore(roster,c,line,sample,date):evaluate(c);
+@@ -193,11 +226,16 @@
+     (!date&&boardPicks!==null&&['rs','six'].includes(sample)&&!r.assessment?.useCard?
+       '<div class="warning">Check PPG. Any sample-based Est below is excluded from this board’s rankings and comparison.</div>':'')+
+     (mismatch?'<div class="warning">Check the name, years and PPG. The card average differs from both the full regular season and the 6+ minute sample.</div>':'')+
++    (date?'':'<details id="eraDisclosure" class="math precision"><summary>Era points · high, low &amp; SD · shows scores</summary><div id="eraValues"></div></details>')+
+     evaluationView(c,r,line,sample,data.thresholds[c.era],date)+
+     '<details class="math dateCheck"'+(date?' open':'')+'><summary>Check a revealed game</summary>'+
+       '<label class="flexrow">Game date <input type="date" id="gameDate"></label>'+
+       '<p id="dateResult" role="status">Enter a date to recompute using earlier completed seasons. Clear it to return to the full era.</p>'+
+       (date?'<button id="revealDate" class="secondary">Show target score and matchup</button>':'')+'</details>');
++  if(!date){
++    const disclosure=$('eraDisclosure'),values=$('eraValues');
++    disclosure.ontoggle=()=>{values.innerHTML=disclosure.open?eraScoring(r.player):'';};
++  }
+   bindEvidence(c,r,line,date);
+   // Each move resets consent to show scores.
+   const order=Array.from($('rows').querySelectorAll('[data-index]'),el=>Number(el.dataset.index))
+@@ -537,6 +575,7 @@
+ const liveID=c=>c.era+'/'+c.pid;
+ let liveCards=[], livePicks=[], liveLine=null, liveRound=0, reviewing=false, liveBlocked='', paused=true;
+ function pauseLive(){
++  $('liveMath').onclick=null;
+   if(sheet.open&&$('liveCalculation'))sheet.close();
+   paused=true;
+   $('confirmLive').checked=false;
+@@ -664,7 +703,7 @@
+ function renderLive(confirmation=false){
+   if(confirmation!==true)$('confirmLive').checked=false;
+   if(paused||mode!=='live'){$('confirmLive').checked=false;return;}
+-  const items=liveCards.map(r=>({card:r.card,checkPPG:r.checkPPG,rates:recent.has(liveID(r.card))?
++  const items=liveCards.map(r=>({card:r.card,checkPPG:r.checkPPG,exact:r,rates:recent.has(liveID(r.card))?
+     Ladder.rates(r,r.checkPPG?null:r.estimate):{H:null,Est:null}}));
+   const ranking=Ladder.rank(items.map(item=>item.rates),$('liveEst').checked?'Est':'H');
+   showScenario(true,ranking,items,liveBlocked);
+diff --git a/overlay/review.js b/overlay/review.js
+--- a/overlay/review.js
++++ b/overlay/review.js
+@@ -220,7 +220,7 @@
+   });
+   const revision=group.revision+1;
+   const saved=journal.add({id:group.run+'-'+revision,run:group.run,revision,kind,source:'Local',
+-    line,sample,round,time:Date.now(),offers,version:'1.13.3',data:archive.data,model:archive.model,
++    line,sample,round,time:Date.now(),offers,version:'1.13.4',data:archive.data,model:archive.model,
+     archive:archive.archive});
+   if(saved){group.signature=signature;group.revision=revision;selectedBoard=null;}
+   storageStatus();
+diff --git a/overlay/scenario.js b/overlay/scenario.js
+--- a/overlay/scenario.js
++++ b/overlay/scenario.js
+@@ -43,6 +43,7 @@
+     (mark==='top'?'★':'◆')+'</span>';
+ }
+ function showScenario(live,ranking,items,blocked=''){
++  if(sheet.open&&$('comparisonMath')?.dataset?.scope===(live?'live':'board'))sheet.close();
+   const {metric,best,rated}=ranking;
+   const ack=live?'confirmLive':'confirmOffers';
+   const round=live?liveRound:Number(roundControl.value);
+@@ -72,7 +73,8 @@
+   else if(state==='unknown')summary=live?'Round unknown · no comparison':'Set banked rung → offered board';
+   else if(state==='schedule')summary='Schedule unverified or changed · unavailable';
+   else if(state==='entry')summary='No cash yet · need 2 hits from different teams';
+-  else if(state==='unavailable')summary='Incomplete · no '+key+' · break-even '+pct(threshold);
++  else if(!ready)summary='Incomplete · '+key+' '+rated+'/10 · no comparison';
++  else if(!verified)summary='Assessed only · confirm all 10 for comparison';
+   else{
+     const digits=best!==threshold&&pct(best)===pct(threshold)?4:1;
+     const fmt=v=>(100*v).toFixed(digits)+'%';
+@@ -81,41 +83,56 @@
+   }
+   status.textContent=summary;
+   status.className=verified?'decision':'';
+-  const formula=blocked?'':now?'1 step · '+money(now)+' / '+money(next)+' · ':
++  const formula=blocked?'':now&&ready?'1 step · '+money(now)+' / '+money(next)+' · ':
+     state==='entry'?'Pair eligibility & joint odds unknown · ':'';
+   const assumption=!live&&picks===null&&now&&!blocked?'Assume 1 pick · ':'';
+   const anchor=metric==='Est'&&!live&&!['rs','six'].includes($('sample').value)?' · sample PPG':'';
+   note.textContent='Ladder only · '+assumption+formula+key+' '+rated+'/10'+anchor;
+-  $(live?'liveCondition':'condition').textContent=!blocked&&now&&!ready?'Assessed offers only · board outcome unknown':'';
++  $(live?'liveCondition':'condition').textContent=!blocked&&now&&!ready?'Check all offers before comparing':'';
+   $(live?'liveKey':'rankKey').textContent='★ Best '+key+'   ◆ ≤5 pp';
+-  $(live?'liveMath':'ladderMath').onclick=()=>explainStep(round,guide&&!blocked,metric,items,live);
++  const control=$(live?'liveMath':'ladderMath');
++  const show=()=>{
++    if(control.onclick!==show||area.hidden||live&&paused)return;
++    explainStep(round,guide&&!blocked,metric,items,live,verified&&$(ack).checked,summary,best);
++  };
++  control.onclick=show;
+ }
+-function explainStep(round,guide,metric,items,live){
++function explainStep(round,guide,metric,items,live,confirmed,summary,best){
+   const {now,next,threshold,state}=Ladder.step(round,null,guide);
+-  let detail='';
+-  if(now){
+-    const offers=items.map(({card,rates})=>{
++  let detail='<p class="warning">'+esc(summary)+'</p>';
++  if(now&&confirmed&&Ladder.complete(items,metric)&&Ladder.probability(best)){
++    const offers=items.map(({card,rates,result,exact})=>{
+       const score=rates[metric];
+       const tiedDisplay=score!==null&&score!==threshold&&(100*score).toFixed(4)===(100*threshold).toFixed(4);
+       const label=score==null?'Unavailable':tiedDisplay?(score<threshold?'Just below':'Just above')+' break-even':(100*score).toFixed(4)+'% · '+
+         ({climb:'Above',cash:'Below',even:'Break-even'})[Ladder.step(round,score,true).state];
+-      return '<li><span>'+esc(card.name)+'</span><b>'+label+'</b></li>';
++      const counts=exact||result?.exact;
++      const basis=metric==='H'&&counts?.n?' · '+counts.over+'/'+counts.n:'';
++      return '<li><span>'+esc(card.name)+basis+'</span><b>'+label+'</b></li>';
+     }).join('');
+-    detail='<h3>Banked R'+(round-1)+' → board R'+round+'</h3><p>Cash '+money(now)+' now or clear one pick and take '+money(next)+
+-      '. A miss pays $0 on the ladder. Break-even = '+money(now)+' ÷ '+money(next)+' = '+(100*threshold).toFixed(4)+
+-      '%. Higher favors climbing one step. Lower favors cash. Equality is neutral.</p>'+
++    const gross=best*next;
++    const delta=gross-now;
++    const difference=Math.abs(delta)<0.005?(best===threshold?'$0':'less than $0.00005'):'$'+(Math.abs(delta)/100).toFixed(5);
++    const relation=best===threshold?'equal gross values':difference+(best>threshold?' above cash':' below cash');
++    detail='<section id="stepEquation" class="precision"><h3>Banked R'+(round-1)+' → board R'+round+'</h3>'+
++      '<p>Cash now = <strong>'+money(now)+'</strong>. One pick clears → take '+money(next)+' immediately. A miss pays $0.</p>'+
++      '<p>Break-even = '+money(now)+' ÷ '+money(next)+' = <strong>'+(100*threshold).toFixed(4)+'%</strong>.</p>'+
++      '<p>Suppose p equals the top '+metric+' rate ('+(100*best).toFixed(4)+'%). Continue = p × '+money(next)+' + (1 − p) × $0 ≈ <strong>$'+(gross/100).toFixed(5)+'</strong>, '+relation+'.</p>'+
++      '<p>Gross guide amounts for a $5 entry. Only one step. Future choices, pool prizes and points are excluded. Neither matched history nor experimental Est gives calibrated odds. A hidden game or later games can be in the sample.</p></section>'+
++      '<p>'+esc(live?C.samples.rs:C.samples[$('sample').value])+'. H = games over the line / games matching player, era and all three hints. Est uses the experimental blend. Display rounded, comparison uses full precision.</p>'+
+       '<h3>Current offers · '+metric+' · line '+(live?liveLine:line)+'</h3><ul class="offerMath">'+offers+'</ul>'+
+       '<p>Each row compares one assessed offer to break-even using unrounded values. The summary compares the highest such rate. A board result requires 10 distinct rated players and your confirmation that they are current and eligible.</p>'+
+       '<h3>Separate guide comparison</h3><p>The guide’s continuing-value cutoff here is '+pct(Ladder.continuing(round))+
+       ' if every remaining pick has the same independent probability p. Work back from R8 using the larger of cash now and p × next value. The panel uses only one step.</p>';
+-  }else if(state==='schedule')detail='<p class="warning">Payouts or pick counts unverified or changed. Comparison unavailable.</p>';
+-  startSheet('Ladder scenario only',
++  }
++  startSheet('Cash or continue · math',
+     (live?'<span id="liveCalculation"></span>':'')+
++    '<div id="comparisonMath" data-scope="'+(live?'live':'board')+'">'+detail+'</div>'+
+     '<p>What if these were the available offers before the cash decision? Confirm the banked rung, timing and gross payouts. Only rated offers here enter the calculation. Rewind has 10 cards. Confirm all 10 belong to one board before interpreting a result.</p>'+
+     '<p>Captured boards need an explicit one-pick instruction after R1. Unknown or conflicting instructions block the comparison. Reset and scan the full instruction again. Hand-entered scenarios assume the guide pick count.</p>'+
+     '<p>Check PPG withholds captured Est from ranking and guidance when card PPG is missing, conflicting or unsuitable. Rescan or correct the printed PPG and reconfirm. H uses the matching games independently. Other review samples use sample PPG.</p>'+
+     '<p>Live capture clears the board after 15 seconds without a readable image buffer. Repeated images keep the stream active even if the source is frozen. Verify the board and reset if unsure. Snapshot confirmation lasts up to 30 seconds.</p>'+
+-    detail+'<p>In one observed Free run, board R2 at 22.5 showed the offers beside 1.25× cash and 2× next. Other boards and contest timing are unverified.</p>'+
++    '<p>Offer timing and actual terms must be checked against the current board.</p>'+
+     '<p>Gross guide payouts for a $5 entry. A separate pool can award points even on a miss. Pool prizes and points are excluded. Total contest value is unknown.</p>'+
+     '<h3>Entry → board R1</h3><p>No cash before R1. Both players must clear and be on different teams. Team eligibility and joint odds are unknown. No pair is inferred.</p>'+
+     '<p>To recover $5 by taking $6.25 immediately at R1 requires 80% joint success. Only with equal, independent chances would that mean √0.8 ≈ 89.4427% each.</p>'+
+diff --git a/research.py b/research.py
+--- a/research.py
++++ b/research.py
+@@ -5,6 +5,7 @@
+ from collections import defaultdict, Counter
+ from pathlib import Path
+ import shooting
++import era_points
+ from results import record, record_summaries, export_reviews, PLAYTEST_FIRST, PLAYTEST_LAST
+ 
+ ROOT = Path(__file__).resolve().parent
+@@ -111,6 +112,7 @@
+         sum(three_pm) three_pm,sum(three_pa) three_pa,1.0*sum(three_pm)/nullif(sum(three_pa),0) three_rate,
+         sum(ftm) ftm,sum(fta) fta,1.0*sum(ftm)/nullif(sum(fta),0) ft_rate
+         FROM games GROUP BY player_id,player,era,phase""")
++    era_points.build(ROOT, db)
+     db.execute('CREATE INDEX by_era ON games(era,player_id,phase,date)')
+     db.commit()
+     write('audit','season_end games appearances zero_clock closing_rows missing_lineup_rows unscored_schedule_ids',audit)
+@@ -205,7 +207,7 @@
+     if template.exists():
+         review=json.dumps(explorer_review(db),separators=(',',':')).replace('<', r'\u003c')
+         (OUT/'Chalkboard.html').write_text(template.read_text().replace('PAYLOAD_HERE',data)
+-                                           .replace('REVIEW_HERE',review))
++                                           .replace('REVIEW_HERE',review).replace('ERA_POINTS_HERE',era_points.payload(db)))
+     print('Scorer eras',len(payload),'Players',len(set(x[0] for x in payload)),'Rows',sum(len(x[-1]) for x in payload))
+     print('Database',db.execute('SELECT count(*),count(distinct game_id),count(distinct player_id) FROM games').fetchone())
+ 

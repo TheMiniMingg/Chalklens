@@ -1,6 +1,6 @@
 # Chalkboard • NBA scoring history
 
-Study points, minutes and matchups across five-season windows from 2000–01 through 2024–25. The tracked roster contains 90,868 appearances in 30,557 games, covering 196 players across 260 player-era pairs. The last NBA season in the snapshot ended in 2025.
+Study points, minutes and matchups across five-season windows from 2000–01 through 2024–25. The Players summary covers 4,198 player eras and 2,482 players, including three playoff-only eras with no regular-season measures. The tracked roster contains 90,868 appearances in 30,557 games, covering 196 players across 260 player-era pairs. The last NBA season in the snapshot ended in 2025.
 
 Read the [playtest review](reports/Chalkboard_playtest_2026-12-15_review.md) or run `python3 review_playtest.py` after rebuilding the database. The [December 15 playtest](reports/Chalkboard_playtest_2026-12-15_combined.csv) covers 67 rounds and 96 selections. See the [capture notes](inputs/sessions/playtest-20261215-notes.md) for missing fields, evidence and duplicate handling. Original recordings stay local.
 
@@ -21,11 +21,11 @@ Build from the repository root with Xcode command line tools and Python 3.9 or n
 | [Chalk Lens](overlay/README.md) | `./overlay/build.sh` | `open build/ChalkLens.app` | 14+ |
 | Chalk Recorder | `./recorder/build.sh` | `open build/ChalkRecorder.app` | 15.2+ |
 
-**Chalk Lens** displays the share of matching historical games above the line. Open [Launch-Chalk-Lens.command](Launch-Chalk-Lens.command) from this checkout. Look for **Lens 1.9.1**. Use **Capture area** for one snapshot, **Live overlay** to follow visible cards or **Database** to browse tracked games. The [Lens guide](overlay/README.md) explains how to verify a revealed game and why even a perfect historical record can miss.
+**Chalk Lens** displays the share of matching historical games above the line. Open [Launch-Chalk-Lens.command](Launch-Chalk-Lens.command) from this checkout. Look for **Lens 1.13.4**. See [the candidate notes](CANDIDATE.md) for highlights, ladder scenarios and native checks. This workspace copy has its own bundle identifier. See [Evaluation history](HISTORY.md) to revisit previous players, inspect the calculation or show matched game rows. [Matched shooting](overlay/SHOOTING.md) explains the experimental comparison and its validation. Use **Capture area** for one snapshot, **Live overlay** to follow visible cards or **Database** to browse tracked games. The [Lens guide](overlay/README.md) explains how to verify a revealed game and why even a perfect historical record can miss.
 
 **Chalk Recorder** saves a silent video of the selected window for later review. Choose the Chalkboard window and wait for the timer. Click **Stop & save** or let the 30-minute limit end the session. Start a new session to continue. The recorder does not add rounds to the database automatically.
 
-Keep the recorder under `build/` so it saves to the ignored `recordings/` directory. A full Git checkout lets the Lens build package the league archive for offline use. The recorder build also produces `build/index-review`. Run `build/index-review recordings/<filename>.mp4 0.5 --ocr` with a finalized video filename to extract changed frames, timestamps and any recognized text beside the video. Omit `--ocr` for frames and timestamps only. An existing review directory stays intact. Use `--output path/to/new-folder` for a fresh review. If AVFoundation cannot decode a silent movie, add `--ffmpeg /absolute/path/to/ffmpeg` to use a local FFmpeg executable. A visual index can still be created if Vision is unavailable. Check for the OCR warning before relying on the JSON files.
+Keep the recorder under `build/` so it saves to the ignored `recordings/` directory. This workspace includes the pinned league archive for offline builds. The recorder build also produces `build/index-review`. Run `build/index-review recordings/<filename>.mp4 0.5 --ocr` with a finalized video filename to extract changed frames, timestamps and any recognized text beside the video. Omit `--ocr` for frames and timestamps only. An existing review directory stays intact. Use `--output path/to/new-folder` for a fresh review. If AVFoundation cannot decode a silent movie, add `--ffmpeg /absolute/path/to/ffmpeg` to use a local FFmpeg executable. A visual index can still be created if Vision is unavailable. Check for the OCR warning before relying on the JSON files.
 
 ### Verify a checkout
 
@@ -43,11 +43,11 @@ python3 -m unittest -v
 open build/Chalkboard.html
 ```
 
-The HTML file works offline in current browsers and can be copied independently. The first view shows Shai Gilgeous-Alexander in 2020–25. Search for a name, choose a period and set any points line. Select a season, opponent, sample or combination of grades to narrow the game log. The group table splits the filtered games by any hint, all three hints, opponent or season. Select a column to sort. Export saves the selected games, line and outcomes.
+The HTML file works offline in current browsers and can be copied independently. After choosing **Show database and scores**, the first view shows Damian Lillard in 2015–20. Choose Players for all era summaries. Search for a name, choose a period and set any points line. Select a season, opponent, sample or combination of grades to narrow the game log. The group table splits the filtered games by any hint, all three hints, opponent or season. Select a column to sort. Export saves the selected games, line and outcomes.
 
 The [tracked roster](reports/scorers.csv) includes the evidence level and raw regular-season PPG. The [candidate index](reports/candidates.csv) is a separate reference with no game logs. It lists other eras within 12.5–37.5 PPG in either the full regular-season sample or a six-minute sensitivity test. It does not establish eligibility and may include small samples. Its rows never enter the database automatically.
 
-To add a player, include only the relevant NBA ID, name, era start and evidence in [roster.json](inputs/roster.json). Record the card separately in inputs/cards.csv if directly observed. With full Git history, run `python3 refresh_roster.py` followed by `python3 research.py` to rebuild the tracked subset offline. Use `npm run refresh` to fetch the source data instead. No public complete Rewind roster was available.
+To add a player, include only the relevant NBA ID, name, era start and evidence in [roster.json](inputs/roster.json). Record the card separately in inputs/cards.csv if directly observed. After changing the roster, use `npm run refresh` to regenerate the tracked appearances and matching shooting supplement together. No public complete Rewind roster was available.
 
 ## How often did Shai beat 17.5?
 

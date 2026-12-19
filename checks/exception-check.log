@@ -1,0 +1,5 @@
+PASS 14 staged files, three package resources match staged hashes
+PASS all 4198 raw profile counts and RS sums before DNP exclusion, no missing rows, 640 play-in and 51 Cup finals rows out of scope
+0020400396 922 2004-12-27 DET 2520 seconds, team minutes with / without disputed row 307.0 265.0 expected 265
+0042100105 202693 2022-04-26 MIA 0 seconds, team minutes with / without disputed row 240.03333333333333 240.03333333333333 expected 240
+PASS staged seven score samples and two conflict keys against local boxes. No new independent site checks.

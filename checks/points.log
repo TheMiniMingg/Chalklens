@@ -1,0 +1,11 @@
+PASS extrema, zero scores, constant zero SD, sample divisor, missing/invalid, n=0/1, all seasons and boundaries
+PASS playoff only (2748, 2015) Dorell Wright 5 RS unavailable
+PASS playoff only (101204, 2010) Dwayne Jones 2 RS unavailable
+PASS playoff only (1630492, 2020) Luca Vildoza 7 RS unavailable
+PASS reports/scorers.csv 260 keys and game counts
+PASS reports/candidates.csv 351 keys and game counts
+PASS 4195 player eras 2481 players 622783 RS appearances, including 83697 in tracked logs
+PASS 260 tracked 3935 on demand. All keys, counts, per-season counts, totals, extrema, sample SD vs statistics.stdev, names, index and both HTML payloads match SQLite
+PASS 4198 player eras / 2482 players / 622782 included RS after one disputed DNP / 97 retained 0:00
+Measures {'SD available': 4135, 'low zero': 3929, 'SD zero': 47, 'n=1': 60} seasons represented {1: 1156, 2: 821, 3: 577, 4: 506, 5: 1135}
+Regular games 30024

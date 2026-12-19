@@ -101,9 +101,37 @@ class LensAudit(unittest.TestCase):
         import re
         html=(OUT/'Chalkboard.html').read_text()
         archive=json.loads(re.search('<script type=application/json id=review>(.*?)</script>',html)[1])
+        self.assertTrue(all(r['outcome'] is None for r in archive['records'] if r['points'] is None))
+        self.assertTrue(any(r['picked']==0 and r['points'] is None for r in archive['records']))
         rows=[r for r in archive['records'] if r['playtest']]
         picks=[r for r in rows if r['picked']]
         self.assertEqual((archive['games'],len(rows),len(picks)),(30557,420,96))
         self.assertEqual(sum(r['outcome']=='clear' for r in picks),66)
         self.assertEqual(sum(r['points'] is None and r['outcome'] is None for r in picks),2)
         self.assertNotIn('source',rows[0])
+
+    def test_portable_score_provenance(self):
+        import re
+        html=(OUT/'Chalkboard.html').read_text()
+        data=json.loads(re.search('<script type=application/json id=review>(.*?)</script>',html)[1])
+        rows=data['records']
+        self.assertEqual(len(rows),591)
+        for r in rows:
+            self.assertEqual(r['score_channel'],None if r['points'] is None else
+                             'winnerSheet' if r['winner_slot'] else 'direct')
+            self.assertNotIn('source',r)
+        self.assertEqual(sum(r['score_channel']=='winnerSheet' for r in rows),199)
+        self.assertEqual(sum(r['score_channel']=='direct' for r in rows),113)
+        self.assertEqual({r['player']:(r['pick_order'],r['winner_slot']) for r in rows
+                          if r['picked'] and r['score_channel']=='winnerSheet'},
+                         {'Jerry Stackhouse':(2,7),'Kyrie Irving':(2,7),'Brandon Ingram':(2,6),
+                          'Russell Westbrook':(2,5),'Spencer Dinwiddie':(2,1)})
+        eighth={r['player']:r for r in rows if r['round']==8}
+        self.assertEqual(eighth['Paul Pierce']['points'],17)
+        self.assertEqual(eighth['Paul Pierce']['score_channel'],'direct')
+        self.assertEqual(eighth['Chris Paul']['picked'],0)
+        for k in ('points','outcome','winner_slot','score_channel'):
+            self.assertIsNone(eighth['Chris Paul'][k])
+        prose=(ROOT/'reports/Chalkboard_playtest_2026-12-15_review.md').read_text()
+        self.assertIn('Chris Paul’s score and outcome are unknown',prose)
+        self.assertNotIn('would also have missed',prose)

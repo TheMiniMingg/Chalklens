@@ -1,5 +1,6 @@
 """Package the local dashboard. Read the existing logs and sample definitions without changing them."""
 import csv
+import hashlib
 import json
 from pathlib import Path
 import sqlite3
@@ -11,6 +12,7 @@ ROOT = HERE.parent
 OUT = ROOT / 'build'
 sys.path.insert(0, str(ROOT))
 import research
+import era_points
 from overlay import history
 import subprocess
 from zipfile import ZipFile
@@ -42,7 +44,8 @@ def export():
             SELECT g.player_id,g.player,g.era,g.date,g.team,g.opponent,g.site,g.points,
                 g.seconds,g.pace_est,g.opponent_drtg,
                 g.pace,g.defense,g.minutes,g.phase,g.season_end,
-                r.game_id IS NOT NULL,f.game_id IS NOT NULL,s.game_id IS NOT NULL
+                r.game_id IS NOT NULL,f.game_id IS NOT NULL,s.game_id IS NOT NULL,
+                g.fgm,g.fga,g.three_pm,g.three_pa,g.ftm,g.fta
             FROM games g
             LEFT JOIN research r USING (game_id,player_id)
             LEFT JOIN finishers f USING (game_id,player_id)
@@ -52,6 +55,9 @@ def export():
         assert era < game[12] <= era + 5, 'Game outside roster era'
         entry = directory.setdefault((pid, era), dict(id=pid, name=player, era=era, games=[]))
         entry['games'].append(game)
+    sources = list(db.execute("SELECT * FROM shooting_sources ORDER BY season_end"))
+    points = era_points.payload(db)
+    (OUT / 'era-points.json').write_text(points)
     db.close()
     names = {}
     for (pid, era), player in directory.items():
@@ -70,12 +76,18 @@ def export():
     assert all(era in thresholds for _, era in directory)
     # A full checkout can also resolve eras outside the published average
     # band. Never publish names the app cannot load in a shallow checkout.
-    try:
-        with ZipFile(OUT/'league.zip','w') as package:
-            league = history.census(ROOT, package)
-    except subprocess.CalledProcessError:
-        print("Full archive unavailable. Only embedded histories will be searchable.", file=sys.stderr)
-        league = []
+    # A slow Git read must never truncate the previous usable archive.
+    with TemporaryDirectory(dir=OUT) as tmp:
+        staged = Path(tmp) / 'league.zip'
+        try:
+            with ZipFile(staged, 'w') as package:
+                league = history.census(ROOT, package)
+        except subprocess.CalledProcessError:
+            print("Full archive unavailable. Only embedded histories will be searchable.", file=sys.stderr)
+            league = []
+            with ZipFile(staged, 'w'):
+                pass
+        staged.replace(OUT / 'league.zip')
     index = [p for p in league if (p['id'],p['era']) not in directory]
     print("Lens player eras",len(directory),"embedded +",len(index),"on demand")
     reviews = [{key: r[key] for key in ('player_id', 'date', 'status')}
@@ -83,14 +95,22 @@ def export():
     (OUT / 'history-index.json').write_text(json.dumps(
         dict(players=index, thresholds=thresholds, reviews=reviews,
              defense=json.loads((ROOT / 'inputs/season_defense.json').read_text())), separators=(',', ':')))
-    data = dict(roster=list(directory.values()), boards=boards, thresholds=thresholds,
+    data = dict(shootingSources=sources, roster=list(directory.values()), boards=boards, thresholds=thresholds,
                 candidates=[dict(id=p['id'], era=p['era'], name=p['name']) for p in index])
     payload = json.dumps(data, separators=(',', ':')).replace('<', r'\u003c')
     (OUT / 'overlay-data.json').write_text(payload)
     template = (HERE / 'panel.html').read_text()
-    for name in ('panel.css', 'model.cjs', 'panel.js'):
+    for name in ('panel.css', 'model.cjs', 'ladder.cjs', 'journal.cjs', 'scenario.js','review.js','runs.js', 'panel.js'):
         template = template.replace('%%' + name + '%%', (HERE / name).read_text())
-    (OUT / 'ChalkLens.html').write_text(template.replace('%%DATA%%', payload))
+    # Keep manual evaluations completely outside the JSCore scoring payload.
+    ledger = json.loads((ROOT/'history/offers.json').read_text())
+    ledger['model'] = hashlib.sha256((HERE/'model.cjs').read_bytes()).hexdigest()
+    ledger['data'] = hashlib.sha256(payload.encode()).hexdigest()
+    ledger['archive'] = hashlib.sha256((OUT/'league.zip').read_bytes()).hexdigest()
+    encoded = json.dumps(ledger, separators=(',', ':')).replace('<', r'\u003c')
+    (OUT/'evaluations.json').write_text(encoded)
+    template = template.replace('%%EVALUATIONS%%', encoded)
+    (OUT / 'ChalkLens.html').write_text(template.replace('%%DATA%%', payload).replace('%%ERA_POINTS%%', points))
 
 
 if __name__ == '__main__':

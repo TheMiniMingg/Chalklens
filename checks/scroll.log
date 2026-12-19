@@ -1,0 +1,10 @@
+baseline R1 10 / 10 seen · >22.5 · 10 rated · R1 first Pick count unclear · reset · no comparison last Conflicting picks · reset · no comparison
+baseline R2 10 / 10 seen · >22.5 · 10 rated · R2 first Pick count unclear · reset · no comparison last Conflicting picks · reset · no comparison
+candidate R1 10 / 10 seen · >22.5 · 10 rated · R1 first No cash yet · need 2 hits from different teams last No cash yet · need 2 hits from different teams
+candidate R2 10 / 10 seen · >22.5 · 10 rated · R2 first Incomplete · H 2/10 · no comparison last Assessed only · confirm all 10 for comparison
+PASS R4 22.5 both confirmed and unconfirmed paths, stale generations, 8/6/4/2/0 prior reads, line, conflict, R5 and results
+PASS R4 11.5 both confirmed and unconfirmed paths, stale generations, 8/6/4/2/0 prior reads, line, conflict, R5 and results
+PASS no missing, unreadable, multiple, contradictory or changed-schedule authorization
+PASS liveMath gross return, gap, threshold, H counts, Est label, exact tie, R3 unrounded, 9 gates
+PASS ladderMath gross return, gap, threshold, H counts, Est label, exact tie, R3 unrounded, 9 gates
+PASS accepted frame to confirmation to math to invalidation, old callback and publication suppressed

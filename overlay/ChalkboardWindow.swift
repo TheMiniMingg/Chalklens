@@ -11,6 +11,32 @@ enum ChalkboardWindow {
     #endif
     static let accessMessage = "Allow Chalk Lens in Screen & System Audio Recording, then reopen Lens if macOS asks."
 
+    // Window Server bounds are global points with y increasing downward
+    // from the primary display's upper left. NSScreen frames use AppKit
+    // points. A bounding union would admit the gaps between displays.
+    static func displayFrame(_ bounds:CGRect, screens:[CGRect]) -> CGRect? {
+        func valid(_ r:CGRect) -> Bool {
+            !r.isNull && !r.isInfinite && r.size.width > 0 && r.size.height > 0 &&
+                [r.minX,r.minY,r.maxX,r.maxY].allSatisfy { $0.isFinite }
+        }
+        guard let primary=screens.first,valid(primary),valid(bounds) else {return nil}
+        let frame=CGRect(x:bounds.minX,y:primary.maxY-bounds.maxY,width:bounds.width,height:bounds.height)
+        guard valid(frame),screens.contains(where:{ valid($0) && !frame.intersection($0).isEmpty }) else {return nil}
+        return frame
+    }
+
+    @MainActor static func visibleFrame(id:CGWindowID, owner:pid_t?) -> (frame:CGRect,pid:pid_t)? {
+        guard let rows=CGWindowListCopyWindowInfo(.optionIncludingWindow,id) as? [[String:Any]],
+              let info=rows.first, (info[kCGWindowNumber as String] as? NSNumber)?.uint32Value == id,
+              info[kCGWindowIsOnscreen as String] as? Bool == true,
+              let pid=(info[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value, pid>0,
+              owner==nil || owner==pid,
+              let raw=info[kCGWindowBounds as String] as? NSDictionary,
+              let bounds=CGRect(dictionaryRepresentation:raw),
+              let frame=displayFrame(bounds,screens:NSScreen.screens.map(\.frame)) else {return nil}
+        return (frame,pid)
+    }
+
     struct Candidate {
         let id: CGWindowID
         let bundle: String?
@@ -48,9 +74,10 @@ enum ChalkboardWindow {
         guard !owners.isEmpty else {return nil}
         let content = try await SCShareableContent.excludingDesktopWindows(true,onScreenWindowsOnly:true)
         let ids = Set(owners.map(\.processIdentifier))
+        let screens=NSScreen.screens.map(\.frame)
         return select(content.windows.filter { window in
             guard let pid=window.owningApplication?.processID else {return false}
-            return ids.contains(pid)
+            return ids.contains(pid) && displayFrame(window.frame,screens:screens) != nil
         })
     }
 
@@ -130,7 +157,8 @@ final class ChalkboardPicker: NSObject, SCContentSharingPickerObserver {
                   info[kCGWindowIsOnscreen as String] as? Bool == true,
                   let bounds=info[kCGWindowBounds as String] as? NSDictionary,
                   let rect=CGRect(dictionaryRepresentation:bounds),
-                  rect.width >= 200, rect.height >= 280 else {return nil}
+                  rect.width >= 200, rect.height >= 280,
+                  ChalkboardWindow.displayFrame(rect,screens:NSScreen.screens.map(\.frame)) != nil else {return nil}
             if wanted == 0 {
                 // macOS can redact the selected window. Only accept an unambiguous
                 // visible Chalkboard window with the selected point dimensions.

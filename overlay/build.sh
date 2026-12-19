@@ -2,7 +2,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source ./mac-bundle.sh
-[[ -f build/Chalkboard.html ]] || python3 research.py
+for input in era_points.py history/league.zip history/league-tree.txt research.py results.py shooting.py explorer.html history/roster.json.gz history/shooting.json.gz inputs/*.csv inputs/*.json inputs/sessions/*.csv; do
+    if [[ ! -f build/nba.sqlite || ! -f build/Chalkboard.html || "$input" -nt build/Chalkboard.html ]]; then
+        python3 research.py
+        break
+    fi
+done
 python3 overlay/export.py
 app="build/ChalkLens.app"
 mkdir -p build/modules
@@ -12,7 +17,7 @@ build/fixture --pages
 # A local signature is specific to one build. Never replace a valid app
 # when only the self-test changed or the packaged inputs are identical.
 identity="${CHALK_LENS_SIGN_IDENTITY:--}"
-sources=(overlay/AreaCapture.swift overlay/DatabaseWindow.swift overlay/Reader.swift overlay/ChalkboardWindow.swift overlay/Overlay.swift overlay/Scoring.swift overlay/Lens.swift)
+sources=(overlay/AreaCapture.swift overlay/DatabaseWindow.swift overlay/Reader.swift overlay/ChalkboardWindow.swift overlay/Overlay.swift overlay/Scoring.swift overlay/SessionRuns.swift overlay/Lens.swift overlay/Launcher.swift)
 resources=(build/league.zip build/Chalkboard.html build/ChalkLens.html build/overlay-data.json overlay/model.cjs build/history-index.json overlay/history.py)
 stamp=build/.chalklens-build
 binary="$app/Contents/MacOS/ChalkLens"
@@ -50,7 +55,7 @@ if [[ "${1:-}" == "--check" ]]; then
             rm -f "$check/Contents/Resources/$name"
         fi
     done
-    sed -e 's/design.minime.chalklens/design.minime.chalklens.selftest/' -e 's/Chalk Lens/Chalk Lens Self Test/g' \
+    sed -e 's/chalklens.workspace1134/chalklens.workspace1134.selftest/' -e 's/Chalk Lens/Chalk Lens Self Test/g' \
         -e 's/14\.0/14.4/' -e 's/<string>ChalkLens<\//<string>ChalkLensSelfTest<\//' overlay/Info.plist > "$check/Contents/Info.plist"
     swiftc -D STREAM_CHECK -parse-as-library -module-cache-path build/modules -target "$(uname -m)-apple-macos14.4" \
         overlay/AreaCapture.swift overlay/Reader.swift overlay/ChalkboardWindow.swift overlay/Overlay.swift overlay/Scoring.swift overlay/StreamCheck.swift -o "$check/Contents/MacOS/ChalkLensSelfTest"

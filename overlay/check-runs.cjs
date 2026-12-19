@@ -1,0 +1,156 @@
+// Offline production scripts in a VM. Only synthetic game data, DOM stubs
+// and a Map. No WebKit, real History, permissions, native UI or screen access.
+const test=require('node:test'),assert=require('node:assert/strict');
+const fs=require('node:fs'),vm=require('node:vm');
+const L=require('./ladder.cjs');
+const read=name=>fs.readFileSync(__dirname+'/'+name,'utf8');
+function panel(values=new Map()){
+  const elements={},messages=[],classes=new Set(),writes=[];
+  const el=id=>elements[id]??={
+    id,textContent:'',innerHTML:'',disabled:false,checked:false,lastChild:{},value:'',
+    classList:{remove(){},toggle(){}},add(){},setAttribute(k,v){this[k]=v;},
+    toggleAttribute(k,v){this[k]=v;},querySelectorAll(){return [];},
+    focus(){document.activeElement=this;},showModal(){this.open=true;},close(){this.open=false;}
+  };
+  const document={getElementById:id=>['runLog','liveCalculation'].includes(id)&&
+    !el('sheet').innerHTML.includes('id="'+id+'"')?null:el(id),body:{classList:{
+    add:(...k)=>k.forEach(i=>classes.add(i)),remove:k=>classes.delete(k),
+    contains:k=>classes.has(k),toggle:(k,on)=>on?classes.add(k):classes.delete(k)}}};
+  const localStorage={get length(){return values.size},key:i=>[...values.keys()][i],getItem:k=>values.get(k),
+    setItem(k,v){values.set(k,v);writes.push(k);},removeItem(k){values.delete(k);writes.push(k);}};
+  const window={webkit:{messageHandlers:{lens:{postMessage:m=>messages.push(structuredClone(m))}}},
+    localStorage,addEventListener(){}};
+  el('sample').value='rs';
+  el('data').textContent=JSON.stringify({roster:[{name:'Test Alpha',id:1,era:2020,
+    games:[['2021-02-12','AA','BB','H',13,1700,98,110,'Med','Avg','Med','RS',2021,1,1,1]]}],
+    boards:{},candidates:[],thresholds:{2020:{}}});
+  el('evaluations').textContent=JSON.stringify({boards:[],model:'synthetic',data:'synthetic',archive:'synthetic'});
+  const ctx=vm.createContext({document,window,Option:class{}});
+  for(const f of ['model.cjs','ladder.cjs','journal.cjs','panel.js','scenario.js','review.js','runs.js'])
+    vm.runInContext(read(f),ctx,{filename:f});
+  window.configureLens('1.13.4',true,true);
+  return {window,el,messages,writes,run:code=>vm.runInContext(code,ctx)};
+}
+const row=(round,outcome='unknown',basis='result')=>({round,outcome,basis});
+const example={rows:[row(3,'lost'),row(7,'cashed')],mode:'ended',revision:2};
+test('bare R1 matches labelled headers, ambiguous suffixes and changed terms stay blocked',()=>{
+  const {run,el}=panel();
+  for(const [text,picks,next,remaining] of require('./r1-cases.json')){
+    const c=L.context(text);
+    assert.deepEqual(c.terms.picks,picks,text);
+    assert.deepEqual(c.terms.next.sort(),next,text);
+    assert.deepEqual(c.terms.remaining||[],remaining,text);
+    const clean=picks.length===1&&picks[0]===2&&next.length===1&&next[0]===1.25;
+    assert.equal(c.changed,!clean,text);
+    if(!clean)assert.ok(!L.termsOK(c.round,c.terms)||L.pickIssue(c.round,picks));
+    if(c.round!==1)continue;
+    const terms=JSON.stringify(c.terms);
+    for(const live of [true,false]){
+      run(`liveRound=1;roundControl.value='1';boardTerms=${terms};
+        livePicks=boardPicks=Ladder.mergePicks([],boardTerms);
+        $('livePlan').value=$('plan').value=Ladder.termsOK(1,boardTerms)?'guide':'other';
+        showScenario(${live},{metric:'H',best:1,rated:10},[])`);
+      const message=el(live?'liveStep':'step').textContent;
+      assert.equal(message.startsWith('No cash yet'),clean,text+' / '+message);
+      assert.doesNotMatch(message,/Favors|Break-even/);
+      assert.equal(el(live?'confirmLiveLabel':'confirmOffersLabel').hidden,true);
+    }
+  }
+  const good=L.context('Round 1 1.25X Make 2 picks');
+  for(const extra of ['+ 1','or 1','if tied','Pick 1']){
+    const bad=L.context('Round 1 1.25X Make 2 picks '+extra);
+    for(const group of [[good,bad],[bad,good]]){
+      const joined=L.batchContext(group);
+      assert.ok(joined.changed&&L.pickIssue(1,L.mergePicks([],joined.terms)));
+    }
+  }
+  for(const [text,expected] of require('./pick-cases.json')){
+    assert.deepEqual(L.context('Round 2 CASH OUT 1.25X Next payout 2X '+text+' Line 22.5').terms.picks,expected,text);
+  }
+});
+test('launch count, numbered outcomes, live controls, gaps and last offer are distinct',()=>{
+  const {window:w,el,messages}=panel();
+  w.sessionRuns(example,false,null);
+  for(const id of ['homeRuns','liveRuns','boardRuns']){
+    assert.equal(el(id).textContent,'Runs 2');
+    assert.equal(el(id)['aria-haspopup'],'dialog');
+    el(id).onclick();
+    assert.match(el('runLog').innerHTML,/Run 1.*R3.*Lost.*Run 2.*R7.*Cashed out/);
+    el('sheet').close();
+  }
+  w.overlayStatus('Connected');el('liveRuns').onclick();
+  w.invalidateLive(4);w.liveFrame([],0,true,{},4);
+  assert.ok(el('sheet').open);
+  w.sessionRuns({revision:3,rows:[{...row(null,'cashed'),lastRound:8,lastBasis:'offer',partial:true}],
+    mode:'review',pending:row(2,'unknown','offer'),reason:'Interrupted'},true,null);
+  assert.match(el('runLog').innerHTML,/Not counted.*R2 offered.*Same as Run 1.*Round unknown.*Cashed out.*Partial.*Last offer R8/);
+  w.sessionRuns(example,false,null);
+  assert.match(el('homeRuns').textContent,/Runs 1.*Check/);
+  el('linkRun').onclick();el('linkRun').onclick();
+  assert.deepEqual(messages,[{action:'runs',op:'link',index:0,revision:3}]);
+});
+test('manual edits, conflict response, removal confirmation and follow controls',()=>{
+  const {window:w,el,messages}=panel();
+  w.sessionRuns({revision:0,rows:[],mode:'ready'},false,null);
+  el('homeRuns').onclick();el('addRun').onclick();
+  assert.equal(el('runRound').value,'0');
+  el('runRound').value='7';el('runFollow').checked=true;
+  el('runOutcome').value='cashed';el('runOutcome').onchange();
+  assert.ok(el('followLabel').hidden&&!el('runFollow').checked);
+  el('saveRun').onclick();
+  assert.deepEqual(messages.pop(),{action:'runs',op:'add',index:-1,round:7,outcome:'cashed',follow:false,revision:0});
+  w.sessionRuns(example,false,true);
+  el('runEdit0').onclick();el('runOutcome').value='unknown';el('runOutcome').onchange();
+  assert.ok(el('followLabel').hidden);
+  el('saveRun').onclick();
+  assert.equal(messages.pop().op,'edit');
+  w.sessionRuns(example,false,false);
+  assert.match(el('runLog').innerHTML,/try your edit/);
+  el('runEdit1').onclick();el('removeRun').onclick();
+  assert.equal(messages.length,0);
+  el('removeRun').onclick();assert.equal(messages.pop().op,'remove');
+  w.sessionRuns({revision:3,rows:[row(8,'unknown','offer')],mode:'tracking'},false,true);
+  el('runEdit0').onclick();
+  assert.equal(el('runRound').value,'0');
+  w.sessionRuns({revision:4,rows:[row(8,'lost')],mode:'ended'},false,null);
+  assert.match(el('runLog').innerHTML,/try your edit/);
+});
+test('actual journal survives panel reconstruction and fresh launch without a run key',()=>{
+  const storage=new Map(),p=panel(storage);
+  p.run(`recordBoard(newGroup(),'Board',[{pid:1,name:'Test Alpha',era:2020,pace:'Med',defense:'Avg',minutes:'Med'}],11.5,'rs')`);
+  assert.equal(storage.size,1);
+  const original=[...storage.entries()];
+  assert.match(original[0][0],/^chalk\.lens\.evaluation\.1\./);
+  assert.equal(JSON.parse(original[0][1]).version,'1.13.4');
+  for(const state of [example,example,{revision:0,rows:[],mode:'ready'}]){
+    const {window:w,el,writes,run}=panel(storage);
+    w.sessionRuns(state,false,null);
+    el('boardRuns').onclick();el('addRun').onclick();el('cancelRun').onclick();
+    assert.equal(run('journal.records.length'),1);
+    assert.equal(el('boardRuns').textContent,'Runs '+state.rows.length);
+    assert.deepEqual(writes,[]);
+    assert.deepEqual([...storage.entries()],original);
+  }
+});
+test('real import and live handlers show the R1 entry and retain a conflict across later clean frames',()=>{
+  const header='Round 1 1.25X Make 2 picks',suffix='\nLine to beat 11.5\nTest Alpha 2020-2025 Med Med Med';
+  const manual=panel(),live=panel();
+  manual.el('dashboard').onclick();
+  live.window.overlayStatus('Connected');
+  const cards=[{card:{name:'Test Alpha',pid:1,era:2020,pace:'Med',defense:'Avg',minutes:'Med'},
+    n:1,over:1,rate:1,estimate:null,line:11.5}];
+  for(const t of [header,header+' or 1',header]){
+    manual.window.lensResult({text:t+suffix});
+    live.window.liveFrame(cards,1,false,L.context(t).terms);
+    for(const [p,id] of [[manual,'step'],[live,'liveStep']]){
+      const message=p.el(id).textContent;
+      if(!p.seen)assert.match(message,/No cash yet/,message);
+      else assert.match(message,/reset.*no comparison/i,message);
+      p.seen=true;
+    }
+  }
+  live.window.invalidateLive(2);
+  live.window.liveFrame(cards,1,false,L.context(header).terms,1);
+  assert.ok(live.el('liveScenario').hidden);
+  assert.ok(![...manual.messages,...live.messages].some(m=>m.action==='runs'));
+});

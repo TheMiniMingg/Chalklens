@@ -3,7 +3,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
-const Chalk=require('./model.cjs');
+const Chalk=require('./model.cjs'),Journal=require('./journal.cjs');
 function panel(granted){
   const elements={}, messages=[], classes=new Set();
   const getElementById=id=>elements[id]??={
@@ -14,13 +14,16 @@ function panel(granted){
   getElementById('sheet').showModal=()=>{};
   getElementById('timeline').lastElementChild={dataset:{game:0},setAttribute(){}};
   getElementById('data').textContent=JSON.stringify(require('../build/overlay-data.json'));
+  getElementById('evaluations').textContent=JSON.stringify(require('../build/evaluations.json'));
   const window={webkit:{messageHandlers:{lens:{postMessage:m=>messages.push(m)}}},addEventListener(){}};
-  const document={getElementById,body:{classList:{add:(...keys)=>keys.forEach(k=>classes.add(k)),
+  const document={getElementById,body:{classList:{add:(...keys)=>keys.forEach(k=>classes.add(k)),remove:k=>classes.delete(k),
     contains:k=>classes.has(k),toggle:(k,on)=>on?classes.add(k):classes.delete(k)}}};
-  const ctx=vm.createContext({window,document,Chalk,Option:class{}});
+  const ctx=vm.createContext({window,document,Chalk,Journal,Ladder:require("./ladder.cjs"),Option:class{}});
   vm.runInContext(fs.readFileSync(__dirname+'/panel.js','utf8'),ctx);
+  vm.runInContext(fs.readFileSync(__dirname+'/scenario.js','utf8'),ctx);
+  vm.runInContext(fs.readFileSync(__dirname+'/review.js','utf8'),ctx);
   window.configureLens('test',true,granted);
-  return {window,el:getElementById,messages,detail:ctx.detail};
+  return {window,el:getElementById,messages,detail:ctx.detail,calculation:ctx.calculation};
 }
 test('denied access is visible on both surfaces, preserves cards and never retries',()=>{
   const {window,el,messages}=panel(false);
@@ -147,16 +150,31 @@ test('a perfect sample is explicitly historical and the clipped name is scored i
   assert.match(el('rows').innerHTML,/13 \/ 13.*100% hist\./);
   assert.match(el('rows').innerHTML,/Giannis Antetokounmpo.*29 \/ 37/);
   detail(0);
+  assert.match(el('sheet').innerHTML,/Matched shooting.*13 \/ 13 games with box scores/);
+  assert.match(el('sheet').innerHTML,/shot model.*PPG anchor/);
   assert.match(el('sheet').innerHTML,/37 \/ 39 cleared/);
-  assert.match(el('sheet').innerHTML,/Sample SD 4.9 points/);
+  assert.doesNotMatch(el('sheet').innerHTML,/Sample SD|Game by game|id="timeline"/);
+  el('showGames').onclick();
+  assert.match(el('evidence').innerHTML,/Sample SD 4.9 points/);
   const before=el('rows').innerHTML;
   el('gameDate').value='2010-01-03';
   el('gameDate').onchange();
+  assert.match(el('sheet').innerHTML,/Before target season · 2010-01-03.*Retrospective.*Only completed seasons/);
+  assert.doesNotMatch(el('sheet').innerHTML,/card PPG ·/);
+  assert.doesNotMatch(el('dateResult').innerHTML,/15 points/);
+  el('revealDate').onclick();
   assert.match(el('dateResult').innerHTML,/15 points.*Excluded by defense.*104\.456.*Avg.*card Elite.*32:04/);
   el('gameDate').value='2009-12-12';
   el('gameDate').onchange();
+  el('revealDate').onclick();
   assert.match(el('dateResult').innerHTML,/16 points.*Included in matched history/);
   assert.equal(el('rows').innerHTML,before);
+  el('gameDate').value='2015-01-01';
+  el('gameDate').onchange();
+  assert.match(el('sheet').innerHTML,/Unknown target date.*estimate withheld/);
+  el('gameDate').value='';
+  el('gameDate').onchange();
+  assert.match(el('sheet').innerHTML,/13 \/ 13 games with box scores/);
 });
 test('a clipped PPG, payout text or a brief OCR gap cannot erase or inflate the live list',()=>{
   const {window,el}=panel(false);
@@ -167,7 +185,7 @@ test('a clipped PPG, payout text or a brief OCR gap cannot erase or inflate the 
   window.liveFrame(rows,1,false);
   window.liveFrame([{...rows[0],card:{...rows[0].card,ppg:14.3}},
                     {...rows[1],card:{...rows[1].card,name:'2X',pid:null}}],1,false);
-  assert.match(el('liveTitle').textContent,/10 \/ 10.*10 rated/);
+  assert.match(el('liveTitle').textContent,/10 \/ 10.*1 rated.*rescan/);
   assert.doesNotMatch(el('liveRows').innerHTML,/2X|14\.3 PPG/);
   assert.match(el('liveRows').innerHTML,/Check PPG/);
   window.liveFrame([],1,false);
@@ -177,7 +195,8 @@ test('a clipped PPG, payout text or a brief OCR gap cannot erase or inflate the 
   window.liveFrame(rows.slice(0,2),1,false);
   assert.equal(el('liveRows').hidden,false);
   assert.equal(el('reviewLive').disabled,false);
-  assert.match(el('liveTitle').textContent,/10 \/ 10.*10 rated/);
+  assert.match(el('liveTitle').textContent,/10 \/ 10.*2 rated.*rescan/);
+  assert.match(el('liveRows').innerHTML,/Rescan/);
   window.liveFrame([],1,true);
   assert.equal(el('liveRows').innerHTML,'');
 });
@@ -234,4 +253,97 @@ test('Finishers is review-only and never silently changes live or imported rates
     assert.equal(el('sample').value,'rs');
     assert.match(el('rows').innerHTML,/9 \/ 12/);
   }
+});
+
+test('history coverage counts zero clears, separates Est and clears stale live summaries',()=>{
+  const {window,el,detail}=panel(true);
+  el('dashboard').onclick();
+  window.lensResult({text:'Line 15.5\nKobe Bryant 2005-10 Med Elite Med'});
+  assert.match(el('coverage').textContent,/1 rated · history median 100.0%/);
+  assert.match(el('poolNote').title,/hidden game and later games/);
+  assert.match(el('poolNote').textContent,/matched history/);
+  assert.doesNotMatch(el('rows').innerHTML,/Est /);
+  const history=el('coverage').textContent;
+  el('sort').value='estimate';el('sort').onchange();
+  assert.match(el('poolNote').textContent,/Experimental Est/);
+  assert.match(el('rows').innerHTML,/Check PPG.*13 \/ 13.*100% hist/);
+  assert.equal(el('coverage').textContent,history);
+  detail(0);
+  assert.match(el('sheet').innerHTML,/Omitting one of .*seasons.*7.7 percentage points/);
+  el('gameDate').value='2010-01-03';el('gameDate').onchange();
+  assert.match(el('sheet').innerHTML,/Prior seasons only.*board still shows the full era/);
+  el('return').onclick();el('attach').onclick();window.overlayStatus('Connected');
+  // Real 0/4 and no-match histories. Synthetic 0/4 over another player's
+  // high score is now a deliberate mismatch, covered separately.
+  const {roster}=Chalk.prepare(require('../build/overlay-data.json'));
+  const {cards}=Chalk.readText('Andre Miller 2000-05 Slow Avg Low\nAndre Iguodala 2005-10 Slow Avg Low',roster);
+  const rows=cards.map(card=>({card,line:15.5,...Chalk.analyze(roster,card,15.5).exact}));
+  assert.deepEqual(rows.map(r=>[r.over,r.n]),[[0,4],[0,0]]);
+  window.liveFrame(rows,1,false);
+  assert.equal(el('liveCoverage').hidden,false);
+  assert.equal(el('liveCoverage').textContent,'1 rated · 1 unrated · history median 0.0% · 1 under 10 games');
+  window.liveFrame([],1,false);
+  assert.equal(el('liveCoverage').hidden,true);
+  el('liveEst').checked=true;
+  window.overlayEnded();
+  assert.equal(el('liveEst').checked,false);
+  assert.equal(el('liveCoverage').textContent,'');
+});
+
+test('Kenyon Martin shows approximate sample PPG without rounding the model, archive or selected input',()=>{
+  const {calculation,el,window,detail}=panel(true);
+  const {roster,thresholds}=Chalk.prepare(require('../build/overlay-data.json'));
+  const board=require('../build/evaluations.json').boards.find(b=>b.source==='S35'&&b.run==='H01'&&b.round===1);
+  const original=JSON.stringify(board),offer=board.offers.find(o=>o.name==='Kenyon Martin');
+  assert.deepEqual([offer.ppg,offer.est,offer.over,offer.n],[15.2,'72.7',9,12]);
+  for(const ppg of [offer.ppg,null]){
+    const {card,result:r}=Journal.reconstruct(Chalk,roster,{...offer,ppg},board.line);
+    const before=JSON.stringify(r);
+    const html=calculation(card,r,board.line,'rs',thresholds[card.era],'');
+    assert.match(html,/Sample mean · 353 games.*≈ 15\.17 PPG/);
+    assert.match(html,/≈ means approximate/);
+    assert.doesNotMatch(html,/15\.172804/);
+    assert.equal(r.base.mean,15.172804532577903);
+    assert.equal(r.assessment.ppg,ppg??r.base.mean);
+    if(ppg===null){
+      assert.match(html,/Used by Est · sample.*≈ 15\.17 PPG/);
+      assert.equal(r.assessment.rate,0.7266796012682283);
+    }else{
+      assert.match(html,/Used by Est · card.*15\.2 PPG/);
+      assert.equal(r.assessment.rate,0.7269768970454488);
+    }
+    assert.equal(JSON.stringify(r),before);
+  }
+  assert.equal(JSON.stringify(board),original);
+  el('dashboard').onclick();
+  window.lensResult({text:'Line 13.5\nKenyon Martin 2000-05 Slow Weak Med'});
+  detail(0);
+  assert.doesNotMatch(el('sheet').innerHTML,/15\.172804/);
+  el('showGames').onclick();
+  assert.match(el('evidence').innerHTML,/Sample mean ≈ 15\.17 PPG/);
+  assert.doesNotMatch(el('evidence').innerHTML,/15\.172804/);
+});
+test('native History bookmark restores only a board, drops reveals and clears on exit',()=>{
+  const {el,messages}=panel(false);
+  el('homeHistory').onclick();
+  el('scope').value='S35';el('scope').onchange();
+  el('newer').onclick();
+  const state=messages.at(-1);
+  assert.equal(state.action,'bookmark');
+  assert.deepEqual(Object.keys(state.value).sort(),['board','scope']);
+  assert.equal(state.value.scope,'S35');
+  assert.match(state.value.board,/^archive:\d+$/);
+  const fresh=panel(false);
+  fresh.window.restorePanel(state.value,false);
+  assert.equal(fresh.el('past').hidden,false);
+  assert.equal(fresh.el('pastBoard').value,'1');
+  assert.equal(fresh.el('pastRows').innerHTML,el('pastRows').innerHTML);
+  assert.equal(fresh.el('sheet').innerHTML,'');
+  assert.deepEqual(fresh.messages.map(m=>m.action),['bookmark']);
+  fresh.el('activeView').onclick();
+  assert.equal(fresh.messages.at(-1).value,undefined);
+  const lost=panel(false);
+  lost.window.restorePanel({scope:'Local',board:'local:missing'},true);
+  assert.match(lost.el('storageWarning').textContent,/Previous board unavailable/);
+  assert.equal(lost.el('pastRows').innerHTML,'');
 });
