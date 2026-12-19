@@ -45,7 +45,7 @@ function headline(value,n){
   return n>=Ladder.leastMatches&&Ladder.probability(value)?Realistic.whole(value)+'%':null;
 }
 // counts: over/n, where nothing beside the line shows them already.
-const rawLine=(x,counts=true)=>'Raw match rate '+pct(x.rate)+(counts?' · '+x.over+'/'+x.n:'');
+const rawLine=(x,counts=true)=>'Raw match '+pct(x.rate)+(counts?' · '+x.over+'/'+x.n:'');
 // A card's rates for the star: H and Est as before, and Typical when H exists.
 const withTypical=(rates,typical)=>rates.H==null?rates:{...rates,Typical:typical()};
 // How far the printed PPG is from ours, when it is close but not equal.
@@ -1046,7 +1046,10 @@ function renderLive(confirmation=false,marksOnly=false){
     '<span class="hints">'+[c.pace,c.defense,c.minutes].map(esc).join('/')+'</span></small>'+liveSD(c,liveCards[i])+'</div>'+
     '<div class="'+(n<10||few||extreme({n,over})?'gold':'teal')+'"><b'+(typical?' class="typical" title="'+esc(typicalTitle)+'"':'')+'>'+
     (typical||(n?historical({n,over,rate},count):esc(reason||'Check card')))+
-    '</b><small>'+(typical?esc(rawLine({n,over,rate})):n>=Ladder.leastMatches&&!few?over+'/'+n:'')+(n&&compare?' <span class="experimental '+(small?'gold':'est')+'">· Est '+pct(items[i].rates.Est)+'</span>':'')+'</small>'+
+    // The raw match rate on its own line and the count (with Est when compared) below,
+    // so the column stays as narrow as in 1.14.0 and names keep their room.
+    '</b>'+(typical?'<small>'+esc(rawLine({n,over,rate},false))+'</small>':'')+
+    '<small>'+(n>=Ladder.leastMatches&&!few?over+'/'+n:'')+(n&&compare?' <span class="experimental '+(small?'gold':'est')+'">· Est '+pct(items[i].rates.Est)+'</span>':'')+'</small>'+
     (weighted&&!typical?realisticRate(Realistic.rate(playerOf(c),c,liveLine,liveRound),weighted):'')+weightedRate(weighted)+'</div></div>';
   }).join('');
 }

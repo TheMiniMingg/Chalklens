@@ -112,7 +112,7 @@ import AppKit
         precondition(board.best==nil)
         print("Invalid count, rate, estimate and stale badge checks passed")
         // Typical: the badge shows the panel's whole percent (Realistic.whole,
-        // halves up after six decimals). The star and outline stay on H.
+        // halves up after six decimals). The star and outline follow it too.
         var real=Mark(card:card,reason:nil,left:0,right:1,y:0.5,height:0.05,rate:0.75,line:22.5,over:9,n:12)
         for (value,shown) in [(0.645,"65%"),(0.6449999999,"65%"),(0.644999,"64%"),(0.6449,"64%"),(0.0,"0%"),(1.0,"100%"),(0.005,"1%"),(0.61499,"61%")] {
             real.typical=value

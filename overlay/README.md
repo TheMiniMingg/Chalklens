@@ -78,7 +78,7 @@ The book is one file that all Lens versions on this Mac share: `~/Library/Applic
 
 ## Typical this round
 
-Each card's main number is **Typical this round**, in whole percent: H adjusted to what is typical for such a card in this round. The raw match rate H sits under it with one decimal, such as "Raw match rate 60.0% · 9/15", so the two never look alike. Two things make a raw H too sure of itself. The game's own pace and defense hints can be a band away from ours, and the game seems to deal cards whose chance sits near a target for each round. So an H of 95% in R4 is often a card that the two sides label differently.
+Each card's main number is **Typical this round**, in whole percent: H adjusted to what is typical for such a card in this round. The raw match rate H sits under it with one decimal, such as "Raw match 60.0%" over "9/15", so the two never look alike. Two things make a raw H too sure of itself. The game's own pace and defense hints can be a band away from ours, and the game seems to deal cards whose chance sits near a target for each round. So an H of 95% in R4 is often a card that the two sides label differently.
 
 Lens labels every game of the player again 1,000 times, within what the hints leave open. It weighs the shown combination by how likely the game was to deal it and takes the average clear rate. The same card always gives the same number. Without a known round from R1 to R8 the line is left out.
 

@@ -424,7 +424,7 @@ test('Typical heads each ranked card in whole percent, H below, the star on the 
   for(const [i,row] of rows.entries()){
     const {card}=p.rows[i],r=Chalk.analyze(roster,card,20.5),x=r.exact,value=Realistic.whole(Realistic.rate(r.player,card,20.5,4));
     if(x.n>=L.leastMatches){
-      assert.match(row,new RegExp('<b class="typical" title="Typical this round: [^"]*">'+value+'%</b><small>Raw match rate '+(100*x.rate).toFixed(1)+'% · '+x.over+'/'+x.n+'</small>'));
+      assert.match(row,new RegExp('<b class="typical" title="Typical this round: [^"]*">'+value+'%</b><small>Raw match '+(100*x.rate).toFixed(1)+'%</small><small>'+x.over+'/'+x.n+'</small>'));
       assert.doesNotMatch(row,/Typical this round: \d/);
       shown.push(value);
     }else{

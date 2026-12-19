@@ -38,7 +38,7 @@ struct Mark: Codable {
     var top: CGFloat? = nil, bottom: CGFloat? = nil
     // The panel's "Typical this round" (Realistic.rate) for this frame's round.
     // Only a ranked card without a problem carries one. It is what the badge
-    // shows; the star and the outline stay on H.
+    // shows, and with H in tenths it sets the star and the outline (Rank).
     var typical: Double? = nil
     var validReading:Bool {
         guard n>=0, n<=9_007_199_254_740_991, over>=0, over<=n else {return false}
