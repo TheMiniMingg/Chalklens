@@ -353,7 +353,8 @@ import Foundation
         glance("2OF8","$O")
         expect(log.state.rows[0].outcome == .unknown && log.unsettled)
         glance("2OF8","$8")
-        expect(log.state.rows[0].outcome == .unknown && !log.unsettled)
+        // The lone $8 waits; the $0 before it would count after a quiet second.
+        expect(log.state.rows[0].outcome == .unknown && log.unsettled)
         glance("2OF8","$O")
         expect(log.state.rows[0].outcome == .unknown)
         glance("2OF8","$O")
@@ -365,11 +366,18 @@ import Foundation
         log.settle(after:log.readingsSeen)
         board(1)
         expect(log.state.rows.count==1 && log.state.rows[0].outcome == .lost && log.state.mode == .ready)
-        // A payout that counts up on screen upgrades the loss once two frames agree.
+        // Two different paid amounts under GAME OVER are misreads and change nothing;
+        // the same amount on two frames in a row upgrades the loss.
         board(2)
         end("1OF8","$O")
         expect(log.state.rows.count==2 && log.state.rows[1].outcome == .lost && log.state.rows[1].round==2)
-        glance("1OF8","$0.25")
+        glance("1OF8","$9")
+        expect(log.state.rows[1].outcome == .lost)
+        glance("1OF8","$6")
+        expect(log.state.rows[1].outcome == .lost && !log.unsettled)
+        log.settle(after:log.readingsSeen)
+        expect(log.state.rows[1].outcome == .lost)
+        glance("1OF8","$0.75")
         expect(log.state.rows[1].outcome == .lost)
         glance("1OF8","$0.75")
         expect(log.state.rows[1].outcome == .cashed && log.state.rows[1].round==1)
@@ -417,15 +425,17 @@ import Foundation
                log.state.mode == .ended)
         glance("1OF8","$O")
         expect(log.state.rows.count==1 && log.state.rows[0].outcome == .lost)
-        // $0 twice, then the payout read once on a still screen.
+        // $0 twice, then a payout read once under GAME OVER on a still screen:
+        // a GAME OVER pays nothing, so that is a misread and the loss stands.
         log=SessionRuns()
         board(1);board(2)
         end("1OF8","$O")
         glance("1OF8","$12.50")
-        expect(log.state.rows[0].outcome == .lost && log.unsettled)
+        expect(log.state.rows[0].outcome == .lost && !log.unsettled)
         log.settle(after:log.readingsSeen)
-        expect(log.state.rows[0].outcome == .cashed && log.state.rows[0].round==1)
-        // $0 once, then the payout once: the latest counts.
+        log.settle()
+        expect(log.state.rows[0].outcome == .lost && log.state.rows[0].round==2)
+        // $0 once, then a payout once: the $0 counts after the quiet second.
         board(1);board(2)
         glance("1OF8","$O")
         let mark=log.readingsSeen
@@ -433,32 +443,38 @@ import Foundation
         log.settle(after:mark)
         expect(log.unsettled && log.state.rows[1].outcome == .unknown)
         log.settle(after:log.readingsSeen)
-        expect(!log.unsettled && log.state.rows[1].outcome == .cashed && log.state.rows[1].round==1)
-        // A lone $8 waits; the $0 read after it counts after a quiet second.
+        expect(!log.unsettled && log.state.rows[1].outcome == .lost && log.state.rows[1].round==2)
+        // Under CASHED OUT, the payout read once counts after the quiet second.
+        board(1);board(2)
+        log.observe(summary("1OF8","$6.25",header:"CASHED OUT",end:false),offer:false)
+        expect(log.unsettled)
+        log.settle(after:log.readingsSeen)
+        expect(log.state.rows.count==3 && log.state.rows[2].outcome == .cashed && log.state.rows[2].round==1)
+        // A lone $8 waits; the $0 read before it counts after a quiet second.
         board(1);board(2)
         glance("1OF8","$O");glance("1OF8","$8")
         log.settle(after:log.readingsSeen)
-        expect(!log.unsettled && log.state.rows[2].outcome == .unknown)
+        expect(!log.unsettled && log.state.rows[3].outcome == .lost && log.state.rows[3].round==2)
         glance("1OF8","$O")
         log.settle(after:log.readingsSeen)
-        expect(log.state.rows[2].outcome == .lost && log.state.rows[2].round==2)
+        expect(log.state.rows.count==4 && log.state.rows[3].outcome == .lost)
         // $8 read twice is a real $8.
         board(1);board(2)
         end("1OF8","$8")
-        expect(log.state.rows[3].outcome == .cashed && log.state.rows[3].round==1)
+        expect(log.state.rows[4].outcome == .cashed && log.state.rows[4].round==1)
         // Quitting Lens on a Game Over read once counts it; the next board adds nothing.
         board(1);board(2)
         glance("1OF8","$O")
         log.settle()
-        expect(log.state.rows.count==5 && log.state.rows[4].outcome == .lost && log.state.rows[4].round==2)
+        expect(log.state.rows.count==6 && log.state.rows[5].outcome == .lost && log.state.rows[5].round==2)
         board(1)
-        expect(log.state.rows.count==5 && log.state.mode == .ready && log.state.pending?.round==1)
+        expect(log.state.rows.count==6 && log.state.mode == .ready && log.state.pending?.round==1)
         // Nothing waits once a reading has counted, or with no Game Over on show.
         expect(!log.unsettled)
         let settled=log.state
         log.settle()
         expect(log.state==settled)
-        expect(RunRecord.tally(log.state.rows)==RunRecord.Tally(won:3,lost:2))
+        expect(RunRecord.tally(log.state.rows)==RunRecord.Tally(won:2,lost:4))
         print("PASS a Game Over read once settles after a quiet second or when Lens quits")
 
         // Cashing out from the R5 board: the CASHED OUT screen records R4 cashed,

@@ -10,7 +10,8 @@
 // only when both readings started at the top of the board. Anything less is a
 // near match and never names a player.
 window.Book=(()=>{
-  const none={tag:()=>'',sightLive(){},sightBoard(){},holdLive(){},progress(){},glimpse(){},status:()=>'',unsolved:()=>true,seenRound(){},strangers(){},interrupted(){},gameOver(){}};
+  const none={tag:()=>'',sightLive(){},sightBoard(){},holdLive(){},progress(){},glimpse(){},status:()=>'',unsolved:()=>true,seenRound(){},strangers(){},interrupted(){},gameOver(){},
+    screen(){},ladder(){},ended(){},shown(){},players:()=>Promise.resolve({error:'The ladder book is off.'})};
   if(!bridge)return none;
   const token=c=>c.pid+'@'+c.era+':'+[c.pace,c.defense==='Med'?'Avg':c.defense,c.minutes].join('/');
   const keyOf=b=>'R'+b.round+'|'+b.line+'|'+b.cards.map(token).sort().join(',');
@@ -33,6 +34,11 @@ window.Book=(()=>{
   let ended=false;        // since then, a results screen
   let restarted=false;    // since then, signs of another game
   let differs=null;       // this frame's board, when it contradicts the recorded one
+  // The run the game's last end screen belongs to: the live run when Lens read
+  // GAME OVER or CASHED OUT. The names on that screen's ladder, by round, and
+  // the result once Lens counted it. screen: which end screen that was, so a
+  // later game's screen never settles this run.
+  let ending=null;
   // One card without a name does not take a confirmed answer down at once. It
   // stays for 3 such frames in a row, or a second when the screen stays still.
   const glimpses=3,glimpseTime=1000;
@@ -48,7 +54,8 @@ window.Book=(()=>{
     return new Promise(tell=>{
       const id='L'+(++calls);
       const done=reply=>{
-        if(reply.error==='Ladder book unavailable.')fails+=value.op==='recent'?0:1;else{fails=0;works=true;}
+        // What is only kept beside the boards (odds, results and end screens) never decides it.
+        if(reply.error==='Ladder book unavailable.')fails+=['recent','odds','screen','ended','players'].includes(value.op)?0:1;else{fails=0;works=true;}
         tell(reply);
       };
       waiting.set(id,done);
@@ -82,7 +89,7 @@ window.Book=(()=>{
   }
   function release(){const calls=linking;linking=null;for(const send of calls)send();}
   function recall({run:r,rungs}){
-    if(!r||r.outcome==='lost'||rungs.at(-1).reply.current.outcome!=='unknown')return;
+    if(!r||r.outcome==='lost'||r.outcome==='cashed'||rungs.at(-1).reply.current.outcome!=='unknown')return;
     const prior={id:r.id,keys:new Map(),doubt:new Map(),late:new Set(),passed:new Set(),from:[],offer:null,refused:'',saved:r.updated};
     if(stale(prior))return;
     past=prior;
@@ -119,7 +126,7 @@ window.Book=(()=>{
     const {board:b,key,cut,ended,restarted}=r.start;
     // Nearly the same ten players under another round is one board read twice.
     const twin=before.key!==key&&b.cards.filter(c=>before.pids.includes(c.pid)).length>=8;
-    if(before.lost||restarted||twin||stale(before))return;
+    if(before.lost||before.cashed||restarted||twin||stale(before))return;
     // A round that was passed cannot come back in the same game.
     const again=before.key===key&&!(b.round===1&&ended)&&!before.passed.has(b.round);
     if(again&&b.round===1)r.from=[before.id,...before.from];
@@ -163,7 +170,7 @@ window.Book=(()=>{
     }
     if(run.key!==key){Object.assign(run,rung(b,key));run.keys.set(b.round,key);}
     gone=over=broken=cut=ended=restarted=false;odd='';
-    const keep=[run.id,reviewed?.id,past?.id,...offered()];
+    const keep=[run.id,reviewed?.id,past?.id,ending?.run.id,...offered()];
     for(const [at,s] of states)if(!keep.includes(s.run))states.delete(at);
     return run;
   }
@@ -568,11 +575,135 @@ window.Book=(()=>{
       });
     };
   }
+  // The game's own screens name players as "Antawn Jamison", "Richard Jeffer...",
+  // "B. Ingram" or "Middleton" (R1 on the ladder). Vision reads some letters as
+  // Cyrillic lookalikes. A name counts only when exactly one card fits it.
+  const lookalike={'а':'a','в':'b','е':'e','к':'k','м':'m','н':'h','о':'o','р':'p','с':'c','т':'t','у':'y','х':'x','і':'i','ј':'j','ѕ':'s'};
+  const fold=t=>String(t||'').toLowerCase().replace(/[авекмнорстухіјѕ]/g,ch=>lookalike[ch]).normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .replace(/[’'`]/g,'').replace(/[^a-z0-9. ]+/g,' ').replace(/\./g,'. ').replace(/\s+/g,' ').trim();
+  const suffix=new Set(['jr','sr','ii','iii','iv']);
+  function nameMatch(raw,cards){
+    const text=String(raw||'').trim(),cut=/(\.\.\.|…)$/.test(text);
+    const said=fold(text.replace(/(\.\.\.|…)$/,'')).replace(/\./g,' ').replace(/\s+/g,' ').trim().split(' ').filter(Boolean);
+    if(said.join('').length<3)return null;
+    const plain=said.join(' ');
+    const words=c=>fold(c.name).replace(/\./g,' ').split(' ').filter(Boolean);
+    const bare=w=>w.length>2&&suffix.has(w.at(-1))?w.slice(0,-1):w;
+    const ends=(w,tail)=>w.length>tail.length&&w.slice(w.length-tail.length).join(' ')===tail.join(' ');
+    const tests=[
+      w=>w.join(' ')===plain,
+      w=>cut&&plain.length>=5&&w.join(' ').startsWith(plain),
+      w=>said.length>1&&said[0].length===1&&w.length>1&&w[0][0]===said[0]&&
+        (cut?w.slice(1).join(' ').startsWith(said.slice(1).join(' ')):w.slice(1).join(' ')===said.slice(1).join(' ')),
+      w=>!(said.length===1&&suffix.has(said[0]))&&(ends(w,said)||ends(bare(w),said)),
+    ];
+    for(const test of tests){
+      const found=cards.filter(c=>test(words(c)));
+      if(found.length)return found.length===1?found[0]:null;
+    }
+    return null;
+  }
+  // Tell the book only what it has not heard for this board. A refusal is not
+  // asked again: the same reading would be refused again.
+  function tell(s,picks,results){
+    s.told??=new Map();
+    const fresh={},news=picks.filter(t=>!s.told.has('pick:'+t));
+    for(const [t,v] of Object.entries(results)){const j=JSON.stringify(v);if(s.told.get(t)!==j){fresh[t]=v;s.told.set(t,j);}}
+    for(const t of news)s.told.set('pick:'+t,true);
+    if(!news.length&&!Object.keys(fresh).length)return;
+    const turn=s.turn=(s.turn||0)+1;
+    whenLinked(()=>ask({op:'screen',board:strip(s.board),run:{id:s.run=idNow(s.run)},need:s.need,picks:news,results:fresh}).then(reply=>{
+      if(reply.error||s.turn!==turn)return;
+      hear(s,reply);
+      for(const slot of ['live','board'])if(current(slot)===s)update(slot);
+    }));
+  }
+  // A result screen of the round just played: the pick card after SUBMIT, or
+  // See who won. Its board is the live run's board for that round.
+  function screen(info){
+    const of=r=>r&&states.get(r.id+'/'+(info.round??r.round));
+    const r=[run,last].find(r=>r&&(info.round==null||info.round===r.round)&&of(r)?.run===r.id);
+    const s=r&&of(r);
+    if(!s?.run)return;
+    const b=s.board,over=p=>Number.isInteger(p)&&p>b.line;
+    if(info.line!=null&&info.line!==b.line)return;
+    if(info.kind==='pick'){
+      const c=nameMatch(info.name,b.cards);
+      if(!c||!Number.isInteger(info.points)||(info.verdict==='cleared')!==over(info.points))return;
+      const t=token(c);
+      tell(s,[t],{[t]:{result:info.verdict,points:info.points,date:info.date??null,matchup:info.matchup??null,box:info.box??null,from:'pick'}});
+    }else if(info.kind==='winners'&&info.round===b.round){
+      const w=s.winners??={cleared:new Map(),strange:new Set(),count:null};
+      if(Number.isInteger(info.count))w.count=info.count;
+      for(const p of info.players||[]){
+        const c=nameMatch(p.name,b.cards);
+        if(!c||!over(p.points)){w.strange.add(p.name);continue;}
+        w.cleared.set(token(c),{result:'cleared',points:p.points,date:p.date??null,from:'winners'});
+      }
+      const results=Object.fromEntries(w.cleared);
+      // Once every winner is read, every other card of the board missed.
+      if(w.count!=null&&w.cleared.size===w.count&&!w.strange.size)
+        for(const c of b.cards)if(!w.cleared.has(token(c)))results[token(c)]={result:'missed',from:'winners'};
+      tell(s,[],results);
+    }
+  }
+  // The end screen's ladder: the names on each rung, gathered over its frames.
+  function ladder(rows){
+    if(!ending)return;
+    for(const {round,names} of rows||[])if(Ladder.board(round))for(const n of names||[])(ending.ladder[round]??=new Set()).add(n);
+    if(ending.result)sendEnd(ending);
+  }
+  // Lens counted the end screen: rounds won, cashed out or not, the payout.
+  function counted(e){
+    const end=ending;
+    if(!end||end.screen!=null&&end.screen!==e.screen)return;
+    end.screen=e.screen;
+    end.result={won:e.won,outcome:e.cashed?'cashed':'lost',payout:e.payout};
+    sendEnd(end);
+  }
+  function sendEnd(end){
+    const r=end.run,picks={};
+    for(const [n,names] of Object.entries(end.ladder)){
+      const s=states.get(r.id+'/'+n);
+      if(!s)continue;
+      const found=[...new Set([...names].map(x=>nameMatch(x,s.board.cards)).filter(Boolean).map(token))];
+      if(found.length===s.need)picks[n]=found;
+    }
+    const value={op:'ended',run:{id:idNow(r.id)},...end.result,picks,doubt:doubtOf(r.id)};
+    const text=JSON.stringify(value);
+    if(text===end.sent)return;
+    end.sent=text;
+    whenLinked(()=>ask({...value,run:{id:idNow(r.id)}}).then(reply=>{
+      if(reply.error)return;
+      r.lost=reply.outcome==='lost';r.cashed=reply.outcome==='cashed';
+      for(const slot of ['live','board']){const t=current(slot);if(t?.run===r.id&&t.reply)load(slot,t,{op:'lookup'});}
+    }));
+  }
+  // The odds the panel shows for the live board. A card keeps its last rated
+  // reading while it is scrolled out of view.
+  function shown(cards,round,line,metric,both){
+    const s=live;
+    if(!s?.run||held||partial||s.board.round!==round||s.board.line!==line||cards.length!==10)return;
+    const mine=s.board.cards.map(token).sort().join(',');
+    if(cards.map(x=>token(x.card)).sort().join(',')!==mine)return;
+    s.odds??={};
+    for(const x of cards){
+      const v={typical:x.typical??null,h:x.h??null,est:x.est??null,w:x.w??null,w_games:x.w_games??null,n:x.n??null,over:x.over??null,mark:x.mark||'',
+        cushion:x.cushion??null};
+      if(v.typical!=null||v.h!=null||!s.odds[token(x.card)])s.odds[token(x.card)]=v;
+    }
+    const value={cards:s.odds,metric:metric??null,both:both??null},text=JSON.stringify(value);
+    if(text===s.oddsSent)return;
+    s.oddsSent=text;
+    whenLinked(()=>ask({op:'odds',board:strip(s.board),run:{id:s.run=idNow(s.run)},odds:value}));
+  }
   // A frame that did not confirm the whole board withdraws the overlay tag too.
   // One frame without a board can be a bad read. Results or two such frames end it.
   const frame=window.liveFrame;
   window.liveFrame=(rows,round,reset,...rest)=>{
     blanks=!rows.length&&!Ladder.board(round)?blanks+1:0;
+    // The next game's board: a later end screen is no longer this one's.
+    if(ending&&!reset&&rows.length>=3&&Ladder.board(round))ending.left=true;
     if(reset||blanks>1)over=true;
     if(reset)ended=true;
     if(reset||!Ladder.board(round))lapse=true;
@@ -606,10 +737,26 @@ window.Book=(()=>{
       strange=n&&n===total?strange+n:0;
       if(strange>1)broken=restarted=true;
     },
-    interrupted(){broken=cut=true;},
+    // An end screen not yet counted when Live breaks stays this run's only if
+    // it counts now (Lens settles it on the break); after that a Game Over read
+    // again is another screen, which never settles this run.
+    interrupted(){broken=cut=true;if(ending&&!ending.result)ending.left=true;},
     // The game's Game Over summary (Lens reads "N OF 8" and the payout). That
     // game is over: the next board starts a new run, never joined onto this
     // one, so an unlogged R1 loss is never marked passed. Nothing is inferred.
-    gameOver(){over=ended=lapse=restarted=true;run=null;},
+    gameOver(){
+      // With no run open, an end screen after the next game's boards belongs to
+      // a game the book never followed: it never settles the run before.
+      if(run)ending={run,ladder:{},screen:null,result:null,sent:'',left:false};
+      else if(ending?.left)ending=null;
+      over=ended=lapse=restarted=true;run=null;
+    },
+    screen,
+    ladder,
+    ended:counted,
+    shown,
+    nameMatch,
+    // Your picks by player and era, and how you broke ties (read only).
+    players:()=>new Promise(done=>whenLinked(()=>ask({op:'players'}).then(done))),
   };
 })();

@@ -440,7 +440,7 @@ class LadderBookTest(unittest.TestCase):
     def test_an_older_book_gains_the_column_and_keeps_its_rows(self):
         self.solve()
         db = sqlite3.connect(self.path)
-        for table, column in book.ADDED:
+        for table, column, _ in book.ADDED:
             db.execute('ALTER TABLE %s DROP COLUMN %s' % (table, column))
         db.commit()
         dump = lambda: {t: db.execute('SELECT * FROM %s ORDER BY 1,2' % t).fetchall()
@@ -449,8 +449,8 @@ class LadderBookTest(unittest.TestCase):
         # An answer whose card order was never proven is not listed as solved.
         self.assertEqual(self.call(op='stats')['rungs_with_answer'], 0)
         after = dump()
-        for table in {t for t, _ in book.ADDED}:
-            new = sum(t == table for t, _ in book.ADDED)
+        for table in {t for t, *_ in book.ADDED}:
+            new = sum(t == table for t, *_ in book.ADDED)
             self.assertEqual([r[:-new] for r in after[table]], before.pop(table))
             self.assertEqual({v for r in after.pop(table) for v in r[-new:]}, {None})
         self.assertEqual(after, before)
@@ -674,6 +674,278 @@ class LadderBookTest(unittest.TestCase):
         stats = self.call(op='stats')
         self.assertEqual((stats['rungs'], stats['runs']), (8, 6))
         self.assertEqual([self.call(op='lookup', board=board(r))['seen'] for r in range(1, 9)], [6] * 8)
+
+
+class GameScreensTest(unittest.TestCase):
+    """1.14.2: results, picks and run endings read from the game's own screens."""
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.path = os.path.join(self.dir.name, 'book.sqlite')
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def call(self, **command):
+        return book.handle(command, self.path)
+
+    def rows(self, sql, *args):
+        db = sqlite3.connect(self.path)
+        db.row_factory = sqlite3.Row
+        try:
+            return [dict(r) for r in db.execute(sql, args)]
+        finally:
+            db.close()
+
+    def play(self, run, rounds, shift=100):
+        """Boards R1..rounds of one run, each seen live. Later rounds use other players."""
+        for n in range(1, rounds + 1):
+            self.assertNotIn('error', self.call(op='sight', board=board(n, 16.5 + n, shift * (n - 1)), run=dict(id=run)))
+
+    def outcomes(self, run):
+        return {r['round']: r['outcome'] for r in self.rows('SELECT round, outcome FROM run_rungs WHERE run=? ORDER BY round', run)}
+
+    def test_a_pick_card_logs_the_pick_and_its_result(self):
+        self.play('A', 2)
+        r2 = board(2, 18.5, 100)
+        out = self.call(op='screen', board=r2, run=dict(id='A'), picks=[token(3, 100)],
+                        results={token(3, 100): dict(result='missed', points=15, date='2005-12-26', matchup='WAS vs LAL',
+                                                     box={'min': '39', 'fg': '7/21'}, **{'from': 'pick'})})
+        self.assertNotIn('error', out)
+        self.assertEqual(out['current']['picks'], [token(3, 100)])
+        self.assertEqual(out['current']['results'][token(3, 100)], dict(result='missed', points=15, screen=True))
+        self.assertEqual(self.outcomes('A'), {1: 'passed', 2: 'lost'})
+        self.assertEqual(self.rows('SELECT outcome FROM runs')[0]['outcome'], 'lost')
+        row = self.rows('SELECT * FROM card_results WHERE source=?', 'screen')[0]
+        self.assertEqual((row['game_date'], json.loads(row['detail'])),
+                         ('2005-12-26', {'matchup': 'WAS vs LAL', 'box': {'min': '39', 'fg': '7/21'}, 'from': 'pick'}))
+        self.assertIsNotNone(row['time'])
+
+    def test_r1_needs_both_cards_before_it_is_passed(self):
+        self.play('A', 1)
+        one = self.call(op='screen', board=board(1, 17.5), run=dict(id='A'), picks=[token(2)],
+                        results={token(2): dict(result='cleared', points=26)})
+        self.assertEqual(self.outcomes('A'), {1: 'unknown'})
+        self.call(op='screen', board=board(1, 17.5), run=dict(id='A'), picks=[token(3)],
+                  results={token(3): dict(result='cleared', points=24)})
+        self.assertEqual(self.outcomes('A'), {1: 'passed'})
+        self.assertEqual(json.loads(self.rows('SELECT picks FROM run_rungs')[0]['picks']), [token(2), token(3)])
+        # A third card can never be a pick of R1.
+        third = self.call(op='screen', board=board(1, 17.5), run=dict(id='A'), picks=[token(4)],
+                          results={token(4): dict(result='cleared', points=30)})
+        self.assertIn('picks', third['kept'])
+        self.assertEqual(json.loads(self.rows('SELECT picks FROM run_rungs')[0]['picks']), [token(2), token(3)])
+        self.assertNotIn('error', one)
+
+    def test_see_who_won_marks_every_card(self):
+        self.play('A', 1)
+        cleared = {token(i): dict(result='cleared', points=20 + i, date='2014-03-01') for i in (0, 4, 8)}
+        missed = {token(i): dict(result='missed') for i in range(10) if i not in (0, 4, 8)}
+        out = self.call(op='screen', board=board(1, 17.5), run=dict(id='A'), results={**cleared, **missed})
+        self.assertNotIn('error', out)
+        states = {c['token']: c['status'] for c in out['cards']}
+        self.assertEqual([t for t, v in states.items() if v == 'cleared'], [token(0), token(4), token(8)])
+        self.assertEqual(sum(v == 'missed' for v in states.values()), 7)
+        self.assertEqual(self.outcomes('A'), {1: 'unknown'})  # no pick known yet
+
+    def test_a_screen_never_overrides_what_was_typed(self):
+        self.play('A', 1)
+        self.call(op='record', board=board(1, 17.5), run=dict(id='A'), picks=[], outcome='unknown',
+                  results={token(5): 'cleared'}, points={token(5): 22})
+        out = self.call(op='screen', board=board(1, 17.5), run=dict(id='A'), results={token(5): dict(result='missed', points=12)})
+        self.assertEqual(out['kept'], [token(5)])
+        self.assertEqual(out['current']['results'][token(5)], dict(result='cleared', points=22))
+
+    def test_screens_that_do_not_fit_are_refused(self):
+        self.play('A', 2)
+        r2 = board(2, 18.5, 100)
+        # Points on the wrong side of the line.
+        self.assertIn('error', self.call(op='screen', board=r2, run=dict(id='A'), results={token(1, 100): dict(result='cleared', points=12)}))
+        # Another board for this round.
+        self.assertIn('error', self.call(op='screen', board=board(2, 19.5, 100), run=dict(id='A'), results={}))
+        # A card that is not on the board.
+        self.assertIn('error', self.call(op='screen', board=r2, run=dict(id='A'), picks=[token(1)]))
+        # R1 was passed, so a missed pick there is a misread.
+        bad = self.call(op='screen', board=board(1, 17.5), run=dict(id='A'), picks=[token(2), token(3)],
+                        results={token(2): dict(result='missed', points=10)})
+        self.assertIn('error', bad)
+        self.assertEqual(self.rows("SELECT COUNT(*) n FROM card_results WHERE source='screen'")[0]['n'], 0)
+
+    def test_a_loss_ends_the_run_and_passes_the_rounds_won(self):
+        self.play('A', 3)
+        picks = {'1': [token(2), token(3)], '2': [token(4, 100)], '3': [token(0, 200)]}
+        out = self.call(op='ended', run=dict(id='A'), won=2, outcome='lost', payout=0, picks=picks)
+        self.assertEqual(out['rungs'], {'1': 'passed', '2': 'passed', '3': 'lost'} if isinstance(next(iter(out['rungs'])), str)
+                         else {1: 'passed', 2: 'passed', 3: 'lost'})
+        run = self.rows('SELECT * FROM runs')[0]
+        self.assertEqual((run['outcome'], run['won'], run['payout']), ('lost', 2, 0.0))
+        self.assertEqual([json.loads(r['picks']) for r in self.rows('SELECT picks FROM run_rungs ORDER BY round')],
+                         [picks['1'], picks['2'], picks['3']])
+        # R2 passed with its one pick: that card cleared. R3 lost with its one pick: missed.
+        inferred = {r['token']: r['result'] for r in self.rows("SELECT token, result FROM card_results WHERE source='pick'")}
+        self.assertEqual(inferred, {token(2): 'cleared', token(3): 'cleared', token(4, 100): 'cleared', token(0, 200): 'missed'})
+        # The same screen again changes nothing.
+        self.assertNotIn('error', self.call(op='ended', run=dict(id='A'), won=2, outcome='lost', payout=0, picks=picks))
+        # A run that was lost cannot be continued.
+        self.play('B', 1, 1000)
+        refused = self.call(op='link', into='A', run=dict(id='B'), board=board(1, 17.5, 0))
+        self.assertIn('error', refused)
+
+    def test_a_cash_out_leaves_the_next_board_unplayed(self):
+        self.play('A', 4)
+        out = self.call(op='ended', run=dict(id='A'), won=3, outcome='cashed', payout=27.5)
+        self.assertNotIn('error', out)
+        self.assertEqual(self.outcomes('A'), {1: 'passed', 2: 'passed', 3: 'passed', 4: 'unknown'})
+        run = self.rows('SELECT * FROM runs')[0]
+        self.assertEqual((run['outcome'], run['won'], run['payout']), ('cashed', 3, 27.5))
+        recent = self.call(op='recent')
+        self.assertEqual(recent['run']['outcome'], 'cashed')
+
+    def test_a_payout_counting_up_turns_the_loss_into_a_cash_out(self):
+        self.play('A', 3)
+        self.call(op='ended', run=dict(id='A'), won=2, outcome='lost', payout=0)
+        self.assertEqual(self.outcomes('A')[3], 'lost')
+        out = self.call(op='ended', run=dict(id='A'), won=2, outcome='cashed', payout=10)
+        self.assertNotIn('error', out)
+        self.assertEqual(self.outcomes('A'), {1: 'passed', 2: 'passed', 3: 'unknown'})
+        self.assertEqual(self.rows('SELECT outcome FROM runs')[0]['outcome'], 'cashed')
+        # But not back, and never another count of rounds.
+        self.assertIn('error', self.call(op='ended', run=dict(id='A'), won=2, outcome='lost', payout=0))
+        self.assertIn('error', self.call(op='ended', run=dict(id='A'), won=3, outcome='cashed', payout=16.25))
+
+    def test_an_end_screen_that_does_not_fit_the_run_is_refused(self):
+        self.play('A', 4)
+        self.assertIn('error', self.call(op='ended', run=dict(id='A'), won=1, outcome='lost', payout=0))  # R4 was on screen
+        self.assertIn('error', self.call(op='ended', run=dict(id='A'), won=3, outcome='lost', payout=5))  # a loss pays $0
+        self.assertIn('error', self.call(op='ended', run=dict(id='A'), won=0, outcome='cashed', payout=5))
+        self.assertIn('error', self.call(op='ended', run=dict(id='nobody'), won=3, outcome='lost', payout=0))
+        self.call(op='record', board=board(2, 18.5, 100), run=dict(id='A'), picks=[token(1, 100)], outcome='lost')
+        self.assertIn('error', self.call(op='ended', run=dict(id='A'), won=3, outcome='lost', payout=0))  # R2 was lost
+        self.assertEqual(self.rows('SELECT won FROM runs')[0]['won'], None)
+
+    def test_a_ladder_pick_never_replaces_a_logged_one(self):
+        self.play('A', 2)
+        self.call(op='record', board=board(2, 18.5, 100), run=dict(id='A'), picks=[token(1, 100)], outcome='unknown')
+        self.call(op='ended', run=dict(id='A'), won=1, outcome='lost', payout=0, picks={'2': [token(5, 100)], '1': [token(2)]})
+        self.assertEqual([json.loads(r['picks']) for r in self.rows('SELECT picks FROM run_rungs ORDER BY round')],
+                         [[], [token(1, 100)]])  # R1 needs two picks; R2 keeps the logged one
+
+    def test_a_cash_out_is_refused_when_the_next_round_was_played(self):
+        # Audit 1142: GAME OVER read as $0, then its last still frame misread as $6.
+        self.play('A', 3)
+        r3 = board(3, 19.5, 200)
+        self.call(op='screen', board=r3, run=dict(id='A'), picks=[token(0, 200)],
+                  results={token(0, 200): dict(result='missed', points=12)})
+        self.assertNotIn('error', self.call(op='ended', run=dict(id='A'), won=2, outcome='lost', payout=0))
+        self.assertIn('error', self.call(op='ended', run=dict(id='A'), won=2, outcome='cashed', payout=6))
+        run = self.rows('SELECT * FROM runs')[0]
+        self.assertEqual((run['outcome'], run['won'], run['payout']), ('lost', 2, 0.0))
+        self.assertEqual(self.outcomes('A'), {1: 'passed', 2: 'passed', 3: 'lost'})
+        # The same with only See who won read for R3, and with R3 typed in as lost.
+        self.play('B', 3, 1000)
+        self.call(op='screen', board=board(3, 19.5, 2000), run=dict(id='B'),
+                  results={token(4, 2000): dict(result='cleared', points=30)})
+        self.assertIn('error', self.call(op='ended', run=dict(id='B'), won=2, outcome='cashed', payout=10))
+        self.play('C', 3, 3000)
+        self.call(op='record', board=board(3, 19.5, 6000), run=dict(id='C'), picks=[token(1, 6000)], outcome='lost')
+        self.assertIn('error', self.call(op='ended', run=dict(id='C'), won=2, outcome='cashed', payout=10))
+        # A board only seen, never played, can still be cashed out from.
+        self.play('D', 3, 4000)
+        self.assertNotIn('error', self.call(op='ended', run=dict(id='D'), won=2, outcome='cashed', payout=10))
+
+    def test_the_ladder_completes_r1_when_one_pick_card_was_read(self):
+        self.play('A', 1)
+        self.call(op='screen', board=board(1, 17.5), run=dict(id='A'), picks=[token(3)],
+                  results={token(3): dict(result='missed', points=11)})
+        self.call(op='ended', run=dict(id='A'), won=0, outcome='lost', payout=0, picks={'1': [token(2), token(3)]})
+        self.assertEqual(json.loads(self.rows('SELECT picks FROM run_rungs')[0]['picks']), [token(3), token(2)])
+        # A ladder that does not name the logged pick changes nothing.
+        self.play('B', 1)
+        self.call(op='screen', board=board(1, 17.5), run=dict(id='B'), picks=[token(3)],
+                  results={token(3): dict(result='missed', points=11)})
+        self.call(op='ended', run=dict(id='B'), won=0, outcome='lost', payout=0, picks={'1': [token(2), token(4)]})
+        self.assertEqual(json.loads(self.rows("SELECT picks FROM run_rungs WHERE run='B'")[0]['picks']), [token(3)])
+
+    def test_doubted_rounds_are_not_passed_by_the_end_screen(self):
+        self.play('A', 2)
+        self.call(op='doubt', run=dict(id='A'), round=2, on=True)
+        self.call(op='sight', board=board(3, 19.5, 200), run=dict(id='A'), doubt=[2])
+        self.call(op='ended', run=dict(id='A'), won=2, outcome='lost', payout=0, doubt=[2])
+        self.assertEqual(self.outcomes('A'), {1: 'passed', 2: 'unknown', 3: 'lost'})
+
+    def test_odds_are_kept_beside_the_board(self):
+        self.play('A', 1)
+        shown = dict(cards={token(2): dict(typical=0.6512, h=0.712, est=None, w=0.55, w_games=8.24, n=14, over=10, mark='top', cushion=4.5),
+                            token(3): dict(typical=0.62, h=0.66, n=9, over=6, mark='near', cushion=-2),
+                            token(4): dict(typical=0.5, cushion=4.3), token(5): dict(typical=0.5, cushion=True),
+                            token(6): dict(typical=0.5, cushion=250), token(7): dict(typical=0.5, cushion='3')},
+                     metric='Typical', both=0.4)
+        self.assertEqual(self.call(op='odds', board=board(1, 17.5), run=dict(id='A'), odds=shown), {})
+        kept = json.loads(self.rows('SELECT odds FROM rung_odds')[0]['odds'])
+        self.assertEqual(kept['cards'][token(2)], dict(typical=0.6512, h=0.712, est=None, w=0.55, w_games=8.2, n=14, over=10, mark='top',
+                                                       cushion=4.5))
+        # The tie-break line is kept in half points; anything else is dropped.
+        self.assertEqual([kept['cards'][token(i)]['cushion'] for i in range(3, 8)], [-2.0, None, None, None, None])
+        self.assertEqual((kept['metric'], kept['both']), ('Typical', 0.4))
+        self.assertIn('error', self.call(op='odds', board=board(1, 18.5), run=dict(id='A'), odds=shown))
+        # A corrected reading of the rung drops the odds of the misread one.
+        fixed = board(1, 17.5)
+        fixed['cards'][9] = dict(fixed['cards'][9], minutes='High')
+        self.call(op='sight', board=fixed, run=dict(id='A'))
+        self.assertEqual(self.rows('SELECT COUNT(*) n FROM rung_odds')[0]['n'], 0)
+
+    def test_the_player_log_counts_picks_by_player_and_era(self):
+        # Two runs on the same two boards (R2 uses other players). Run A passes R1
+        # and loses R2 on a tie it broke against the star; run B loses R1.
+        def odds(rnd, shift, typical, h, star=None, cushion={}):
+            return dict(cards={token(i, shift): dict(typical=typical.get(i, 0.4), h=h.get(i, 0.45), mark='top' if i == star else '',
+                                                     cushion=cushion.get(i)) for i in range(10)}, metric='Typical', both=None)
+        for run in ('A', 'B'):
+            self.play(run, 1)
+            self.call(op='odds', board=board(1, 17.5), run=dict(id=run), odds=odds(1, 0, {2: 0.7, 3: 0.6}, {}, 2))
+        self.call(op='screen', board=board(1, 17.5), run=dict(id='A'), picks=[token(2), token(3)],
+                  results={token(2): dict(result='cleared', points=26), token(3): dict(result='cleared', points=24)})
+        self.call(op='sight', board=board(2, 18.5, 100), run=dict(id='A'))
+        self.call(op='odds', board=board(2, 18.5, 100), run=dict(id='A'),
+                  odds=odds(2, 100, {4: 0.672, 5: 0.668}, {4: 0.6, 5: 0.75}, 5, {4: 1.5, 5: 3}))
+        self.call(op='screen', board=board(2, 18.5, 100), run=dict(id='A'), picks=[token(4, 100)],
+                  results={token(4, 100): dict(result='missed', points=12), token(5, 100): dict(result='cleared', points=25)})
+        self.call(op='screen', board=board(1, 17.5), run=dict(id='B'), picks=[token(2), token(9)],
+                  results={token(2): dict(result='missed', points=11)})
+        log = self.call(op='players')
+        who = {p['pid']: p for p in log['players']}  # the R2 board's players have pid + 100
+        bron = who[203]
+        self.assertEqual((bron['name'], bron['era'], bron['boards'], bron['picked'], bron['passed'], bron['failed'], bron['typical']),
+                         ('LeBron James', 2020, 2, 2, 1, 1, 70.0))
+        self.assertEqual((who[210]['picked'], who[210]['open']), (1, 1))  # R1 lost with two picks: P10's result unknown
+        self.assertEqual((who[204]['boards'], who[204]['picked'], who[204]['passed'], who[204]['skipped']), (2, 1, 1, 1))
+        self.assertEqual(log['players'][0]['pid'], 203)
+        self.assertEqual((who[305]['picked'], who[305]['failed'], who[305]['skipped']), (1, 1, 0))
+        self.assertEqual((who[306]['skipped'], who[306]['skipped_cleared']), (1, 1))
+        # 67.2% and 66.8% both show 67% on the badge: a tie. You took P5 (left, lower PPG, usually 1.5 over
+        # the line) over the starred P6 (usually 3 over).
+        self.assertEqual(log['tie_breaks'], dict(boards=1, star=0, star_shown=1, higher_h=0, h_differs=1, higher_ppg=0,
+                                                 ppg_differs=1, higher_cushion=0, cushion_differs=1, left=1, passed=0, failed=1))
+        tie = next(e for e in log['ties'] if e['tied'])
+        self.assertEqual([(c['name'], c['cushion'], c['picked']) for c in tie['cards'] if c['typical'] == tie['top']],
+                         [('P5', 1.5, True), ('P6', 3.0, False)])
+        # Run B's second R1 pick (P10, 40%) was below the top two badges.
+        self.assertEqual(log['below_top'], 1)
+        self.assertEqual((log['rungs'], log['rungs_with_odds']), (3, 3))
+        out = subprocess.run([sys.executable, '-I', os.path.join(os.path.dirname(book.__file__), 'ladder_book.py'), 'players'],
+                             capture_output=True, text=True, env=dict(os.environ, CHALK_LADDER_BOOK=self.path))
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertTrue(out.stdout.startswith('name,era,pid,boards,picked,passed,failed'))
+        self.assertIn('LeBron James,2020-24,203,2,2,1,1,0', out.stdout)
+
+    def test_screen_results_move_with_a_joined_run(self):
+        self.play('A', 1)
+        self.call(op='sight', board=board(2, 18.5, 100), run=dict(id='B'))
+        self.call(op='screen', board=board(2, 18.5, 100), run=dict(id='B'), picks=[token(6, 100)],
+                  results={token(6, 100): dict(result='cleared', points=25, date='2018-04-01')})
+        out = self.call(op='link', into='A', run=dict(id='B'), board=board(2, 18.5, 100))
+        self.assertNotIn('error', out)
+        row = self.rows("SELECT * FROM card_results WHERE source='screen'")[0]
+        self.assertEqual((row['run'], row['game_date']), ('A', '2018-04-01'))
 
 
 if __name__ == '__main__':

@@ -8,6 +8,6 @@
     "test:removal":"node overlay/validate-removal.cjs",
     "refresh":"node import.mjs && python3 research.py",
     "test":"python3 research.py && python3 overlay/export.py && python3 -m unittest -v test_research test_audit overlay.test_history overlay.test_prior overlay.test_ladder_book overlay.test_odds && node --check import.mjs && node --check overlay/panel.js && node --check overlay/review.js && node --check overlay/book.js && node overlay/check-parity.cjs && node --test --test-concurrency=1 overlay/check.cjs overlay/check-journal.cjs overlay/check-ladder.cjs overlay/check-realistic.cjs overlay/check-panel.cjs overlay/check-runs.cjs overlay/check-book.cjs overlay/check-shooting.cjs overlay/check-odds.cjs overlay/check-dated.cjs overlay/check-explorer.cjs && python3 review_playtest.py --check && node overlay/validate.cjs && node overlay/validate-shooting.cjs && node overlay/validate-boards.cjs && node overlay/validate-dated.cjs --rows && node overlay/validate-removal.cjs && python3 overlay/score_methods.py && python3 overlay/score_fair.py",
-    "test:mac":"./overlay/build.sh --check && bash overlay/check-frames.sh && bash overlay/check-badges.sh && ./recorder/build.sh --check && node --test overlay/check-preview.cjs && python3 -m unittest -v recorder.test_index"
+    "test:mac":"./overlay/build.sh --check && bash overlay/check-frames.sh && bash overlay/check-screens.sh && bash overlay/check-badges.sh && ./recorder/build.sh --check && node --test overlay/check-preview.cjs && python3 -m unittest -v recorder.test_index"
   }
 }

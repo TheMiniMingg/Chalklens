@@ -8,10 +8,14 @@ import UniformTypeIdentifiers
 final class DatabaseWindow: NSObject, WKNavigationDelegate, WKDownloadDelegate {
     private let window: NSWindow
     private let view: WKWebView
-    private let page = Bundle.main.resourceURL!
-        .appendingPathComponent("Chalkboard.html")
+    // An absolute file URL. Bundle.main.resourceURL can be relative to the
+    // bundle, and a relative URL never equals the absolute URL WebKit asks
+    // about, so the page was refused and the window stayed on "Opening".
+    private let page = (Bundle.main.url(forResource: "Chalkboard", withExtension: "html")
+        ?? Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/Chalkboard.html")).absoluteURL
     private var modified: Date?
     private var loading: WKNavigation?
+    private var watchdog: DispatchWorkItem?
     private let status = NSTextField(wrappingLabelWithString: "Opening local database…")
 
     override init() {
@@ -56,19 +60,41 @@ final class DatabaseWindow: NSObject, WKNavigationDelegate, WKDownloadDelegate {
             alert.runModal()
             return
         }
-        if date != modified || view.url == nil {
+        // Reload when the export changed, nothing loaded yet, or the last
+        // load never finished (a reopen must retry, not keep "Opening").
+        if date != modified || view.url == nil || loading != nil || !status.isHidden {
             modified = date
             status.stringValue = "Opening local database…"
             status.isHidden = false
             view.isHidden = true
             loading = view.loadFileURL(page, allowingReadAccessTo: page)
-            if loading == nil { unavailable() }
+            if loading == nil { unavailable() } else { watch() }
         }
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
     }
 
+    // WebKit reports nothing when a load is refused or never starts, so a
+    // load that has not finished after 20 seconds is reported as failed.
+    private func watch() {
+        watchdog?.cancel()
+        let item = DispatchWorkItem { [weak self] in
+            guard let self, self.loading != nil else { return }
+            self.unavailable()
+        }
+        watchdog = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + 20, execute: item)
+    }
+
+    static func samePage(_ url: URL?, _ page: URL) -> Bool {
+        guard let url, url.isFileURL else { return false }
+        let path = { (u: URL) in u.absoluteURL.standardizedFileURL.resolvingSymlinksInPath().path }
+        return path(url) == path(page)
+    }
+
     private func unavailable() {
+        watchdog?.cancel()
+        watchdog = nil
         modified = nil
         loading = nil
         view.isHidden = true
@@ -78,6 +104,8 @@ final class DatabaseWindow: NSObject, WKNavigationDelegate, WKDownloadDelegate {
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard let loading, loading === navigation else { return }
         self.loading = nil
+        watchdog?.cancel()
+        watchdog = nil
         view.isHidden = false
         status.isHidden = true
     }
@@ -94,7 +122,7 @@ final class DatabaseWindow: NSObject, WKNavigationDelegate, WKDownloadDelegate {
         let url = action.request.url
         if action.shouldPerformDownload && url?.scheme == "blob" {
             decisionHandler(.download)
-        } else if url == page {
+        } else if Self.samePage(url, page) && action.targetFrame?.isMainFrame != false {
             decisionHandler(.allow)
         } else {
             if action.navigationType == .linkActivated, let url, url.scheme == "https",

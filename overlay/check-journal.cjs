@@ -148,3 +148,49 @@ test('each outcome must nest at every pool boundary, with the raw record retaine
     }
   }
 });
+test('file History: records load from the app copy, every change is sent, a failed write is session-only',()=>{
+  const sent=[],first=J.fileStorage({},m=>sent.push(m)),j=J.open(()=>first),b=snapshot();
+  j.add(b);
+  assert.deepEqual(sent.map(m=>[m.op,m.key]),[['set',J.prefix+'first']]);
+  assert.equal(first.length,1);assert.equal(first.key(0),J.prefix+'first');assert.equal(first.key(1),null);
+  // The next launch gets the files back and shows the same board.
+  const files=Object.fromEntries(sent.map(m=>[m.key,m.value]));
+  const again=J.open(()=>J.fileStorage({...files,'not-history':'x',bad:7},()=>{}));
+  assert.equal(JSON.stringify(again.records),JSON.stringify(j.records));
+  assert.equal(again.warning,'');
+  // The app could not write the file: that board stays for this session only.
+  j.fail(J.prefix+'first');
+  assert.ok(j.records[0].temporary);assert.match(j.warning,/Session-only/);
+  // A session-only record is never sent for removal; a saved one is.
+  const k=J.open(()=>J.fileStorage(files,m=>sent.push(m)));
+  sent.length=0;k.remove(k.records[0]);
+  assert.deepEqual(sent.map(m=>[m.op,m.key]),[['remove',J.prefix+'first']]);
+  j.remove(j.records[0]);assert.equal(sent.length,1);
+  // A board replaced by its fuller copy names that copy, so the app removes the
+  // old file only once the new one is written.
+  const m=J.open(()=>J.fileStorage({},x=>sent.push(x))),old=m.add({...b,id:'r-1',revision:1}),full=m.add({...b,id:'r-2',revision:2});
+  sent.length=0;m.remove(old,full);
+  assert.deepEqual(sent,[{op:'remove',key:J.prefix+'r-1',after:J.prefix+'r-2'}]);
+});
+test('file History has no size limit that WebKit storage had',()=>{
+  const store=J.fileStorage({},()=>{}),j=J.open(()=>store),b=snapshot();
+  // About 200 boards' worth (the WebKit store held about 30 before refusing).
+  for(let i=0;i<1500;i++)j.add({...b,id:'big-'+i,revision:i+1,run:'big'});
+  assert.equal(j.records.length,1500);assert.equal(store.length,1500);
+  assert.ok(j.records.every(r=>!r.temporary));assert.equal(j.warning,'');
+});
+test('one copy per board: only a strictly contained earlier live version is superseded',()=>{
+  const one=snapshot(),card=data.boards[3].cards[1],line=one.line;
+  const second=J.capture(card,C.analyze(data.roster,card,line,'rs'),data.thresholds[card.era]);
+  const v=(revision,offers,extra={})=>JSON.parse(JSON.stringify({...one,id:'g-'+revision,run:'g',revision,kind:'Live',round:2,offers,...extra}));
+  const a=v(1,one.offers),b=v(2,[...one.offers,second]);
+  assert.ok(J.supersedes(b,a));
+  assert.ok(!J.supersedes(a,b),'fewer cards never replace more');
+  assert.ok(!J.supersedes(v(2,[second]),a),'a card that changed keeps the earlier version');
+  assert.ok(!J.supersedes(v(3,b.offers),a),'only the version just before');
+  assert.ok(!J.supersedes(v(2,b.offers,{line:line+1}),a),'another line');
+  assert.ok(!J.supersedes(v(2,b.offers,{run:'other'}),a),'another board');
+  assert.ok(!J.supersedes(v(2,b.offers,{kind:'Board'}),{...a,kind:'Board'}),'Board tab versions are all kept');
+  assert.ok(!J.supersedes(b,{...a,temporary:true}),'a session-only version is not removed');
+  assert.ok(!J.supersedes(b,undefined));
+});

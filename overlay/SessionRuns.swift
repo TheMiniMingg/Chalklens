@@ -49,17 +49,28 @@ struct SessionRuns {
     // A reading counts when the next one agrees, or when it is still the
     // latest after a quiet second, on leaving the screen, on a break or when
     // Lens quits. One misread frame between others changes nothing. Vision
-    // can read $0 as $8, so a lone "$8" only counts once a second frame agrees,
-    // unless the title says CASHED OUT.
-    private var latest:(key:[Int],row:Row,doubtful:Bool)?
+    // can read $0 as $8, and a GAME OVER pays nothing, so a lone paid reading
+    // only counts once a second frame agrees, unless the title says CASHED OUT
+    // or all eight rounds were won. Until then the reading before it (the $0)
+    // is what settles, if it had not counted yet.
+    private var latest:(key:[Int],row:Row,doubtful:Bool,payout:Double)?
+    private var held:(key:[Int],row:Row,payout:Double)?
     private var counted:[Int]?
+    // The latest Game Over reading that counted, for the ladder book, whatever
+    // the list made of it: rounds won, cashed out or not, the payout, and which
+    // end screen it was read on (one number per screen, so a payout counting up
+    // on the same screen keeps it). serial changes with every count.
+    struct End: Equatable {var screen:Int; var won:Int; var cashed:Bool; var payout:Double; var serial:Int}
+    private(set) var lastEnd:End?
+    private var screens=0
     // Counts every Game Over reading, so Lens can tell that a second passed
     // with no new one (see settle).
     private(set) var readingsSeen=0
     // The latest Game Over reading has not counted yet and can count on its own.
     var unsettled:Bool {
         guard let latest=latest else {return false}
-        return latest.key != counted && !latest.doubtful
+        if latest.doubtful {return held.map { $0.key != counted } ?? false}
+        return latest.key != counted
     }
 
     // Match whole messages, including adjacent split boxes. Reader.hint's broad
@@ -198,6 +209,7 @@ struct SessionRuns {
             // The Game Over on show (if any) is left.
             settle()
             latest=nil
+            held=nil
             counted=nil
             onSummary=false
             resumed=false
@@ -205,11 +217,19 @@ struct SessionRuns {
         guard let event else {return}
         if let won=event.won {
             let key=[won,event.outcome == .cashed ? 1:0]
-            let agreed=latest?.key==key
-            readingsSeen+=1
             let end=Self.summary(boxes)
-            latest=(key,event,!agreed && end?.payout==8 && end?.cashedOut != true)
-            if agreed {count(event,key)}
+            let paid=end?.payout ?? 0
+            // Under GAME OVER two paid readings agree only on the same amount:
+            // misreads of the $0 differ ("$9", then "$6").
+            let unpaid=end?.cashedOut != true && paid>0 && won<8
+            let agreed=latest?.key==key && (!unpaid || latest?.payout==paid)
+            readingsSeen+=1
+            let doubtful = !agreed && end?.cashedOut != true && (paid==8 || paid>0 && won<8)
+            if doubtful {
+                if let prior=latest,!prior.doubtful {held=(prior.key,prior.row,prior.payout)}
+            } else {held=nil}
+            latest=(key,event,doubtful,paid)
+            if agreed {count(event,key,paid)}
             return
         }
         let before=state
@@ -219,21 +239,27 @@ struct SessionRuns {
 
     // No new Game Over reading came since `mark` (Lens waits about a second),
     // or the screen is left, Live breaks or Lens quits (no mark): the latest
-    // reading is what the still screen shows, so it counts. A lone $8 does not.
+    // reading is what the still screen shows, so it counts. A lone paid reading
+    // under GAME OVER does not: the reading before it does, if there was one.
     mutating func settle(after mark:Int?=nil) {
-        guard mark == nil || mark==readingsSeen,let latest=latest,!latest.doubtful else {return}
-        count(latest.row,latest.key)
+        guard mark == nil || mark==readingsSeen,let latest=latest else {return}
+        if !latest.doubtful {count(latest.row,latest.key,latest.payout)}
+        else if let held {count(held.row,held.key,held.payout)}
     }
 
     // A reading of the Game Over on show counts. The first one settles the run;
     // a later one only matters as a payout counting up (see accept).
-    private mutating func count(_ row:Row,_ key:[Int]) {
+    private mutating func count(_ row:Row,_ key:[Int],_ payout:Double) {
         guard key != counted else {return}
         let same=onSummary
         let again=resumed
         onSummary=true
         resumed=false
         counted=key
+        if !same {screens+=1}
+        if let won=row.won {
+            lastEnd=End(screen:screens,won:won,cashed:row.outcome == .cashed,payout:payout,serial:(lastEnd?.serial ?? 0)+1)
+        }
         let before=state
         accept(row,sameScreen:same,resumed:again)
         if state != before {state.revision+=1}
@@ -250,6 +276,7 @@ struct SessionRuns {
     mutating func interrupt() {
         settle()
         latest=nil
+        held=nil
         counted=nil
         onSummary=false
         resumed=false
@@ -586,5 +613,349 @@ struct RunRecord {
         }
         failed = !write(Book(since:Self.time(now)))
         return !failed
+    }
+}
+
+// History: each board Lens saved for review, with the numbers it showed. It
+// used to live in WebKit storage, which stops at 5 MB (about 30 boards) and
+// then keeps new boards for the session only. Now one file per record, in a
+// folder per build identity beside the ladder book. The page gets every record
+// when it loads and sends each change here. Nothing here reads OCR or images.
+final class HistoryStore {
+    let folder:URL
+    private let queue=DispatchQueue(label:"design.minime.chalklens.history")
+    // A write failed this launch, so the WebKit copy is not marked imported.
+    private var failed=false
+
+    init(folder:URL=HistoryStore.location()) {self.folder=folder}
+
+    static func location() -> URL {
+        if let custom=ProcessInfo.processInfo.environment["CHALK_HISTORY_DIR"],!custom.isEmpty {
+            return URL(fileURLWithPath:(custom as NSString).expandingTildeInPath,isDirectory:true)
+        }
+        // Check harnesses (workspace1140.stability and the like, or no bundle id)
+        // never touch a real History.
+        let id=Bundle.main.bundleIdentifier?.split(separator:".").last.map(String.init) ?? ""
+        guard id.hasPrefix("workspace") || id.hasPrefix("share") else {
+            // One folder per check process, so no check sees boards an earlier one saved.
+            return FileManager.default.temporaryDirectory
+                .appendingPathComponent("chalk-lens-check-history-\(ProcessInfo.processInfo.processIdentifier)",isDirectory:true)
+        }
+        return FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support/Chalk Lens/History/\(id)",isDirectory:true)
+    }
+
+    static func valid(_ key:String) -> Bool {
+        !key.hasPrefix(".") && key.wholeMatch(of:#/[A-Za-z0-9._-]{1,200}/#) != nil
+    }
+    private func file(_ key:String) -> URL {folder.appendingPathComponent(key+".json")}
+    private var marker:URL {folder.appendingPathComponent(".imported-webkit")}
+
+    // The page opens with the newest boards only (about 40 KB each, so 1,500
+    // is about 60 MB). Every board stays saved; older ones are left on disk.
+    static let pageLimit:Int = {
+        if let v=ProcessInfo.processInfo.environment["CHALK_HISTORY_PAGE"],let n=Int(v),n>0 {return n}
+        return 1500
+    }()
+
+    // The records saved so far, by key: all of them, or the newest `limit` by
+    // the time each was written. An unreadable file is skipped and left in place.
+    func load(limit:Int?=nil) -> (items:[String:String],imported:Bool,total:Int) {
+        queue.sync {
+            var items=[String:String]()
+            let urls=(try? FileManager.default.contentsOfDirectory(at:folder,includingPropertiesForKeys:[.contentModificationDateKey])) ?? []
+            var files=urls.filter { $0.pathExtension=="json" && Self.valid($0.deletingPathExtension().lastPathComponent) }
+            let total=files.count
+            if let limit,files.count>limit {
+                let written={ (u:URL) -> Date in (try? u.resourceValues(forKeys:[.contentModificationDateKey]).contentModificationDate) ?? .distantPast }
+                files=Array(files.map { ($0,written($0)) }.sorted { $0.1 > $1.1 }.prefix(limit).map { $0.0 })
+            }
+            for url in files {
+                guard let data=try? Data(contentsOf:url),let text=String(data:data,encoding:.utf8) else {continue}
+                items[url.deletingPathExtension().lastPathComponent]=text
+            }
+            return (items,FileManager.default.fileExists(atPath:marker.path),total)
+        }
+    }
+
+    private func write(_ data:Data,to url:URL) -> Bool {
+        do {
+            try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
+            try data.write(to:url,options:.atomic)
+            return true
+        } catch {return false}
+    }
+
+    // Writes in the order the page sent them. `done` runs on the main queue.
+    func set(_ key:String,_ value:String,done:@escaping (Bool) -> Void) {
+        guard Self.valid(key) else {done(false);return}
+        queue.async {
+            let ok=self.write(Data(value.utf8),to:self.file(key))
+            if !ok {self.failed=true}
+            DispatchQueue.main.async {done(ok)}
+        }
+    }
+
+    // after: the record that replaces this one. Its write was queued first, so
+    // when its file is not there the write failed and this one is kept.
+    func remove(_ key:String,after:String?=nil) {
+        guard Self.valid(key),after.map(Self.valid) != false else {return}
+        queue.async {
+            if let after,!FileManager.default.fileExists(atPath:self.file(after).path) {return}
+            try? FileManager.default.removeItem(at:self.file(key))
+        }
+    }
+
+    // The page has copied the WebKit records. Only marked when every write worked,
+    // so a failed copy is tried again at the next launch.
+    func markImported() {
+        queue.async {
+            guard !self.failed else {return}
+            _ = self.write(Data(),to:self.marker)
+        }
+    }
+
+    // The script that gives the page its records before any of its own code runs.
+    func pageScript() -> String {
+        let (items,imported,total)=load(limit:Self.pageLimit)
+        let data=(try? JSONSerialization.data(withJSONObject:items)) ?? Data("{}".utf8)
+        let json=String(data:data,encoding:.utf8) ?? "{}"
+        return "window.lensHistory={items:\(json),imported:\(imported),total:\(total)};"
+    }
+}
+
+// The game's own result screens, read for the ladder book. Only names, points,
+// rounds and lines leave here, never raw OCR text or images.
+//  - The pick card after SUBMIT: WINNER! / MISSED / JUST MISSED over the picked
+//    player, with "<name> scored N points on …".
+//  - See who won: "ROUND N WINNERS", "K players cleared L this round", then each
+//    winner's name above "NN PTS".
+//  - Game Over / Cashed Out: the ladder lists every pick of the run by rung
+//    ("R3" … "H. Whiteside"; R1 has two names, often surnames only).
+enum GameScreens {
+    struct Box {let text:String; let rect:CGRect}
+
+    static func boxes(_ raw:[[String:Any]]) -> [Box] {
+        raw.compactMap { box in
+            guard let t=box["t"] as? String,let x=num(box["x"]),let y=num(box["y"]),
+                  let w=num(box["w"]),let h=num(box["h"]),w>0,h>0 else {return nil}
+            let text=t.precomposedStringWithCompatibilityMapping
+                .split(whereSeparator:\.isWhitespace).joined(separator:" ")
+            return Box(text:text,rect:CGRect(x:x,y:y,width:w,height:h))
+        }
+    }
+    private static func num(_ v:Any?) -> CGFloat? {
+        switch v {
+        case let v as CGFloat: return v
+        case let v as Double: return CGFloat(v)
+        case let v as NSNumber: return CGFloat(truncating:v)
+        default: return nil
+        }
+    }
+    private static func headerRound(_ raw:[[String:Any]]) -> Int? {
+        if case .known(let n)=Reader.round(in:raw) {return n}
+        return nil
+    }
+
+    // "December 26, 2005", "Mar 14, 2023" or "Jan 7,2020" as YYYY-MM-DD.
+    static func date(_ text:String) -> String? {
+        let months=["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"]
+        guard let m=text.lowercased().wholeMatch(of:#/([a-z]{3})[a-z]*\.? ?(\d{1,2}), ?((?:19|20)\d{2})/#),
+              let month=months.firstIndex(of:String(m.1)),let day=Int(m.2),let year=Int(m.3),(1...31).contains(day) else {return nil}
+        return String(format:"%04d-%02d-%02d",year,month+1,day)
+    }
+    // The value printed just below a label, such as "39" under "MIN".
+    private static func below(_ label:Box,_ read:[Box]) -> String? {
+        let values=read.filter { b in
+            let gap=b.rect.minY-label.rect.maxY
+            return gap > -0.005 && gap < 0.03 && b.rect.minX<label.rect.maxX+0.02 && b.rect.maxX>label.rect.minX-0.02
+        }
+        return values.count==1 ? values[0].text:nil
+    }
+
+    // A frame that shows an end screen or See who won is not a pick card, even
+    // while the card is still fading out.
+    private static func otherScreen(_ read:[Box]) -> Bool {
+        read.contains { b in
+            let t=b.text.lowercased()
+            return t.wholeMatch(of:#/(game over|cashed ?out)[!. ]*|rounds won|payout|round ?[1-8] ?winners/#) != nil
+        }
+    }
+
+    // The pick card. Its verdict and the points must both be read.
+    static func pick(_ raw:[[String:Any]]) -> [String:Any]? {
+        let read=boxes(raw)
+        guard !otherScreen(read) else {return nil}
+        let verdicts=Set(read.compactMap { b -> String? in
+            let t=b.text.lowercased().trimmingCharacters(in:CharacterSet(charactersIn:"!.®© "))
+            return ["winner":"cleared","missed":"missed","just missed":"missed"][t]
+        })
+        guard verdicts.count==1,let verdict=verdicts.first else {return nil}
+        let sentences=read.compactMap { b -> (String,Int)? in
+            guard let m=b.text.firstMatch(of:#/^([A-Za-zÀ-ÿĀ-žА-я'’.\- ]{3,40}?) scored (\d{1,3}) points? on\b/#),
+                  let points=Int(m.2) else {return nil}
+            return (String(m.1).trimmingCharacters(in:.whitespaces),points)
+        }
+        guard sentences.count==1,let (name,points)=sentences.first,points<=200 else {return nil}
+        var info:[String:Any]=["kind":"pick","name":name,"points":points,"verdict":verdict]
+        if let n=headerRound(raw) {info["round"]=n}
+        // The line printed beside the name, just above "Points".
+        let lines=read.filter { $0.text=="Points" }.compactMap { label -> Double? in
+            let above=read.filter { b in
+                let gap=label.rect.minY-b.rect.maxY
+                return gap > -0.005 && gap < 0.03 && abs(b.rect.minX-label.rect.minX)<0.03 && b.text.wholeMatch(of:#/\d{1,2}(?:\.5)?/#) != nil
+            }
+            return above.count==1 ? Double(above[0].text):nil
+        }
+        if Set(lines).count==1 {info["line"]=lines[0]}
+        // The hidden game it was: date, matchup and the box line, when read.
+        let dates=Set(read.compactMap { date($0.text) })
+        if dates.count==1 {info["date"]=dates.first!}
+        let matchups=Set(read.compactMap { b -> String? in
+            b.text.wholeMatch(of:#/[A-Z]{2,4} (?:vs\.?|@) [A-Z]{2,4}/#).map { String($0.0) }
+        })
+        if matchups.count==1 {info["matchup"]=matchups.first!}
+        var line:[String:String]=[:]
+        // Vision reads 3PT with a Cyrillic З and Р at times.
+        for (key,label) in ["min":"MIN","fg":"FG","3pt":"3PT","ft":"FT"] {
+            let labels=read.filter { $0.text.uppercased().replacingOccurrences(of:"З",with:"3").replacingOccurrences(of:"Р",with:"P")
+                .replacingOccurrences(of:"Т",with:"T")==label }
+            guard labels.count==1,let value=below(labels[0],read),
+                  value.wholeMatch(of:#/\d{1,2}(?::\d{2})?|\d{1,2}\/\d{1,2}/#) != nil else {continue}
+            line[key]=value
+        }
+        if !line.isEmpty {info["box"]=line}
+        return info
+    }
+
+    // See who won. Each name sits just above its "NN PTS".
+    static func winners(_ raw:[[String:Any]]) -> [String:Any]? {
+        let read=boxes(raw)
+        let titles=Set(read.compactMap { b -> Int? in
+            guard let m=b.text.lowercased().wholeMatch(of:#/round ?([1-8]) ?winners/#) else {return nil}
+            return Int(m.1)
+        })
+        guard titles.count==1,let round=titles.first else {return nil}
+        var info:[String:Any]=["kind":"winners","round":round]
+        if let m=read.lazy.compactMap({ $0.text.lowercased().wholeMatch(of:#/(\d{1,2}) players? cleared (\d{1,2}(?:\.\d)?) this round/#) }).first,
+           let count=Int(m.1),let line=Double(m.2),count<=10 {
+            info["count"]=count
+            info["line"]=line
+        }
+        let scores=read.compactMap { b -> (CGRect,Int)? in
+            guard let m=b.text.uppercased().wholeMatch(of:#/(\d{1,3}) ?PTS/#),let p=Int(m.1),p<=200 else {return nil}
+            return (b.rect,p)
+        }
+        var players=[[String:Any]]()
+        for (rect,points) in scores {
+            let above=read.filter { b in
+                let gap=rect.minY-b.rect.maxY
+                return gap > -0.005 && gap < 0.03 && abs(b.rect.minX-rect.minX)<0.03 &&
+                    b.text.rangeOfCharacter(from:.letters) != nil && b.text.uppercased().wholeMatch(of:#/\d{1,3} ?PTS/#) == nil
+            }
+            guard above.count==1 else {continue}
+            var player:[String:Any]=["name":above[0].text,"points":points]
+            let dated=read.compactMap { b -> String? in
+                let gap=b.rect.minY-rect.maxY
+                guard gap > -0.005 && gap < 0.03 && abs(b.rect.minX-rect.minX)<0.03 else {return nil}
+                return date(b.text)
+            }
+            if dated.count==1 {player["date"]=dated[0]}
+            players.append(player)
+        }
+        info["players"]=players
+        return info
+    }
+
+    // Game Over or Cashed Out: the picks named on each rung of the ladder.
+    static func ladder(_ raw:[[String:Any]]) -> [[String:Any]] {
+        let read=boxes(raw)
+        // The end screen itself, not the pick card still fading out over it.
+        guard read.contains(where:{ $0.text.lowercased().wholeMatch(of:#/(game over|cashed ?out)[!. ]*/#) != nil }),
+              !read.contains(where:{ $0.text.contains(#/scored \d{1,3} points?/#) }) else {return []}
+        let rungs=read.compactMap { b -> (Int,CGRect)? in
+            guard let m=b.text.wholeMatch(of:#/R([1-8])/#),let n=Int(m.1) else {return nil}
+            return (n,b.rect)
+        }
+        guard Set(rungs.map(\.0)).count==rungs.count,rungs.count>=3 else {return []}
+        let left=rungs.map(\.1.maxX).max() ?? 0
+        var names=[Int:[String]]()
+        for b in read where b.rect.minX>left+0.15 && b.rect.maxX<0.8 {
+            let t=b.text
+            // A name has letters and no digits: never a box line, multiplier or "1 pick".
+            guard t.rangeOfCharacter(from:.letters) != nil,t.rangeOfCharacter(from:.decimalDigits) == nil,
+                  t.lowercased().wholeMatch(of:#/\d* ?picks?|[0-9.,]+ ?[xх]|r[1-8]|points?( scored)?/#) == nil else {continue}
+            let mid=b.rect.midY
+            let near=rungs.filter { abs($0.1.midY-mid)<0.025 }
+            guard near.count==1 else {continue}
+            names[near[0].0,default:[]].append(t)
+        }
+        return names.keys.sorted().map { ["round":$0,"names":names[$0]!] }
+    }
+}
+
+// A plain record of every result and end screen Lens read: the text Vision
+// found with its place on screen, what Lens made of it and what the run list
+// did. One JSON line per changed frame, one file per day, beside the ladder
+// book, so a missed or misread end screen can be looked at afterwards. No
+// images. A day's file stops at 50 MB.
+final class EndScreenLog {
+    let folder:URL
+    private let queue=DispatchQueue(label:"design.minime.chalklens.endscreens")
+    private var last=""
+    // About 70 KB a run (Dec 15 recordings), so about 2,800 runs a day.
+    static let limit=200_000_000
+
+    init(folder:URL=EndScreenLog.location()) {self.folder=folder}
+
+    static func location() -> URL {
+        if let custom=ProcessInfo.processInfo.environment["CHALK_END_LOG"],!custom.isEmpty {
+            return URL(fileURLWithPath:(custom as NSString).expandingTildeInPath,isDirectory:true)
+        }
+        let id=Bundle.main.bundleIdentifier?.split(separator:".").last.map(String.init) ?? ""
+        guard id.hasPrefix("workspace") || id.hasPrefix("share") else {
+            return FileManager.default.temporaryDirectory.appendingPathComponent("chalk-lens-check-end-screens",isDirectory:true)
+        }
+        return FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support/Chalk Lens/End screens",isDirectory:true)
+    }
+
+    // Result, See who won and end screens. Boards are left out.
+    static func relevant(_ raw:[[String:Any]]) -> Bool {
+        let text=raw.compactMap { ($0["t"] as? String)?.lowercased() }.joined(separator:" ")
+        return text.contains(#/game over|cashed ?out|rounds won|payout|winners|scored \d{1,3} points|see who won|players who cleared|round ?[1-8] ?cleared|winner!|missed|play again/#)
+    }
+
+    func note(_ raw:[[String:Any]],_ parsed:[String:Any],now:Date=Date()) {
+        let boxes=raw.compactMap { box -> [Any]? in
+            guard let t=box["t"] as? String else {return nil}
+            let n={ (k:String) -> Double in
+                let v=(box[k] as? NSNumber)?.doubleValue ?? (box[k] as? Double) ?? 0
+                return (v*1000).rounded()/1000
+            }
+            return [t,n("x"),n("y"),n("w"),n("h")]
+        }
+        let text=boxes.map { "\($0[0])" }.joined(separator:"|")
+        guard text != last else {return}
+        last=text
+        let stamp=ISO8601DateFormatter.string(from:now,timeZone:.current,formatOptions:[.withInternetDateTime,.withFractionalSeconds])
+        let line:[String:Any]=["time":stamp,"boxes":boxes,"read":parsed,"retry":raw.last?["priorTerms"] != nil]
+        guard JSONSerialization.isValidJSONObject(line),var data=try? JSONSerialization.data(withJSONObject:line,options:[.sortedKeys]) else {return}
+        data.append(0x0a)
+        let day=String(stamp.prefix(10))
+        queue.async {
+            let file=self.folder.appendingPathComponent("end-screens-\(day).jsonl")
+            do {
+                try FileManager.default.createDirectory(at:self.folder,withIntermediateDirectories:true)
+                if !FileManager.default.fileExists(atPath:file.path) {
+                    try data.write(to:file)
+                    return
+                }
+                let handle=try FileHandle(forWritingTo:file)
+                defer {try? handle.close()}
+                guard try handle.seekToEnd()+UInt64(data.count) <= UInt64(Self.limit) else {return}
+                try handle.write(contentsOf:data)
+            } catch {}
+        }
     }
 }

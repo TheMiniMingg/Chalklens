@@ -2,7 +2,34 @@
 // Read-only presentation shared by the active board, snapshots and replays.
 // Every function takes the line from that evaluation, never from the toolbar.
 const archive=JSON.parse($('evaluations').textContent);
-const journal=Journal.open(()=>window.localStorage);
+// In the app, History lives in files on the Mac (Journal.fileStorage): no
+// WebKit 5 MB limit. The standalone page keeps using its browser storage.
+const historyFiles=bridge&&window.lensHistory?.items?window.lensHistory:null;
+function historyStorage(){
+  if(!historyFiles)return window.localStorage;
+  const store=Journal.fileStorage(historyFiles.items,value=>bridge.postMessage({action:'historyStore',...value}));
+  // The first launch with files copies every board saved in WebKit storage.
+  // The WebKit copy stays where it is.
+  if(!historyFiles.imported){
+    try{
+      const old=window.localStorage;
+      for(let i=0;i<old.length;i++){
+        const key=old.key(i);
+        if(key?.startsWith(Journal.prefix)&&store.getItem(key)===null)store.setItem(key,old.getItem(key));
+      }
+      bridge.postMessage({action:'historyStore',op:'imported'});
+    }catch{} // tried again at the next launch
+  }
+  return store;
+}
+const journal=Journal.open(historyStorage);
+// Lens opens History with the newest boards only. Every board stays saved.
+if(historyFiles&&historyFiles.total>Object.keys(historyFiles.items).length){
+  $('historyNote').hidden=false;
+  $('historyNote').textContent='Showing your newest '+Object.keys(historyFiles.items).length.toLocaleString()+' of '+
+    historyFiles.total.toLocaleString()+' saved boards. Every board stays saved on this Mac in Application Support › Chalk Lens › History.';
+}
+window.historyWriteFailed=key=>{journal.fail(key);storageStatus();};
 const sampleRules={
   rs:'Regular-season games of 5+ minutes, the ones the cards average.',
   research:'Regular season with recorded time, excluding known injury and other exits.',
@@ -235,9 +262,13 @@ function recordBoard(group,kind,items,line,sample,round=null,live=null){
   });
   const revision=group.revision+1;
   const saved=journal.add({id:group.run+'-'+revision,run:group.run,revision,kind,source:'Local',
-    line,sample,round,time:Date.now(),offers,version:'1.14.0',data:archive.data,model:archive.model,
+    line,sample,round,time:Date.now(),offers,version:'1.14.2',data:archive.data,model:archive.model,
     archive:archive.archive});
-  if(saved){group.signature=signature;group.revision=revision;selectedBoard=null;}
+  if(saved){
+    group.signature=signature;group.revision=revision;selectedBoard=null;
+    const prior=journal.records.find(b=>b.run===group.run&&b.revision===revision-1);
+    if(!saved.temporary&&Journal.supersedes(saved,prior))journal.remove(prior,saved);
+  }
   storageStatus();
 }
 function remember(){

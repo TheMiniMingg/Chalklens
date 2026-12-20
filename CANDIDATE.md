@@ -1,3 +1,19 @@
+# Chalk Lens 1.14.2 · build 27
+
+## What is new since 1.14.1 (build 26)
+
+* **Every board is kept.** History is saved as files on the Mac, one per board, with no size limit. WebKit storage stopped at 5 MB, about 30 boards, and kept the rest for the session only. The boards already saved are copied over at the first launch. A board read again with more cards replaces its partial copy instead of adding one more version.
+* **The game's own screens fill in the ladder book.** The pick card (WINNER! or MISSED, points, game date, matchup, box line), See who won (every winner, and the rest marked missed once the whole list is read), and Game Over or Cashed Out (rounds won, payout and the ladder of picks). See the [ladder book guide](overlay/README.md#ladder-book).
+* **How each run ended is saved in the book:** lost in round N, or cashed out after N rounds with the payout.
+* **A misread payout never turns a loss into a cash-out.** A GAME OVER pays nothing, so a paid amount read once under it (Vision misreading the $0) counts only if a second frame agrees, and the $0 before it counts instead. The book also refuses a cash-out when the next round was already played (a pick card, See who won or a typed result).
+* **Both R1 picks from the ladder.** When only one R1 pick card was read, the Game Over ladder fills in the other.
+* **Picks by player.** In Runs: every player and 5-year era you picked, hints left out, with times picked, passed and failed, players you passed over who cleared, and how you broke ties at the top badge. `ladder_book.py players` exports it.
+* **Close calls are easier to tell apart.** When two or more cards share the ★ and ◆ band, a note above the list says so ("Tie: 2 cards at 67%" or "Close call: 3 cards within 2% of the top"), and each of those cards gets one more line such as **+4.5 over line · 22 games**: the middle of its matching games (the same games as over/n) against the line, and how many games that is. Context only, in one plain style: it has not been shown to pick better, and no badge, mark or odds change. The book keeps it with the odds, and Picks by player counts how often you took the card usually further over the line.
+* **Built for 10,000 runs.** The book stays quick at 10,000 runs (two missing indexes added; nothing stored changes). History opens with the newest 1,500 boards and keeps every board on disk. The end-screen log allows 200 MB a day.
+* **The odds shown are saved with each board:** Typical, H, W, Est, matched games, the star, the close-call line and the R1 both-clear chance.
+* **End-screen log.** Every result and end screen Lens reads goes to a daily log beside the book, to check a missed end screen afterwards.
+* **Database window.** It could stay on "Opening local database…". It now opens the packaged page by its real file address, and tries again on the next click after a failure.
+
 # Chalk Lens 1.14.0 · build 24 · private local QA candidate
 
 [App](build/ChalkLens.app) · [Lens guide](overlay/README.md) · [Ladder book guide](overlay/README.md#ladder-book)

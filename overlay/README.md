@@ -1,4 +1,4 @@
-# Chalk Lens 1.14.1
+# Chalk Lens 1.14.2
 
 Build 25.
 
@@ -18,7 +18,7 @@ Lens reads the result from the game's own end screen, **Game Over** or **Cashed 
 
 ## Runs this launch
 
-The number of runs in the list includes partial runs. A first-round offer waits for evidence of play. A later offer can establish a run in progress. **Offered** records what was visible. Only the Game Over summary, another explicit result or your correction records Lost or Cashed out. A Game Over counts once two frames in a row agree, so one misread frame between others changes nothing. Lens reads a still screen only once, so the latest reading also counts after about a second with no new one, when you leave the screen, or when you quit Lens. Vision can read $0 as $8, so on a Game Over a lone $8 waits for a second frame. A cash-out amount alone cannot identify the rung. **Partial** marks gaps, incomplete results or a start already in progress.
+The number of runs in the list includes partial runs. A first-round offer waits for evidence of play. A later offer can establish a run in progress. **Offered** records what was visible. Only the Game Over summary, another explicit result or your correction records Lost or Cashed out. A Game Over counts once two frames in a row agree, so one misread frame between others changes nothing. Lens reads a still screen only once, so the latest reading also counts after about a second with no new one, when you leave the screen, or when you quit Lens. A GAME OVER pays nothing, and Vision can misread its $0 (as $8, $6 and so on), so a paid amount under GAME OVER counts only when a second frame agrees; until then the $0 read before it counts. Under CASHED OUT, or with all 8 rounds won, the payout counts at once. A cash-out amount alone cannot identify the rung. **Partial** marks gaps, incomplete results or a start already in progress.
 
 Open the runs button when it says **Check**, after a break or a possible new run. The latest unlinked reading stays outside the count. Choose **Same as Run** when the previous unknown run continued, **Count as new** for a different played run or **Skip and wait for R1** to leave it out; an open run before it stays out of the count too. **Edit** corrects any run, including its round and outcome. **Remove…** asks again before renumbering. **Add run** records a missed run. Only enable **Follow this run** to keep updating an unknown entry. These controls only change the log.
 
@@ -34,7 +34,9 @@ For a 2015–2020 window the five season ends are 2016 through 2020. High and lo
 
 ## Compare the offers
 
-★ marks the highest **Typical this round** in whole percent, the same number as the card's badge, with ties broken by H. ◆ marks the other cards within 2 points of it, inclusive. Without a known round, or with another sample, ★ follows H and ◆ is within five percentage points. A card needs 5 or more matched games to be ranked. With fewer it still shows its rate and orange flag, but it gets no mark. On the game window, a yellow outline is the ★ and a teal one the ◆, by the same rule. Switch to Est to compare only experimental estimates; ★ and ◆ then follow Est. The bases never substitute for each other.
+★ marks the highest **Typical this round** in whole percent, the same number as the card's badge, with ties broken by H. ◆ marks the other cards within 2 points of it, inclusive. Without a known round, or with another sample, ★ follows H and ◆ is within five percentage points. A card needs 5 or more matched games to be ranked. With fewer it still shows its rate and orange flag, but it gets no mark. On the game window, a yellow outline is the ★ and a teal one the ◆, by the same rule.
+
+**Close calls (1.14.2).** When two or more cards are in the ★ and ◆ band, a note above the list says so, such as "Tie: 2 cards at 67%" or "Close call: 3 cards within 2% of the top", and each card in the band gets one more line in the same plain style, such as **+4.5 over line · 22 games** or **1.5 under line · 9 games**. It takes the games that match all three hints, the same ones as over/n, and gives the middle game's points minus the line, so half of those games scored more. Inside 2 points the cards are near coin flips, and the line is context, not a verdict: in the tie-breaker research (research/tie-breakers/REPORT.md) more room over the line did no better at the same Typical, and it mostly repeats H. The ★ stays on the best Typical, and the line changes no badge, mark or odds. The ladder book keeps it with the odds of every card. Switch to Est to compare only experimental estimates; ★ and ◆ then follow Est. The bases never substitute for each other.
 
 Read the banked rung on the left of the arrow and the offered board on the right. Choose **Unknown** for a different or unverified payout schedule. On a round 2 to 8 board with the guide payouts, the line under the arrow says what you hold and what the chosen mode needs to go on, such as **Holding $6.25 · Play safe goes on at 61%+**. Lens no longer says "Favors climb" or "Favors cash": on live boards that line compared the top raw H with a one-step break-even and was too sure of itself. Open **Math** for both modes' needs, each card's Typical against the need, the one-step break-even as a reference only, and the assumptions. None of these rates is validated draw odds.
 
@@ -74,7 +76,22 @@ The ladder book remembers every Rewind board that Lens has read in the live over
 
 SOLVED stays through up to three frames, or about a second, in which one card has no readable name and every other card still matches. A PPG missing from one of the two readings counts only if the other is within 0.1 of that player's average over games of 5 or more minutes. The game rounds some averages the other way. Two PPGs that were both read must be equal.
 
-The book is one file that all Lens versions on this Mac share: `~/Library/Application Support/Chalk Lens/ladder-book.sqlite`. It is not part of the project folder and Lens does not back it up. From the project folder, `python3 overlay/ladder_book.py solved` lists the solved boards and `python3 overlay/ladder_book.py export > ladder.csv` writes everything to a spreadsheet file.
+**What the game's own screens add (1.14.2).** Lens also reads the game's result screens and saves what they show, so most runs need no Record at all:
+
+- The **pick card** after SUBMIT (WINNER!, MISSED or JUST MISSED): that card is your pick for the round, with the points it scored, the date and matchup of the hidden game and its box line (minutes, FG, 3PT, FT). A missed pick marks the round lost. R1 is passed once both cards cleared.
+- **See who won**: every listed player cleared, with points and game date. Once the whole list is read (as many names as "N players cleared"), every other card on the board is marked missed. A name Lens cannot place on the board keeps the others unmarked.
+- **Game Over** or **Cashed Out**: rounds won and the payout. The rounds won are marked passed. A $0 loss marks the next round lost. A cash-out leaves the next board unplayed. The ladder on that screen names the pick of every round played, which fills in any round with no pick logged.
+- **The odds shown** for each board: Typical, H, W, Est, the matched games, the ★ or ◆, the close-call line (middle matching game minus the line) and the R1 both-clear chance.
+
+A result screen is only saved when it fits the board Lens recorded for that round: the same line, a player on that board and points on the right side of the line. What you type with **Record** is never replaced. A screen that disagrees with it is left out. Names are matched as the game prints them ("Richard Jeffer...", "B. Ingram", "Middleton"), and only when exactly one card fits.
+
+The book is one file that all Lens versions on this Mac share: `~/Library/Application Support/Chalk Lens/ladder-book.sqlite`. It is not part of the project folder and Lens does not back it up. From the project folder, `python3 overlay/ladder_book.py solved` lists the solved boards, `python3 overlay/ladder_book.py export > ladder.csv` writes every card to a spreadsheet file and `python3 overlay/ladder_book.py runs > runs.csv` writes one row per round of every run, with the picks, their results, the odds shown and how the run ended. `python3 overlay/ladder_book.py players > players.csv` writes your picks by player.
+
+**Picks by player.** In **Runs**, **Picks by player** lists every player and 5-year era you picked, hints left out: how many times they were on a board you played, how many times you picked them, and how those picks passed or failed, with the pass rate. It also counts players you passed over who then cleared (from See who won). **Ties at the top badge** counts the boards where two or more cards showed the same top Typical, and how you broke them: the starred card, the higher H, the higher PPG, the card usually further over the line (the close-call line) or the card further left, and how those picks did. It starts with the picks Lens 1.14.2 saves; earlier books have none.
+
+**Size.** About 32 KB a run in the book, about 40 KB a board in History (about 100 KB a run) and about 70 KB a run in the end-screen log, so 10,000 runs take about 2 GB. The book stays quick at that size (tested with 10,000 runs: each call under 0.15 s, Picks by player 1.5 s). History opens with your newest 1,500 boards and keeps every board on disk.
+
+**End-screen log.** Every result and end screen Lens reads is also written, as the text Vision found and what Lens made of it, to `~/Library/Application Support/Chalk Lens/End screens/`, one file a day (at most 200 MB a day, about 2,800 runs). No images are kept. It is there to check a missed or misread end screen afterwards.
 
 ## Typical this round
 

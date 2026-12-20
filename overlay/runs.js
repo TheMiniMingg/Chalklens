@@ -5,7 +5,7 @@
   const buttons=['homeRuns','liveRuns','boardRuns'].map($);
   const names={unknown:'Unknown',lost:'Lost',cashed:'Cashed out'};
   // earlier: the other launches' results, from the record file Lens keeps.
-  let snapshot,canLink=false,editing=false,waiting=false,earlier={won:0,lost:0,since:null,saved:true},resetting=false;
+  let snapshot,canLink=false,editing=false,waiting=false,earlier={won:0,lost:0,since:null,saved:true},resetting=false,viewing=false;
   const outcome=row=>row.outcome==='cashed'&&row.round===8?'Won all 8':names[row.outcome];
   function tally(){
     const counted=snapshot.rows.filter(r=>!r.excluded);
@@ -81,6 +81,7 @@
     const items=rows.map((row,i)=>'<li><div><b>Run '+(i+1)+'</b> · '+summary(row,i===count-1&&mode==='tracking')+
       '</div><button class="secondary" id="runEdit'+i+'" aria-label="Edit Run '+(i+1)+'">Edit</button></li>').join('');
     $('runLog').innerHTML=record()+'<p>The list clears when you quit Lens. The win rate keeps every launch. Evaluation History stays separate.</p>'+
+      '<div class="runActions"><button id="playerLog" class="secondary">Picks by player</button></div>'+
       '<div class="runActions"><b class="flex" role="status">'+count+(count===1?' run':' runs')+' this launch</b>'+
       '<button id="addRun" class="primary">Add run</button></div>'+
       '<p class="runNotice" role="status">'+esc(note)+'</p>'+
@@ -90,6 +91,7 @@
       '<ol aria-label="Runs this launch">'+items+'</ol>'+
       '<p>Live tracks visible rounds. Offered means the board was shown. The game\'s Game Over summary sets the outcome: $0 payout is Lost, any payout is Cashed out. Use Edit for missed results.</p>';
     $('addRun').onclick=()=>edit(-1);
+    $('playerLog').onclick=players;
     $('resetRecord').onclick=()=>{
       if(!resetting){
         const width=$('resetRecord').offsetWidth;
@@ -108,6 +110,56 @@
       $('countRun').onclick=()=>command('new',-1);
       if(canLink)$('linkRun').onclick=()=>command('link',count-1);
     }
+  }
+  // Your picks by player and 5-year era, hints left out, from the ladder book:
+  // how often each was on a board you played, picked, passed and failed, and
+  // how you broke ties for the top badge.
+  const era=y=>y+'–'+String((y+4)%100).padStart(2,'0');
+  const share=(a,b)=>b?a+' of '+b:'none yet';
+  function playerView(r){
+    const back='<div class="runActions"><button id="backRuns" class="secondary">Back to runs</button></div>';
+    if(r.error)return '<p class="runNotice">'+esc(r.error)+'</p>'+back;
+    const picked=r.players.filter(p=>p.picked),others=r.players.filter(p=>!p.picked);
+    const t=r.tie_breaks||{};
+    let html='<p><b>Picks by player</b> · each player and 5-year era, hints left out. From '+
+      plural(r.rungs,'round','rounds')+' with picks saved (Lens 1.14.2 on).</p>';
+    if(!picked.length)return html+'<p>No picks saved yet. Lens saves them from the pick card, See who won and the Game Over ladder.</p>'+back;
+    html+='<table class="playerLog"><thead><tr><th>Player</th><th>Picked</th><th>Passed</th><th>Failed</th><th>Pass</th>'+
+      '<th title="Rounds this player was on a board you played">Boards</th><th title="Not picked, and cleared (See who won)">Skipped, cleared</th></tr></thead><tbody>'+
+      picked.map(p=>{const done=p.passed+p.failed;
+        return '<tr><td>'+esc(p.name)+' <small>'+era(p.era)+'</small></td><td>'+p.picked+'</td><td>'+p.passed+'</td><td>'+p.failed+
+          '</td><td>'+(done?Math.round(100*p.passed/done)+'%':'–')+'</td><td>'+p.boards+'</td><td>'+p.skipped_cleared+'</td></tr>';}).join('')+
+      '</tbody></table>';
+    if(others.length){
+      const cleared=others.reduce((n,p)=>n+p.skipped_cleared,0);
+      html+='<p>'+plural(others.length,'other player was','other players were')+' on your boards but never picked'+
+        (cleared?'; they cleared '+plural(cleared,'time','times')+' when you passed them over':'')+'.</p>';
+    }
+    html+='<p><b>Ties at the top badge</b> · '+plural(t.boards||0,'board','boards')+' where two or more cards shared the top Typical. '+
+      (t.boards?'You took the starred card '+share(t.star,t.star_shown)+', the higher H '+share(t.higher_h,t.h_differs)+
+        ', the higher PPG '+share(t.higher_ppg,t.ppg_differs)+
+        (t.cushion_differs?', the card usually further over the line '+share(t.higher_cushion,t.cushion_differs):'')+
+        ' and the card further left '+share(t.left,t.boards)+
+        '. Those picks passed '+t.passed+' and failed '+t.failed+'.':'')+
+      (r.below_top?' '+plural(r.below_top,'pick was','picks were')+' below the top badge.':'')+'</p>';
+    const recent=(r.ties||[]).filter(e=>e.tied).slice(-8).reverse();
+    if(recent.length)html+='<ol class="ties" aria-label="Recent ties">'+recent.map(e=>'<li><div><b>R'+e.round+'</b> · tied at '+e.top+'%<small>'+
+      e.cards.filter(c=>c.typical===e.top).map(c=>(c.picked?'<b>':'')+esc(c.name)+' '+era(c.era)+(c.star?' ★':'')+
+        ' · H '+(c.h??'–')+' · '+c.ppg+' PPG'+(c.cushion==null?'':' · '+(c.cushion>0?'+':'')+c.cushion+' vs line')+
+        ' · slot '+c.slot+(c.result?' · '+c.result:'')+(c.picked?'</b>':'')).join('<br>')+
+      '</small></div></li>').join('')+'</ol>';
+    return html+back;
+  }
+  function players(){
+    viewing=true;resetting=false;
+    $('runLog').innerHTML='<p role="status">Reading the ladder book…</p>';
+    const ask=window.Book?.players?.()??Promise.resolve({error:'The ladder book is off.'});
+    ask.then(reply=>{
+      if(!viewing||!visible())return;
+      $('runLog').innerHTML=playerView(reply||{error:'No reply from the ladder book.'});
+      $('backRuns').onclick=()=>{viewing=false;list();$('playerLog').focus();};
+      $('backRuns').focus();
+    });
   }
   function edit(index){
     editing=true;
@@ -144,7 +196,7 @@
     $('runRound').focus();
   }
   for(const b of buttons)b.onclick=()=>{
-    resetting=false;
+    resetting=viewing=false;
     startSheet('Runs and win rate','<div id="runLog"></div>');
     list();
   };
@@ -166,7 +218,7 @@
       b.setAttribute('aria-haspopup','dialog');
     }
     fit();
-    if(!visible())return;
+    if(!visible()||viewing)return;
     const active=document.activeElement?.id;
     const note=accepted===false||editing&&accepted==null?'Live log changed. Check it and try your edit again.':'';
     list(note);

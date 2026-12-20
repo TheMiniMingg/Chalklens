@@ -33,6 +33,10 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
     private var session = UUID()
     private var runs=SessionRuns()
     private var record=RunRecord()
+    private let historyStore=HistoryStore()
+    private let endLog=EndScreenLog()
+    // The last end screen count sent to the ladder book.
+    private var endSent=0
     private var showingDetails=false
     private var pending: UUID?
     private var queue: ArraySlice<URL> = []
@@ -264,6 +268,9 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
         let config=WKWebViewConfiguration()
         config.websiteDataStore=store
         config.userContentController.add(self,name:"lens")
+        // Saved History, read from its files each time the page loads.
+        config.userContentController.addUserScript(WKUserScript(source:historyStore.pageScript(),
+            injectionTime:.atDocumentStart,forMainFrameOnly:true))
         let view=WKWebView(frame:window.contentView?.bounds ?? .zero,configuration:config)
         web=view
         view.navigationDelegate=self
@@ -347,9 +354,21 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
     }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard message.webView === web, panelState == .ready, message.frameInfo.isMainFrame, let body = message.body as? [String:Any],
+        guard message.webView === web, message.frameInfo.isMainFrame, let body = message.body as? [String:Any],
               let action = body["action"] as? String else {return}
+        // History is opened (and the WebKit copy brought over) while the page loads.
+        guard panelState == .ready || panelState == .loading && action == "historyStore" else {return}
         switch action {
+        case "historyStore":
+            guard let op=body["op"] as? String else {return}
+            if op == "imported" {historyStore.markImported();return}
+            guard let key=body["key"] as? String else {return}
+            if op == "remove" {historyStore.remove(key,after:body["after"] as? String);return}
+            guard op == "set",let value=body["value"] as? String else {return}
+            historyStore.set(key,value) { [weak self, weak view=web] ok in
+                guard !ok,let self,let view,view === self.web else {return}
+                view.callAsyncJavaScript("window.historyWriteFailed?.(key)",arguments:["key":key],in:nil,in:.page,completionHandler:nil)
+            }
         case "runs":
             // A reset changes the list only once the record file has been reset too:
             // a newer Lens's file is left alone, and so are this launch's counts.
@@ -647,6 +666,38 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
         let revision=runs.state.revision
         runs.interrupt()
         if runs.state.revision != revision {sendRuns()}
+        sendEnd()
+    }
+
+    // Each end screen Lens counted goes to the ladder book as well, whatever the
+    // run list made of it: rounds won, cashed out or not, the payout.
+    private func sendEnd() {
+        guard let end=runs.lastEnd,end.serial != endSent else {return}
+        endSent=end.serial
+        LiveTrace.active?.note("end screen \(end.screen) won=\(end.won) cashed=\(end.cashed) payout=\(end.payout)")
+        web.callAsyncJavaScript("window.Book?.ended?.(end)",arguments:["end":["screen":end.screen,"won":end.won,
+            "cashed":end.cashed,"payout":end.payout]],in:nil,in:.page,completionHandler:nil)
+    }
+
+    // What Lens read on a result or end screen, and what the run list did, for the end-screen log.
+    private func logScreen(_ boxes:[[String:Any]]) {
+        guard EndScreenLog.relevant(boxes) else {return}
+        let opt={ (v:Int?) -> Any in v.map { $0 as Any } ?? NSNull() }
+        var read:[String:Any]=["mode":runs.state.mode.rawValue,"reason":runs.state.reason,"rows":runs.state.rows.count,
+                               "unsettled":runs.unsettled,"readings":runs.readingsSeen]
+        if let end=SessionRuns.summary(boxes) {read["summary"]=["won":end.won,"payout":end.payout,"cashedOut":end.cashedOut]}
+        if let event=SessionRuns.event(boxes,offer:false) {
+            read["event"]=["round":opt(event.round),"basis":event.basis.rawValue,"outcome":event.outcome.rawValue,"won":opt(event.won)]
+        }
+        if let last=runs.state.rows.last {
+            read["last"]=["round":opt(last.round),"outcome":last.outcome.rawValue,"won":opt(last.won),"basis":last.basis.rawValue]
+        }
+        if let end=runs.lastEnd {read["counted"]=["screen":end.screen,"won":end.won,"cashed":end.cashed,"payout":end.payout,"serial":end.serial]}
+        if let pick=GameScreens.pick(boxes) {read["pick"]=pick}
+        if let winners=GameScreens.winners(boxes) {read["winners"]=winners}
+        let rows=GameScreens.ladder(boxes)
+        if !rows.isEmpty {read["ladder"]=rows}
+        endLog.note(boxes,read)
     }
 
     private func publish(_ marks:[Mark], boxes:[[String:Any]]) {
@@ -665,7 +716,21 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
         let terms=Reader.terms(in:boxes)
         // The game's Game Over summary ends the ladder book's live run, so the
         // next game's boards are never joined onto a lost one.
-        if SessionRuns.summary(boxes) != nil {web.evaluateJavaScript("window.Book?.gameOver?.()")}
+        let end=SessionRuns.summary(boxes)
+        if end != nil {web.evaluateJavaScript("window.Book?.gameOver?.()")}
+        // The game's own result screens go to the ladder book: the pick card,
+        // See who won and the end screen's ladder. A retried read never does.
+        if boxes.last?["priorTerms"] == nil {
+            for info in [GameScreens.pick(boxes),GameScreens.winners(boxes)].compactMap({ $0 }) {
+                web.callAsyncJavaScript("window.Book?.screen?.(info)",arguments:["info":info],in:nil,in:.page,completionHandler:nil)
+            }
+            if end != nil {
+                let rows=GameScreens.ladder(boxes)
+                if !rows.isEmpty {
+                    web.callAsyncJavaScript("window.Book?.ladder?.(rows)",arguments:["rows":rows],in:nil,in:.page,completionHandler:nil)
+                }
+            }
+        }
         if let trace=LiveTrace.active {
             let counts=Set(terms["picks"] ?? []).sorted().map{String(Int($0))}.joined(separator:",")
             trace.note("publish gen=\(frameGeneration) marked=\(!marks.isEmpty) clock=\(Reader.clock(in:boxes) != nil) picks=[\(counts)] retry=\(boxes.last?["priorTerms"] != nil)")
@@ -753,8 +818,10 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
                 let revision=self.runs.state.revision
                 self.runs.observe(boxes,offer:marks.contains { $0.identity != nil })
                 if self.runs.state.revision != revision {self.sendRuns()}
+                self.sendEnd()
+                self.logScreen(boxes)
                 // Lens reads a still screen once. The latest Game Over reading
-                // counts after a second with no new one (not a lone $8).
+                // counts after a second with no new one (not a lone paid reading under GAME OVER).
                 if self.runs.unsettled {
                     let mark=self.runs.readingsSeen
                     DispatchQueue.main.asyncAfter(deadline:.now()+1.2) { [weak self] in
@@ -762,6 +829,7 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
                         let revision=self.runs.state.revision
                         self.runs.settle(after:mark)
                         if self.runs.state.revision != revision {self.sendRuns()}
+                        self.sendEnd()
                     }
                 }
             }
