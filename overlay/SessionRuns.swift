@@ -1164,19 +1164,37 @@ enum GameScreens {
     }
 }
 
-// A plain record of every result and end screen Lens read: the text Vision
-// found with its place on screen, what Lens made of it and what the run list
-// did. One JSON line per changed frame, one file per day, beside the ladder
-// book, so a missed or misread end screen can be looked at afterwards. No
-// images. A day's file stops at 50 MB.
+// A plain record of every result and end screen Lens read, and of the boards
+// (their header says "Next payout"): the text Vision found with its place on
+// screen, what Lens made of it and what the run list did. One JSON line per
+// changed frame, one file per day, beside the ladder book, so a missed or
+// misread end screen can be looked at afterwards. No images. A day's file
+// holds up to 200 MB; past that the day goes on in end-screens-DAY_2.jsonl,
+// _3 and so on (1.14.4; before, the rest of the day was dropped).
 final class EndScreenLog {
     let folder:URL
+    let limit:Int
     private let queue=DispatchQueue(label:"design.minime.chalklens.endscreens")
     private var last=""
-    // About 70 KB a run (Dec 15 recordings), so about 2,800 runs a day.
+    private var part=(day:"",number:1)
+    // About 50 KB a game with positions to 3 decimals (Dec 19: 104 KB with
+    // 17-digit ones), so about 4,000 games a file.
     static let limit=200_000_000
+    // Enough for 10 GB a day; past it lines are dropped.
+    static let parts=50
 
-    init(folder:URL=EndScreenLog.location()) {self.folder=folder}
+    init(folder:URL=EndScreenLog.location(),limit:Int=EndScreenLog.limit) {self.folder=folder;self.limit=limit}
+
+    static func name(_ day:String,_ number:Int) -> String {
+        number==1 ? "end-screens-\(day).jsonl" : "end-screens-\(day)_\(number).jsonl"
+    }
+    // A place on screen to 3 decimals, written as just that: a Double is
+    // written with 17 digits (0.099000000000000005), half of every line.
+    static func place(_ v:Double) -> NSDecimalNumber {
+        let thousandths=(v*1000).rounded()
+        guard thousandths.isFinite,abs(thousandths)<1e15 else {return NSDecimalNumber.zero}
+        return NSDecimalNumber(mantissa:UInt64(abs(thousandths)),exponent:-3,isNegative:thousandths<0)
+    }
 
     static func location() -> URL {
         if let custom=ProcessInfo.processInfo.environment["CHALK_END_LOG"],!custom.isEmpty {
@@ -1190,7 +1208,9 @@ final class EndScreenLog {
             .appendingPathComponent("Library/Application Support/Chalk Lens/End screens",isDirectory:true)
     }
 
-    // Result, See who won and end screens. Boards are left out.
+    // Result, See who won and end screens, and boards: the board header's
+    // "Next payout" matches "payout" (Dec 19: 86% of the bytes). The boards
+    // are kept on purpose; the cash-out tip's spot was worked out from them.
     static func relevant(_ raw:[[String:Any]]) -> Bool {
         let text=raw.compactMap { ($0["t"] as? String)?.lowercased() }.joined(separator:" ")
         return text.contains(#/game over|cashed ?out|rounds won|payout|winners|scored \d{1,3} points|see who won|players who cleared|round ?[1-8] ?cleared|winner!|missed|play again/#)
@@ -1199,9 +1219,8 @@ final class EndScreenLog {
     func note(_ raw:[[String:Any]],_ parsed:[String:Any],now:Date=Date()) {
         let boxes=raw.compactMap { box -> [Any]? in
             guard let t=box["t"] as? String else {return nil}
-            let n={ (k:String) -> Double in
-                let v=(box[k] as? NSNumber)?.doubleValue ?? (box[k] as? Double) ?? 0
-                return (v*1000).rounded()/1000
+            let n={ (k:String) -> NSDecimalNumber in
+                Self.place((box[k] as? NSNumber)?.doubleValue ?? (box[k] as? Double) ?? 0)
             }
             return [t,n("x"),n("y"),n("w"),n("h")]
         }
@@ -1212,19 +1231,25 @@ final class EndScreenLog {
         let line:[String:Any]=["time":stamp,"boxes":boxes,"read":parsed,"retry":raw.last?["priorTerms"] != nil]
         guard JSONSerialization.isValidJSONObject(line),var data=try? JSONSerialization.data(withJSONObject:line,options:[.sortedKeys]) else {return}
         data.append(0x0a)
-        let day=String(stamp.prefix(10))
+        let day=String(stamp.prefix(10)), bytes=data
         queue.async {
-            let file=self.folder.appendingPathComponent("end-screens-\(day).jsonl")
             do {
                 try FileManager.default.createDirectory(at:self.folder,withIntermediateDirectories:true)
-                if !FileManager.default.fileExists(atPath:file.path) {
-                    try data.write(to:file)
-                    return
+                if self.part.day != day {self.part=(day,1)}
+                while self.part.number<=Self.parts {
+                    let file=self.folder.appendingPathComponent(Self.name(day,self.part.number))
+                    if !FileManager.default.fileExists(atPath:file.path) {
+                        try bytes.write(to:file)
+                        return
+                    }
+                    let handle=try FileHandle(forWritingTo:file)
+                    defer {try? handle.close()}
+                    if try handle.seekToEnd()+UInt64(bytes.count) <= UInt64(self.limit) {
+                        try handle.write(contentsOf:bytes)
+                        return
+                    }
+                    self.part.number+=1
                 }
-                let handle=try FileHandle(forWritingTo:file)
-                defer {try? handle.close()}
-                guard try handle.seekToEnd()+UInt64(data.count) <= UInt64(Self.limit) else {return}
-                try handle.write(contentsOf:data)
             } catch {}
         }
     }

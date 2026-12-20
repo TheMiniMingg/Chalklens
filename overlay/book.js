@@ -10,7 +10,7 @@
 // only when both readings started at the top of the board. Anything less is a
 // near match and never names a player.
 window.Book=(()=>{
-  const none={tag:()=>'',sightLive(){},sightBoard(){},holdLive(){},progress(){},glimpse(){},status:()=>'',unsolved:()=>true,seenRound(){},strangers(){},interrupted(){},gameOver(){},
+  const none={tag:()=>'',sightLive(){},sightBoard(){},holdLive(){},progress(){},glimpse(){},status:()=>'',unsolved:()=>true,answer:()=>null,seenRound(){},strangers(){},interrupted(){},gameOver(){},
     screen(){},ladder(){},cleared(){},ended(){},shown(){},players:()=>Promise.resolve({error:'The ladder book is off.'}),
     rounds:()=>Promise.resolve({error:'The ladder book is off.'})};
   if(!bridge)return none;
@@ -502,6 +502,15 @@ window.Book=(()=>{
     const x=live.reply;
     return x?.cards?!x.conflicts?.length&&!verdict(live).cleared.length:off()&&!settled.has(live.key);
   }
+  // Why the live board has no need line: 'solved' (the banner gives the
+  // answer), 'conflict' (the book has two answers), or null (not settled yet,
+  // or unsolved). 1.14.4, UI audit S1.
+  function answer(){
+    if(!live||held||partial)return null;
+    const x=live.reply;
+    if(!x?.cards)return null;
+    return x.conflicts?.length?'conflict':verdict(live).cleared.length?'solved':null;
+  }
   // Per-card flag for the current board. Never derived from a rate.
   function tag(card,slot){
     const x=current(slot)?.reply;
@@ -772,7 +781,7 @@ window.Book=(()=>{
   return {
     tag,
     status,
-    unsolved,
+    unsolved,answer,
     sightLive:(cards,line,round,picks,ordered)=>sight('live',{cards,line,round,picks,ordered}),
     sightBoard:(cards,line,round,picks,review)=>{const b={cards,line,round,picks,review:!!review};sight('board',review?asLive(b):b);},
     // A changed or unreadable frame takes the claim down until it is read again.

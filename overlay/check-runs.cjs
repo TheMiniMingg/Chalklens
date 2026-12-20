@@ -229,20 +229,22 @@ test('Picks by player shows each player and era from the ladder book, and how ti
   await new Promise(r=>setImmediate(r));
   const html=el('runLog').innerHTML;
   assert.equal(asked,1);
-  assert.match(html,/LeBron &lt;James&gt; <small>2020–24<\/small><\/td><td>2<\/td><td>1<\/td><td>1<\/td><td>50%<\/td><td>2<\/td><td>0<\/td>/);
+  assert.equal(el('sheetTitle').textContent,'Picks by player');
+  assert.match(html,/LeBron &lt;James&gt; <small>2020–2025<\/small><\/td><td>2<\/td><td>1 of 2 · 50%<\/td><td>2<\/td><td>0<\/td>/);
   assert.doesNotMatch(html,/<td>Fox/); // never picked: counted below the table
   assert.match(html,/1 other player was on your boards but never picked; they cleared 1 time when you passed them over/);
   assert.match(html,/You took the starred card 0 of 1, the higher H 0 of 1, the higher PPG 0 of 1, the card usually further over the line 0 of 1 and the card further left 1 of 1/);
   assert.match(html,/1 pick was below the top badge/);
-  assert.match(html,/<b>P5 2015–19 · H 60 · 12 PPG · \+1\.5 vs line · slot 5 · missed<\/b><br>P6 2005–09 ★ · H 75 · 14 PPG · \+3 vs line · slot 6/);
+  assert.match(html,/<b>P5 2015–2020 · H 60 · 12 PPG · \+1\.5 vs line · slot 5 · missed<\/b><br>P6 2005–2010 ★ · H 75 · 14 PPG · \+3 vs line · slot 6/);
   // A card whose PPG was never read says so with a dash, not "null" (1.14.3).
-  assert.match(html,/P7 2010–14 · H 58 · – PPG · slot 7/);
+  assert.match(html,/P7 2010–2015 · H 58 · – PPG · slot 7/);
   assert.doesNotMatch(html,/null/);
   // Live updates while it is open leave it alone; Back returns to the runs.
   w.sessionRuns({...example,revision:3},false,null);
   assert.match(el('runLog').innerHTML,/Picks by player<\/b>/);
   el('backRuns').onclick();
   assert.match(el('runLog').innerHTML,/runs this launch/);
+  assert.equal(el('sheetTitle').textContent,'Runs and win rate');
   // With the book off, it says so.
   w.Book={players:()=>Promise.resolve({error:'The ladder book is off.'})};
   el('playerLog').onclick();

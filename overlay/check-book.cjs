@@ -954,9 +954,9 @@ test('the cash-out tip waits for the book and never speaks over a known answer',
   read(p);assert.equal(tip(p),'');
   const before=p.messages.length;await pump(p);
   assert.match(p.live(),/New board/);
-  assert.match(tip(p),/^<b>Cash-out tip: take the \$6\.25<\/b><small>Play safe needs 61%\+ · best 40% · 1\.25x<\/small>$/);
+  assert.match(tip(p),/^<b>Cash-out tip: take the \$6\.25<\/b><small>Play safe needs 62%\+ · best 40% · 1\.25x<\/small>$/);
   p.el('tipEV').checked=true;p.el('tipEV').onchange();
-  assert.match(tip(p),/^<b>Cash-out tip: take the \$6\.25<\/b><small>Max EV needs 47%\+ · best 40%/);
+  assert.match(tip(p),/^<b>Cash-out tip: take the \$6\.25<\/b><small>Max EV needs 57%\+ · best 40%/);
   assert.equal(p.window.localStorage.getItem('chalk.lens.cashtip'),'ev');
   p.el('tipEV').checked=false;p.el('tipSafe').onchange();
   assert.equal(p.window.localStorage.getItem('chalk.lens.cashtip'),'safe');
@@ -964,12 +964,13 @@ test('the cash-out tip waits for the book and never speaks over a known answer',
   // words for the game, with this frame's round and line.
   assert.ok(before);assert.deepEqual(p.messages.filter(m=>m.action!=='cashTip'),[]);assert.deepEqual(p.marks,[]);
   assert.deepEqual(JSON.parse(JSON.stringify(p.messages)).map(m=>[m.round,m.line,m.title,m.detail]),
-    [[2,16.5,'Cash out $6.25','Best 40% · needs 47%+'],[2,16.5,'Cash out $6.25','Best 40% · needs 61%+']]);
+    [[2,16.5,'Cash out $6.25','Best 40% · needs 57%+'],[2,16.5,'Cash out $6.25','Best 40% · needs 62%+']]);
   // SOLVED names a pick that clears this board. Nothing suggests cashing then.
   const s=await start({});
   read(s);await pump(s);read(s,6);
   assert.match(s.live(),/SOLVED<\/b> · pick Player 3/);
   assert.equal(tip(s),'');
+  assert.equal(s.el('liveWait').textContent,''); // 1.14.4 (UI audit S1): the banner has the answer, no endless wait
   assert.deepEqual([...s.tips,...s.messages].filter(m=>m.action==='cashTip'&&m.title),[]); // nor on the game
   assert.deepEqual(Object.keys(s.marks.at(-1)).sort(),['action','board','cards','generation','line','round']);
   // So does a conflict: it may be a pick that clears. A near match and an earlier miss
@@ -985,6 +986,7 @@ test('the cash-out tip waits for the book and never speaks over a known answer',
     }
     const game=[...q.tips,...q.messages].filter(m=>m.action==='cashTip'&&m.title);
     if(why==='Conflict')assert.deepEqual(game,[],why);else assert.ok(game.length,why);
+    if(why==='Conflict')assert.equal(q.el('liveWait').textContent,'Conflict board · no need line or tip',why); // 1.14.4 (S1)
     assert.deepEqual(q.marks,[],why);
   }
   // Without an answer from the book, a known board cannot be ruled out.
@@ -1003,7 +1005,9 @@ test('the book keeps the PPG read most often and a blank never erases it',async(
   const see=async v=>{scroll(p,ppg(v),0);await pump(p);return /SOLVED/.test(p.live());};
   assert.equal(await see(null),true);
   p.el('viewStats').onclick(); // the PPG read is one of the Stats (1.14.3)
-  assert.match(p.el('liveRows').innerHTML,/Player 1<\/b>.*?15\.0 PPG/);
+  assert.match(p.el('liveRows').innerHTML,/Player 1<\/span><\/b>.*?15\.0 PPG/);
+  // 1.14.4 (UI audit S2): the book tag follows the name that is cut short, so a long name never hides it.
+  assert.match(p.el('liveRows').innerHTML,/<b class="name"><span class="nm">Player 3<\/span><span class="bookTag cleared"/);
   assert.equal(await see(15.4),false);  // 15 and 15.4 once each: a conflict
   assert.match(p.live(),/PPG not read/);
   assert.equal(await see(15),true);     // 15 twice
@@ -1305,8 +1309,9 @@ test('the cash-out tip works with the ladder book off and keeps every other rule
   assert.match(tip(p),weak);
   // Asking again on later frames does not make it blink.
   for(let i=0;i<3;i++){read(p,{times:1});assert.match(tip(p),weak);await down(p);assert.match(tip(p),weak);}
-  // Max EV wants 40% here, so 40% is no reason to cash: the need line stands instead.
-  p.el('tipEV').checked=true;p.el('tipEV').onchange();assert.equal(tip(p),'Holding $100 · Max EV needs 40%+');
+  // Max EV wants 40% here, so 40% is no reason to cash: the need line stands instead,
+  // saying from R5 that no tip is not a sign to go on (1.14.4).
+  p.el('tipEV').checked=true;p.el('tipEV').onchange();assert.equal(tip(p),'Holding $100 · Max EV needs 40%+<small class="quiet">From R5 the top badge runs 6–9 pts high: no tip is not a sign to go on</small>');
   p.el('tipEV').checked=false;p.el('tipSafe').onchange();assert.match(tip(p),weak);
   assert.deepEqual(p.marks.filter(m=>m.cards.length),[]);
   // The other rules still hold: a steady read, ten cards, every PPG and a round after R1.

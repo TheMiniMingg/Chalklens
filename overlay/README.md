@@ -1,6 +1,6 @@
 # Chalk Lens 1.14.4
 
-Build 29.
+Build 30.
 
 [Matched shooting, data provenance, formula and holdout results](SHOOTING.md) explains the experimental estimate. The exact historical count remains primary.
 
@@ -34,7 +34,7 @@ The list survives stopping Live, Reset and reloading the Lens window. Quitting L
 
 **Runs stay whole.** A lost reply for the live round ends the run in the ladder book, and a board two or three rounds on, within 30 seconds a round, continues the open run rather than starting another (a round's board can go unread).
 
-**Odds** (your real odds; a switch in the CARDS header, off at first) shows, from your ladder book, how often each round's board was cleared, the chance of reaching it and from how many games, counting every decided round since the book first saved a run's end. A round with fewer than 30 decided boards says **not enough yet**. Display only: no badge, ★, need or tip changes.
+**Odds** (your real odds; a switch in the CARDS header, off at first) shows, from your ladder book, how often each round's board was cleared, the chance of reaching it and from how many games, counting every decided round since the book first saved a run's end. A round with fewer than 30 decided boards says **not enough yet**. Each rate and reach carries its 95% range (±, the Wilson interval for a round, the delta method for reach): at 254 games R1–R4 are good to about ±5, 7, 8 and 10 points, at 1,000 games about ±2.5, 3.3, 4.2 and 5.2. Display only: no badge, ★, need or tip changes.
 
 **The cash-out tip shows on the game too**, next to the line to beat: **Cash out $27.50**, as big as the spot allows (up to 20 pt), and, when it fits, **Best 54% · needs 60%+**. The panel's tip is bigger too. It fires on the same rules as in the panel (all ten cards read and steady, cashing beats going on in the chosen mode) and comes down with any other frame. It sits over **Next payout**, right of the line's number, and hides that label and its multiplier ("Round 2 for 2x" above still shows it). It covers no card, hint, the line or the pick slot under "Make 1 pick". In a window too narrow for both lines it shows the title alone, then "Cash out" over the amount; without a readable header, on the top edge.
 
@@ -42,13 +42,13 @@ The list survives stopping Live, Reset and reloading the Lens window. Quitting L
 
 The live panel reads best first and says only what you need. A one-line top bar holds the round (**R5**), the line (**Line 25.5**, or **7 / 10 seen · Line 25.5** while cards are still being read), a dot that turns green once all ten cards are read and current, **Runs** and **⋯**. Saving is quiet: a new board that is saved with nothing to answer shows no footer, and the top bar names only what needs you (a scroll, an unread PPG, a board that differs from the one you recorded). **⋯ › Record picks…** says **Picks logged · edit…** once the picks are in.
 
-The strip under the top bar shows what you hold and the chosen mode's need (**Holding $27.50 · Play safe needs 60%+**) and the best pick as a bar against a tick at the need, amber when the best pick is short. When the best pick is under the need it becomes the cash-out tip: **Cash-out tip: take the $27.50**, with **Play safe needs 60%+ · best 53% · 5.5x** under it. On R1, where nothing is paid yet, it says **Pick 2 · both must clear · different teams** and **Top two both clear ≈ 82%**. While the need line waits it says why, such as **Reading 7 of 10 cards** or **A PPG is not read yet**.
+The strip under the top bar shows what you hold and the chosen mode's need (**Holding $27.50 · Play safe needs 60%+**) and the best pick as a bar against a tick at the need, amber when the best pick is short. When the best pick is 5 points or more under the need in R2–R4, or under it at all from R5, it becomes the cash-out tip: **Cash-out tip: take the $27.50**, with **Play safe needs 60%+ · best 53% · 5.5x** under it. In R2–R4 under the need by less, the line adds **Under the need: no tip is not a sign to go on** and the game shows **Under the need** with the best and the need in the tip's place; from R5, above the need, the line says the top badge runs 6–9 points high there (Dec 19–20), so no tip is not a sign to go on (1.14.4). On R1, where nothing is paid yet, it says **Pick 2 · both must clear · different teams** and **Top two both clear ≈ 82%**. While the need line waits it says why, such as **Reading 7 of 10 cards** or **A PPG is not read yet**.
 
 The cards are sorted by the same rule as the ★: Typical in whole percent, then H. The ★ card is large, ◆ cards are medium, and the rest take one line each so all ten fit at the default size (110%) at 334 and 356 px. A card that cannot be ranked goes last, in board order. The numbers, the badges, the ★ and the ◆ are the same as in 1.14.2; only the order, the layout and the wording change. On a close call one line says so (**Tie at 67% · tie-breaks unproven**, **Tie at 88% (+2 within 2%)** or **3 within 2% of the top**) and the marked cards show the tie-break line (**+4.5 over line · 22 games**).
 
 The switches sit in the CARDS header above the list, add to the base view and are remembered between launches:
 
-- **Needs**: Play safe and Max EV (pure math) against the best pick (**best is 4 above**), and a table with both needs for every round. **Math and limits** opens the full explanation.
+- **Needs**: Play safe and Max EV against the best pick (**best is 4 above**), and a table with both needs for every round. **Math and limits** opens the full explanation.
 - **Stats**: era, PPG, hints, raw match rate, over/n, W, Pts SD, games and years under each card, as in 1.14.2.
 - **Est**: the experimental estimate, as before. It moves the ★ to Est, turns the game outlines off (the list says so) and starts off with every overlay.
 - **My picks**: how often you picked each player in this era and how those picks did, such as **You: 3 picks · 2✓ 1✗**, from the ladder book (picks saved from Lens 1.14.2 on). Lens asks the book when the switch is turned on, when the overlay starts and after a results screen (at most once a minute), never on every frame.
@@ -72,7 +72,7 @@ For a 2015–2020 window the five season ends are 2016 through 2020. High and lo
 
 ★ marks the highest **Typical this round** in whole percent, the same number as the card's badge, with ties broken by H. ◆ marks the other cards within 2 points of it, inclusive. Without a known round, or with another sample, ★ follows H and ◆ is within five percentage points. A card needs 5 or more matched games to be ranked. With fewer it still shows its rate and orange flag, but it gets no mark. On the game window, a yellow outline is the ★ and a teal one the ◆, by the same rule.
 
-**Close calls (1.14.2).** When two or more cards are in the ★ and ◆ band, a note above the list says so, such as "Tie: 2 cards at 67%" or "Close call: 3 cards within 2% of the top", and each card in the band gets one more line in the same plain style, such as **+4.5 over line · 22 games** or **1.5 under line · 9 games**. It takes the games that match all three hints, the same ones as over/n, and gives the middle game's points minus the line, so half of those games scored more. Inside 2 points the cards are near coin flips, and the line is context, not a verdict: in the tie-breaker research (research/tie-breakers/REPORT.md) more room over the line did no better at the same Typical, and it mostly repeats H. The ★ stays on the best Typical, and the line changes no badge, mark or odds. The ladder book keeps it with the odds of every card. Switch to Est to compare only experimental estimates; ★ and ◆ then follow Est. The bases never substitute for each other.
+**Close calls (1.14.2).** When two or more cards are in the ★ and ◆ band, a note above the list says so, such as "Tie: 2 cards at 67%" or "Close call: 3 cards within 2 pts of the top", and each card in the band gets one more line in the same plain style, such as **+4.5 over line · 22 games** or **1.5 under line · 9 games**. It takes the games that match all three hints, the same ones as over/n, and gives the middle game's points minus the line, so half of those games scored more. Inside 2 points the cards are near coin flips, and the line is context, not a verdict: in the tie-breaker research (research/tie-breakers/REPORT.md) more room over the line did no better at the same Typical, and it mostly repeats H. The ★ stays on the best Typical, and the line changes no badge, mark or odds. The ladder book keeps it with the odds of every card. Switch to Est to compare only experimental estimates; ★ and ◆ then follow Est. The bases never substitute for each other.
 
 Read the banked rung on the left of the arrow and the offered board on the right. Choose **Unknown** for a different or unverified payout schedule. On a round 2 to 8 board with the guide payouts, the line under the arrow says what you hold and what the chosen mode needs to go on, such as **Holding $6.25 · Play safe needs 61%+**. Lens no longer says "Favors climb" or "Favors cash": on live boards that line compared the top raw H with a one-step break-even and was too sure of itself. Turn on **Needs** in the live panel for both modes against the best pick and the needs of every round, or open **Math and limits** there for both modes' needs, each card's Typical against the need, the one-step break-even as a reference only, and the assumptions. None of these rates is validated draw odds.
 
@@ -127,7 +127,7 @@ The book is one file that all Lens versions on this Mac share: `~/Library/Applic
 
 **Size.** About 32 KB a run in the book, about 40 KB a board in History (about 100 KB a run) and about 70 KB a run in the end-screen log, so 10,000 runs take about 2 GB. The book stays quick at that size (tested with 10,000 runs: each call under 0.15 s, Picks by player 1.5 s). History opens with your newest 1,500 boards and keeps every board on disk.
 
-**End-screen log.** Every result and end screen Lens reads is also written, as the text Vision found and what Lens made of it, to `~/Library/Application Support/Chalk Lens/End screens/`, one file a day (at most 200 MB a day, about 2,800 runs). No images are kept. It is there to check a missed or misread end screen afterwards.
+**End-screen log.** Every result and end screen Lens reads, and every board (its header says *Next payout*), is also written, as the text Vision found and what Lens made of it, to `~/Library/Application Support/Chalk Lens/End screens/`, one file a day. Places on screen are written to 3 decimals (about 50 KB a game). A file holds up to 200 MB, about 4,000 games; past that the day goes on in `end-screens-DAY_2.jsonl`, `_3` and so on, so nothing is dropped. No images are kept. It is there to check a missed or misread end screen afterwards.
 
 ## Typical this round
 
@@ -135,7 +135,7 @@ Each card's main number is **Typical this round**, in whole percent: H adjusted 
 
 Lens labels every game of the player again 1,000 times, within what the hints leave open. It weighs the shown combination by how likely the game was to deal it and takes the average clear rate. The same card always gives the same number. Without a known round from R1 to R8 the line is left out.
 
-Typical is the number on the card, the badge on the game window, ★, ◆ and the outline. On live round 2 to 4 picks it was honest: 64.6% shown, 64.9% passed, while H and Est ran about 10 points high. On cards from the same board it ranked no better than H, so treat the ★ as the best number, not a proven better pick. Board order, Games and History still use H. The numbers behind it are provisional.
+Typical is the number on the card, the badge on the game window, ★, ◆ and the outline. On live round 2 to 4 picks it was honest: 64.6% shown, 64.9% passed, while H and Est ran about 10 points high. On the Dec 19–20 night (254 games) it matched fair R2+ cards (56.3% shown, 55.3% cleared), but the top card ran high: about 1–3 points in R2–R4, 6 at R5 and 9 at R6 (the winner's curse); H about 7. The cash-out tip compares that top badge with the need. Since 1.14.4 every need looks ahead at how often the top pick really passed (before, Max EV assumed the usual best Typical, 5–10 points above real top picks, and never fired), and from R5 the tip fires as soon as the top badge is under the need. No tip is still not a sign to go on: the panel says so under the need line. These rules are refit after the 1,000-run test. On cards from the same board it ranked no better than H, so treat the ★ as the best number, not a proven better pick. Board order, Games and History still use H. The numbers behind it are provisional.
 
 `python3 overlay/score_fair.py` compares H, W, Typical this round and a flat guess on recorded cards that were not chosen by their result: 97 other cards of lost rungs and 106 picks. Lower Brier scores are better.
 
@@ -160,23 +160,23 @@ The tip compares the highest **Typical this round** on the board, among cards wi
 
 | On the board for | Cash now | Play safe wants | and speaks at | Max EV wants | and speaks at |
 | --- | --- | --- | --- | --- | --- |
-| R2 | 1.25x | 60.5% | 55.5% | 46.7% | 41.7% |
-| R3 | 2x | 61.8% | 56.8% | 48.5% | 43.5% |
-| R4 | 3.25x | 62.0% | 57.0% | 50.1% | 45.1% |
-| R5 | 5.5x | 59.9% | 54.9% | 49.7% | 44.7% |
-| R6 | 10x | 58.5% | 53.5% | 42.5% | 37.5% |
-| R7 | 20x | 55.3% | 50.3% | 40.0% | 35.0% |
-| R8 | 50x | 69.9% | 64.9% | 50.0% | 45.0% |
+| R2 | 1.25x | 61.9% | 56.9% | 56.4% | 51.4% |
+| R3 | 2x | 63.1% | 58.1% | 58.5% | 53.5% |
+| R4 | 3.25x | 62.0% | 57.0% | 59.1% | 54.1% |
+| R5 | 5.5x | 59.9% | under 59.9% | 55.0% | under 55.0% |
+| R6 | 10x | 58.5% | under 58.5% | 50.0% | under 50.0% |
+| R7 | 20x | 55.3% | under 55.3% | 40.0% | under 40.0% |
+| R8 | 50x | 69.9% | under 69.9% | 50.0% | under 50.0% |
 
-It speaks only when the best card is at least 5 points short, because that number is no surer than that.
+In R2–R4 it speaks only when the best card is at least 5 points short, because that number is no surer than that. Under the need by less, the need line adds **Under the need: no tip is not a sign to go on**, and the game shows **Under the need** with the best and the need in the tip's place. From R5 it speaks as soon as the best card is under the need (1.14.4): the top badge runs 6–9 points high there (Dec 19–20: R5+ picks 54.2% shown, 46.0% passed), so a badge under the need is already short (both math checks). Above the need from R5 the line says the badge runs high there, so no tip is not a sign to go on. On an average R5 board cashing after R4 did slightly better (not proven).
 
-Whenever the tip could show, its spot says what the chosen mode needs instead, such as **Holding $6.25 · Play safe needs 61%+**: the "wants" column rounded up to a whole percent. Compare it with the card numbers yourself. The Board view shows the same line under the arrow. When the tip speaks it reads **Cash-out tip: take the $6.25**, with **Play safe needs 61%+ · best 53% · 1.25x** under it. In R1 the spot shows **Pick 2 · both must clear · different teams** and **Top two both clear ≈ NN%**, the chance that the two top cards both clear, from their Typical.
+Whenever the tip could show, its spot says what the chosen mode needs instead, such as **Holding $6.25 · Play safe needs 62%+**: the "wants" column rounded up to a whole percent. Compare it with the card numbers yourself. The Board view shows the same line under the arrow. When the tip speaks it reads **Cash-out tip: take the $6.25**, with **Play safe needs 62%+ · best 53% · 1.25x** under it. In R1 the spot shows **Pick 2 · both must clear · different teams** and **Top two both clear ≈ NN%**, the chance that the two top cards both clear, from their Typical.
 
 The tip appears once all ten cards have been read with their names, years, hints and PPG, and the reading has held for three frames or about a second. It goes away at once when anything changes. There is no tip in R1, on a **SOLVED** or **Conflict** board, before the ladder book has answered, or when the round, the number of picks or the payouts are unclear. **Near match** names no answer, so the rates decide.
 
 The tip also works with the ladder book off, which is when Lens cannot run it on your Mac. Only the **SOLVED** and **Conflict** check is skipped then. Everything else stays the same.
 
-What a round above is worth depends on the cards you usually find there. Lens uses the average best chance of this kind on the recorded boards whose ten cards all have a full name, years and hints: 60 boards from three playtest logs, 19 in R2, 12 in R3, 11 in R4, 7 in R5 and 11 in R6 to R8 together. An older list of 101 boards has surnames without hints, so it is not used. `python3 overlay/round_odds.py` prints the table. On those 60 boards Play safe suggested the cash 12 times, once in R5 and on all 11 boards from R6 on. Max EV never did.
+What a round above is worth depends on how often you pass it. Since 1.14.4 Lens uses how often the top pick really passed each round on the Dec 19–20 night (254 games, the top badge every game): R2 129/200 (64.5%), R3 81/125 (64.8%), R4 51/82 (62.2%), R5 27/51 (52.9%) and R6 to R8 together 13/36 (36.1%). Before, it used the usual best Typical shown on 60 recorded boards (R2 68.1% … R6–R8 47.1%), which runs high as a pass rate, so Max EV wanted 5 to 10 points too little and never spoke (math check and every-number audit, Dec 20). Play safe moves by at most 1.3 points. These rates are good to several points either way (R5 ±14) and are refit after the 1,000-run test. `python3 overlay/round_odds.py` still prints the older usual-best table.
 
 ## Review previous players
 

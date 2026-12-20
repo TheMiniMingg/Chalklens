@@ -114,7 +114,8 @@
   // Your picks by player and 5-year era, hints left out, from the ladder book:
   // how often each was on a board you played, picked, passed and failed, and
   // how you broke ties for the top badge.
-  const era=y=>y+'–'+String((y+4)%100).padStart(2,'0');
+  // The same era label as everywhere else ("2010–2015"; UI audit S3).
+  const era=y=>y+'–'+(y+5);
   const share=(a,b)=>b?a+' of '+b:'none yet';
   function playerView(r){
     const back='<div class="runActions"><button id="backRuns" class="secondary">Back to runs</button></div>';
@@ -124,11 +125,12 @@
     let html='<p><b>Picks by player</b> · each player and 5-year era, hints left out. From '+
       plural(r.rungs,'round','rounds')+' with picks saved (Lens 1.14.2 on).</p>';
     if(!picked.length)return html+'<p>No picks saved yet. Lens saves them from the pick card, See who won and the Game Over ladder.</p>'+back;
-    html+='<table class="playerLog"><thead><tr><th>Player</th><th>Picked</th><th>Passed</th><th>Failed</th><th>Pass</th>'+
-      '<th title="Rounds this player was on a board you played">Boards</th><th title="Not picked, and cleared (See who won)">Skipped, cleared</th></tr></thead><tbody>'+
+    // Five columns, so it fits the sheet at 334 px (UI audit S3): cleared of the picks with a result, and the rate.
+    html+='<table class="playerLog"><thead><tr><th>Player</th><th>Picked</th><th title="Picks that cleared, of those with a result">Cleared</th>'+
+      '<th title="Rounds this player was on a board you played">Boards</th><th title="Not picked, and cleared (See who won)">Passed over, cleared</th></tr></thead><tbody>'+
       picked.map(p=>{const done=p.passed+p.failed;
-        return '<tr><td>'+esc(p.name)+' <small>'+era(p.era)+'</small></td><td>'+p.picked+'</td><td>'+p.passed+'</td><td>'+p.failed+
-          '</td><td>'+(done?Math.round(100*p.passed/done)+'%':'–')+'</td><td>'+p.boards+'</td><td>'+p.skipped_cleared+'</td></tr>';}).join('')+
+        return '<tr><td>'+esc(p.name)+' <small>'+era(p.era)+'</small></td><td>'+p.picked+'</td><td>'+(done?p.passed+' of '+done+' · '+Math.round(100*p.passed/done)+'%':'–')+
+          '</td><td>'+p.boards+'</td><td>'+p.skipped_cleared+'</td></tr>';}).join('')+
       '</tbody></table>';
     if(others.length){
       const cleared=others.reduce((n,p)=>n+p.skipped_cleared,0);
@@ -152,12 +154,13 @@
   }
   function players(){
     viewing=true;resetting=false;
+    if($('sheetTitle'))$('sheetTitle').textContent='Picks by player';
     $('runLog').innerHTML='<p role="status">Reading the ladder book…</p>';
     const ask=window.Book?.players?.()??Promise.resolve({error:'The ladder book is off.'});
     ask.then(reply=>{
       if(!viewing||!visible())return;
       $('runLog').innerHTML=playerView(reply||{error:'No reply from the ladder book.'});
-      $('backRuns').onclick=()=>{viewing=false;list();$('playerLog').focus();};
+      $('backRuns').onclick=()=>{viewing=false;if($('sheetTitle'))$('sheetTitle').textContent='Runs and win rate';list();$('playerLog').focus();};
       $('backRuns').focus();
     });
   }

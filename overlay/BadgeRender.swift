@@ -380,8 +380,8 @@ import AppKit
                 let area=points(spot.area,size), cover=points(spot.cover,size)
                 let slot=NSRect(x:rect(make,size).midX-rect(number,size).height/2,y:rect(number,size).minY,
                                 width:rect(number,size).height,height:rect(number,size).height)
-                for (title,detail) in [("Cash out $6.25","Best 47% · needs 61%+"),("Cash out $250","Best 22% · needs 70%+")] {
-                    let tip=BadgeView.CashTip(title:title,detail:detail,round:8,line:marks[0].line)
+                for (title,detail) in [("Cash out $6.25","Best 47% · needs 62%+"),("Cash out $250","Best 22% · needs 70%+"),("Under the need","Best 59% · needs 62%+")] {
+                    let tip=BadgeView.CashTip(title:title,detail:detail,round:8,line:marks[0].line,quiet:title=="Under the need")
                     guard let layout=BadgeView.tipLayout(tip,spot:spot,in:view.bounds) else {preconditionFailure("no room \(size)")}
                     let fonts=layout.lines.map {($0.attribute(.font,at:0,effectiveRange:nil) as! NSFont).pointSize}
                     let words=layout.lines.map(\.string)
@@ -431,7 +431,7 @@ import AppKit
             let view=BadgeView(frame:NSRect(origin:.zero,size:size))
             view.marks=marks
             view.tipSpot=spot
-            view.cashTip=BadgeView.CashTip(title:"Cash out $6.25",detail:"Best 47% · needs 61%+",round:2,line:marks[0].line)
+            view.cashTip=BadgeView.CashTip(title:"Cash out $6.25",detail:"Best 47% · needs 62%+",round:2,line:marks[0].line)
             view.draw(view.bounds)
             ctx.cgContext.restoreGState()
             x+=size.width+10

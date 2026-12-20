@@ -438,7 +438,7 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
             // 1.14.4: the panel's cash-out tip, drawn on the game too (next to
             // the line to beat). The panel sends it with this frame's generation,
             // round and line, or with no title to take it down. Anything else,
-            // or a stale frame, takes it down.
+            // or a stale frame, takes it down. quiet: "Under the need" (1.14.4).
             guard let title=body["title"] as? String,!title.isEmpty else {overlay?.cashTip(nil);return}
             guard liveStatus != nil, presentation.exposed,
                   body["generation"] as? Int == frameGeneration,
@@ -446,7 +446,7 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
                   let line=body["line"] as? Double, line.isFinite,
                   let detail=body["detail"] as? String,
                   title.count<=40, detail.count<=60 else {overlay?.cashTip(nil);return}
-            overlay?.cashTip(BadgeView.CashTip(title:title,detail:detail,round:round,line:line))
+            overlay?.cashTip(BadgeView.CashTip(title:title,detail:detail,round:round,line:line,quiet:body["quiet"] as? Bool == true))
         case "pin":
             pinned = body["value"] as? Bool == true
             window.level = pinned ? .floating : .normal

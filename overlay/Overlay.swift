@@ -339,7 +339,9 @@ final class BadgeView: NSView {
     // on screen. It sits over "Next payout", right of the line's number
     // (GameScreens.tipSpot, found by Lens), so it never covers a card or the
     // pick slot; without that spot, on the top edge where the hint goes.
-    struct CashTip: Equatable {let title:String, detail:String, round:Int, line:Double}
+    // quiet: "Under the need" (1.14.4), the best below the need but not by the
+    // tip's 5 points: drawn the same, in the soft text colour, not amber.
+    struct CashTip: Equatable {let title:String, detail:String, round:Int, line:Double; var quiet=false}
     var cashTip:CashTip? { didSet { if cashTip != oldValue {needsDisplay=true} } }
     // area: where the tip may go; cover: the next payout's label and
     // multiplier, which it hides whole. Normalized, top-left origin.
@@ -353,14 +355,15 @@ final class BadgeView: NSView {
     static let tipEdge=NSColor(srgbRed:0x60/255.0,green:0x4b/255.0,blue:0x32/255.0,alpha:1)
     static let tipWarn=NSColor(srgbRed:1,green:0xbf/255.0,blue:0x73/255.0,alpha:1)
     static let tipSoft=NSColor(srgbRed:0xe9/255.0,green:0xdc/255.0,blue:0xcb/255.0,alpha:1)
+    static let tipDim=NSColor(srgbRed:0xb8/255.0,green:0xad/255.0,blue:0x9f/255.0,alpha:1)
     // Lines are drawn centred in rect, top to bottom.
     struct TipLayout {let rect:NSRect, lines:[NSAttributedString]}
     // Over the next payout, as big as it fits (the user asked for it bigger):
     // the title up to 20 pt with the detail under it at about three quarters
-    // of that, else the title alone, else the title on two lines ("Cash out"
-    // over "$6.25"); first at 13 pt or more in that order, then down to 9 pt.
-    // The box always hides the whole label and multiplier, is centred on them
-    // and stays inside the area.
+    // of that; else the title alone or on two lines ("Cash out" over "$6.25"),
+    // whichever fits the bigger title (alone first at the same size). First at
+    // 13 pt or more, then down to 9 pt. The box always hides the whole label
+    // and multiplier, is centred on them and stays inside the area.
     static func tipLayout(_ tip:CashTip,spot:TipSpot?,in bounds:NSRect) -> TipLayout? {
         func text(_ words:String,_ size:CGFloat,_ weight:NSFont.Weight,_ color:NSColor) -> NSAttributedString {
             NSAttributedString(string:words,attributes:[.font:NSFont.systemFont(ofSize:size,weight:weight),.foregroundColor:color])
@@ -368,16 +371,22 @@ final class BadgeView: NSView {
         func points(_ r:CGRect) -> NSRect {
             NSRect(x:r.minX*bounds.width,y:r.minY*bounds.height,width:r.width*bounds.width,height:r.height*bounds.height)
         }
+        let lead=tip.quiet ? tipSoft:tipWarn, soft=tip.quiet ? tipDim:tipSoft
         if let spot,bounds.width>0,bounds.height>0 {
             let area=points(spot.area), cover=points(spot.cover).insetBy(dx:-4,dy:-3)
             func detail(_ size:CGFloat) -> CGFloat {max(9,min(size-2,(size*1.5).rounded()/2))}
             var tries:[[NSAttributedString]]=[]
             for sizes in [Array(stride(from:CGFloat(20),through:13,by:-0.5)),Array(stride(from:CGFloat(12.5),through:9,by:-0.5))] {
-                for size in sizes {tries.append([text(tip.title,size,.bold,tipWarn),text(tip.detail,detail(size),.medium,tipSoft)])}
-                for size in sizes {tries.append([text(tip.title,size,.bold,tipWarn)])}
-                if let cut=tip.title.lastIndex(of:" ") {
-                    let first=String(tip.title[..<cut]), second=String(tip.title[tip.title.index(after:cut)...])
-                    for size in sizes {tries.append([text(first,size,.bold,tipWarn),text(second,size,.bold,tipWarn)])}
+                for size in sizes {tries.append([text(tip.title,size,.bold,lead),text(tip.detail,detail(size),.medium,soft)])}
+                // 1.14.4 (UI recheck): size by size, so "Cash out $250" on two
+                // lines at 19 pt wins over one line at 13 pt.
+                let cut=tip.title.lastIndex(of:" ")
+                for size in sizes {
+                    tries.append([text(tip.title,size,.bold,lead)])
+                    if let cut {
+                        let first=String(tip.title[..<cut]), second=String(tip.title[tip.title.index(after:cut)...])
+                        tries.append([text(first,size,.bold,lead),text(second,size,.bold,lead)])
+                    }
                 }
             }
             for lines in tries {
@@ -391,7 +400,7 @@ final class BadgeView: NSView {
         }
         // The top edge, one line, where the hint goes.
         for words in [tip.title+" · "+tip.detail,tip.title] {
-            let title=text(words,13,.bold,tipWarn), t=title.size()
+            let title=text(words,13,.bold,lead), t=title.size()
             let rect=NSRect(x:(bounds.width-t.width-18)/2,y:4,width:ceil(t.width)+18,height:max(24,ceil(t.height)+6)).integral
             if bounds.insetBy(dx:4,dy:0).contains(rect) {return TipLayout(rect:rect,lines:[title])}
         }

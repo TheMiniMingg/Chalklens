@@ -252,7 +252,25 @@ import Foundation
             expect((row["boxes"] as? [[Any]])?.first?.first as? String=="GAME OVER","boxes kept")
             expect((row["read"] as? [String:Any])?["mode"] as? String=="ended","what Lens made of it")
         } else {expect(false,"log line is JSON")}
+        // 1.14.4: places are written to 3 decimals, not as 17-digit doubles.
+        expect(!text.contains(#/[0-9]\.[0-9]{4,}/#) && text.contains(#/[0-9]\.[0-9]{1,3}[,\]]/#),"places to 3 decimals: \(text.prefix(300))")
+        expect(EndScreenLog.place(0.0990000001).stringValue=="0.099" && EndScreenLog.place(0.1).stringValue=="0.1" &&
+               EndScreenLog.place(0.9996).stringValue=="1" && EndScreenLog.place(-0.25).stringValue=="-0.25" && EndScreenLog.place(.nan)==NSDecimalNumber.zero,
+               "place: \(EndScreenLog.place(0.0990000001)) \(EndScreenLog.place(0.1))")
         try? FileManager.default.removeItem(at:dir)
+        // 1.14.4: a full day's file goes on in _2, _3, not dropped.
+        let small=FileManager.default.temporaryDirectory.appendingPathComponent("end-log-roll-\(UUID().uuidString)",isDirectory:true)
+        let day=Date(timeIntervalSince1970:1_797_768_000)
+        let roll=EndScreenLog(folder:small,limit:400)
+        for payout in ["$1","$2","$3","$4"] {roll.note(tiles("GAME OVER","20F8",payout),["mode":"ended"],now:day)}
+        Thread.sleep(forTimeInterval:0.5)
+        let parts=((try? FileManager.default.contentsOfDirectory(atPath:small.path)) ?? []).sorted()
+        let stamp=String(ISO8601DateFormatter.string(from:day,timeZone:.current,formatOptions:[.withFullDate]).prefix(10))
+        let rows=parts.flatMap { (try? String(contentsOf:small.appendingPathComponent($0),encoding:.utf8))?.split(separator:"\n").map(String.init) ?? [] }
+        expect(parts.first==EndScreenLog.name(stamp,1) && parts.count>=2 && parts.dropFirst().allSatisfy {$0.hasPrefix("end-screens-\(stamp)_")},"rolls over: \(parts)")
+        expect(rows.count==4 && ["$1","$2","$3","$4"].allSatisfy {p in rows.contains {$0.contains("\"\(p)\"")}},"no line dropped: \(rows.count) in \(parts)")
+        expect(parts.allSatisfy {((try? FileManager.default.attributesOfItem(atPath:small.appendingPathComponent($0).path)[.size] as? Int) ?? 0)<=400},"each part within its limit")
+        try? FileManager.default.removeItem(at:small)
 
         // History: a board replaced by its fuller copy goes only once that copy is written.
         let folder=FileManager.default.temporaryDirectory.appendingPathComponent("history-check-\(UUID().uuidString)",isDirectory:true)
