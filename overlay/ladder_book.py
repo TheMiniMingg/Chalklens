@@ -49,10 +49,15 @@ SAID = ('entry', 'screen')
 # From 1.14.4:
 # runs.free: 1 when the end screen was free play, whose payout is the rung's
 #   multiplier ("2X" is stored as 2, all eight won as 100), not dollars.
+# run_rungs.winners: how many of the board's cards cleared, as the game said it
+#   even when See who won was not opened: "No other players cleared" (0, or 1
+#   with the pick), "+N See who won" on a missed pick (N+3), or the header of
+#   See who won ("6 players cleared"). NULL when the game did not say.
 ADDED = (('rungs', 'ordered', 'INTEGER'), ('run_reads', 'ordered', 'INTEGER'), ('run_rungs', 'need', 'INTEGER'),
          ('run_rungs', 'doubt', 'INTEGER'), ('runs', 'won', 'INTEGER'), ('runs', 'payout', 'REAL'),
          ('runs', 'ended', 'INTEGER'), ('run_rungs', 'lost_by', 'TEXT'), ('card_results', 'game_date', 'TEXT'),
-         ('card_results', 'detail', 'TEXT'), ('card_results', 'time', 'INTEGER'), ('runs', 'free', 'INTEGER'))
+         ('card_results', 'detail', 'TEXT'), ('card_results', 'time', 'INTEGER'), ('runs', 'free', 'INTEGER'),
+         ('run_rungs', 'winners', 'INTEGER'))
 # What each rung pays in free play, R1 to R8.
 MULTIPLIERS = (1.25, 2, 3.25, 5.5, 10, 20, 50, 100)
 
@@ -627,6 +632,9 @@ def screen(db, raw, now):
     if any(t not in tokens for t in picks) or not isinstance(results, dict):
         raise BookError('Check the picks from the game.')
     reply_notes = []
+    count = raw.get('winners')
+    if count is not None and (not isinstance(count, int) or isinstance(count, bool) or not 0 <= count <= len(cards)):
+        raise BookError('Check how many cleared on the game.')
     said = {r['token']: r for r in db.execute(
         "SELECT * FROM card_results WHERE run=? AND key=? AND source IN ('entry','screen')", (run, key))}
     for t, r in results.items():
@@ -647,6 +655,17 @@ def screen(db, raw, now):
             continue
         db.execute("INSERT OR REPLACE INTO card_results(run,key,token,result,points,source,game_date,detail,time) "
                    "VALUES(?,?,?,?,?,'screen',?,?,?)", (run, key, t, r['result'], p, game_date(r.get('date')), detail_of(r), now))
+    if count is not None:
+        # 1.14.4: the count the game showed. The first one stays; a count below
+        # the cards known to have cleared, or above those that may have, was misread.
+        known = {r['token']: r['result'] for r in db.execute(
+            "SELECT token, result FROM card_results WHERE run=? AND key=? AND source IN ('entry','screen')", (run, key))}
+        cleared = sum(v == 'cleared' for v in known.values())
+        possible = len(cards) - sum(v == 'missed' for v in known.values())
+        if rung['winners'] is not None and rung['winners'] != count or not cleared <= count <= possible:
+            reply_notes.append('winners')
+        elif rung['winners'] is None:
+            db.execute('UPDATE run_rungs SET winners=? WHERE run=? AND round=?', (count, run, rnd))
     logged = json.loads(rung['picks'])
     merged = list(dict.fromkeys(logged + picks))
     if len(merged) > need:
@@ -1123,10 +1142,11 @@ def export(db, out):
 def export_runs(db, out):
     """One row per rung of every run, oldest first: the board, the picks, what
     each pick did, the odds shown for it and how the run ended. free_play: 1 when
-    the payout is the free-play multiplier (2 for "2X"), not dollars."""
+    the payout is the free-play multiplier (2 for "2X"), not dollars. winners: how
+    many of the board's cards cleared, as the game said it (run_rungs.winners)."""
     w = csv.writer(out)
     w.writerow(['run', 'started', 'round', 'line', 'seen', 'picks', 'pick_results', 'pick_points', 'pick_typical', 'pick_h',
-                'rung', 'run_outcome', 'rounds_won', 'payout', 'cleared_cards', 'missed_cards', 'key', 'free_play'])
+                'rung', 'run_outcome', 'rounds_won', 'payout', 'cleared_cards', 'missed_cards', 'key', 'free_play', 'winners'])
     stamp = lambda ms: time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(ms / 1000)) if ms else ''
     for r in db.execute("""SELECT rr.*, g.line, runs.started, runs.outcome run_outcome, runs.won, runs.payout, runs.free, o.odds
                            FROM run_rungs rr JOIN runs ON runs.id=rr.run JOIN rungs g ON g.key=rr.key
@@ -1144,7 +1164,7 @@ def export_runs(db, out):
                     r['outcome'], r['run_outcome'], '' if r['won'] is None else r['won'], '' if r['payout'] is None else r['payout'],
                     '; '.join(names.get(t, t) for t, x in results.items() if x['result'] == 'cleared'),
                     '; '.join(names.get(t, t) for t, x in results.items() if x['result'] == 'missed'), r['key'],
-                    1 if r['free'] else ''])
+                    1 if r['free'] else '', '' if r['winners'] is None else r['winners']])
 
 
 def main(argv):

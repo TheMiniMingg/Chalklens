@@ -1640,6 +1640,50 @@ test('a loss: pick cards, See who won and the Game Over ladder all reach the boo
   // Every message to the book went through, and none was refused.
   assert.equal(p.messages.length,0);
 });
+test('how many cleared, from the pick card: No other players cleared, and +N See who won on a miss',async()=>{
+  // 1.14.4: a board where nobody else cleared has no list to open. Every other card missed.
+  const p=panel();
+  await ready(p);
+  const [,r2]=await played(p,2);
+  p.book.screen({kind:'pick',name:'Hassan Whiteside',points:15,verdict:'missed',round:2,others:0});
+  await pump(p);
+  const results=q=>Object.fromEntries(sql(q,"SELECT token,result FROM card_results WHERE source='screen'").map(r=>[r.token,r.result]));
+  assert.equal(Object.keys(results(p)).length,10);
+  assert.ok(Object.values(results(p)).every(r=>r==='missed'));
+  assert.equal(sql(p,'SELECT winners FROM run_rungs WHERE round=2')[0].winners,0);
+  assert.equal(results(p)[token(r2[1])],'missed');
+  // "+2 See who won" on a miss: 5 cleared. The count is kept without the list,
+  // and a list of exactly five with no header then marks the other cards missed.
+  const q=panel();
+  await ready(q);
+  const [,b2]=await played(q,2);
+  q.book.screen({kind:'pick',name:'Hassan Whiteside',points:15,verdict:'missed',round:2,winners:5});
+  await pump(q);
+  assert.equal(sql(q,'SELECT winners FROM run_rungs WHERE round=2')[0].winners,5);
+  assert.deepEqual(Object.values(results(q)),['missed']);
+  const five=['Brandon Ingram','Kevin Garnett','Shawn Marion','Anthony Edwards','Andre Iguodala'].map(name=>({name,points:25}));
+  q.book.screen({kind:'winners',round:2,line:17.5,players:five.slice(0,3)});
+  await pump(q);
+  assert.equal(Object.keys(results(q)).length,4); // three read, nothing inferred yet
+  q.book.screen({kind:'winners',round:2,line:17.5,players:five});
+  await pump(q);
+  assert.equal(Object.keys(results(q)).length,10);
+  assert.equal(Object.values(results(q)).filter(r=>r==='cleared').length,5);
+  assert.equal(results(q)[token(b2[1])],'missed');
+  // On a WINNER card the +N count is not used; No other players cleared there means only the pick cleared.
+  const w=panel();
+  await ready(w);
+  await played(w,2);
+  w.book.screen({kind:'pick',name:'Brandon Ingram',points:25,verdict:'cleared',round:2,winners:5});
+  await pump(w);
+  assert.equal(sql(w,'SELECT winners FROM run_rungs WHERE round=2')[0].winners,null);
+  w.book.screen({kind:'pick',name:'Brandon Ingram',points:25,verdict:'cleared',round:2,others:0});
+  await pump(w);
+  assert.equal(sql(w,'SELECT winners FROM run_rungs WHERE round=2')[0].winners,1);
+  assert.equal(Object.values(results(w)).filter(r=>r==='cleared').length,1);
+  assert.equal(Object.values(results(w)).filter(r=>r==='missed').length,9);
+  for(const x of [p,q,w])assert.equal(x.messages.length,0);
+});
 test('a cash-out passes the rounds won and leaves the next board unplayed',async()=>{
   const p=panel();
   await ready(p);

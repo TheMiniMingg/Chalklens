@@ -1,4 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor
+import csv
+import io
 import json
 import os
 import sqlite3
@@ -816,6 +818,46 @@ class GameScreensTest(unittest.TestCase):
         self.play('C', 2, 2000)
         self.assertNotIn('error', self.call(op='ended', run=dict(id='C'), won=1, outcome='lost', payout=0, free=True))
         self.assertEqual({r['id']: r['free'] for r in self.rows('SELECT id, free FROM runs')}, {'A': 1, 'B': 1, 'C': None})
+
+    def test_the_count_that_cleared_is_kept_without_the_list(self):
+        # 1.14.4: "+N See who won" on a miss (N+3) or "No other players cleared" (0):
+        # how many of the board cleared, saved even when the list is never opened.
+        self.play('A', 2)
+        r2 = board(2, 18.5, 100)
+        miss = {token(3, 100): dict(result='missed', points=15)}
+        out = self.call(op='screen', board=r2, run=dict(id='A'), picks=[token(3, 100)], results=miss, winners=5)
+        self.assertNotIn('error', out)
+        self.assertEqual(self.rows('SELECT winners FROM run_rungs WHERE round=2')[0]['winners'], 5)
+        # The first count stays; another one is noted and kept out.
+        again = self.call(op='screen', board=r2, run=dict(id='A'), results={}, winners=4)
+        self.assertIn('winners', again['kept'])
+        self.assertEqual(self.rows('SELECT winners FROM run_rungs WHERE round=2')[0]['winners'], 5)
+        # R1 has none yet; a count can't be over ten, negative or not a whole number.
+        self.assertIsNone(self.rows('SELECT winners FROM run_rungs WHERE round=1')[0]['winners'])
+        for bad in (11, -1, 2.5, True, '5'):
+            self.assertIn('error', self.call(op='screen', board=board(1, 17.5), run=dict(id='A'), results={}, winners=bad), bad)
+        # Fewer than the cards known to have cleared, or more than could have: misread.
+        self.play('B', 1, 1000)
+        r1 = board(1, 17.5, 0)
+        both = {token(i): dict(result='cleared', points=20) for i in (1, 2)}
+        self.call(op='screen', board=r1, run=dict(id='B'), picks=[token(1), token(2)], results=both)
+        self.assertIn('winners', self.call(op='screen', board=r1, run=dict(id='B'), results={}, winners=1)['kept'])
+        nine = {token(i): dict(result='missed') for i in range(3, 10)}
+        self.call(op='screen', board=r1, run=dict(id='B'), results=nine)
+        self.assertIn('winners', self.call(op='screen', board=r1, run=dict(id='B'), results={}, winners=4)['kept'])
+        self.assertIsNone(self.rows("SELECT winners FROM run_rungs WHERE run='B'")[0]['winners'])
+        self.assertNotIn('winners', self.call(op='screen', board=r1, run=dict(id='B'), results={}, winners=3)['kept'])
+        self.assertEqual(self.rows("SELECT winners FROM run_rungs WHERE run='B'")[0]['winners'], 3)
+        # The runs export has it as the last column.
+        db = book.connect(self.path)
+        try:
+            out = io.StringIO()
+            book.export_runs(db, out)
+        finally:
+            db.close()
+        rows = list(csv.reader(io.StringIO(out.getvalue())))
+        self.assertEqual(rows[0][-1], 'winners')
+        self.assertEqual(sorted(r[-1] for r in rows[1:]), ['', '3', '5'])
 
     def test_a_later_round_passes_every_earlier_one(self):
         # 1.14.4 keeps a run whole when Lens never read a round's board: R4 passes R1 and R2 too.

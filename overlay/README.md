@@ -28,6 +28,8 @@ The list survives stopping Live, Reset and reloading the Lens window. Quitting L
 
 **Result screens that animate are read.** Lens drops a reading that a newer frame replaced while Vision read it. The WINNER card, ROUND N CLEARED and the end screens animate, so on Dec 19 every reading of them was replaced: no WINNER card was read and Game Over was read on 41 of 254 games. Lens now passes a replaced reading on when it is a result screen (never a board, a badge or a status), to the Runs list and the ladder book only. Pick cards whose sentence wraps onto two lines, or that show no sentence, are read too. ROUND N CLEARED tells the ladder book every pick so far cleared.
 
+**How many cleared.** A pick card that says **No other players cleared** marks every other card of the board missed. On a miss, **+N** beside **See who won** means N+3 cleared: the ladder book keeps the count even when See who won is not opened, and a list of that many marks the rest missed.
+
 **Free play.** A free-play CASHED OUT shows the multiplier as its payout (1.25X, 2X …) and a full win shows 100X WINNER. They count now, as a cash-out at the rung whose multiplier it is, or as all eight won. A multiplier that is not the rung's, or one under GAME OVER, never counts. The ladder book marks free-play runs (the free_play column of the runs export).
 
 **Runs stay whole.** A lost reply for the live round ends the run in the ladder book, and a board two or three rounds on, within 30 seconds a round, continues the open run rather than starting another (a round's board can go unread).

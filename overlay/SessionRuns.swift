@@ -987,6 +987,23 @@ enum GameScreens {
             line[key]=value
         }
         if !line.isEmpty {info["box"]=line}
+        // 1.14.4: how many cleared, from the card itself, so a board is not lost
+        // when See who won is never opened. "No other players cleared": nobody
+        // but this card's player (2 boards on Dec 19). On a miss, "+N" left of
+        // "See who won" is N more than the three faces shown: N+3 of the board
+        // cleared (152 of 152 Dec 19 misses followed by their list). With fewer
+        // than four there is no "+N", and then the card gives no count.
+        if read.contains(where:{ $0.text.lowercased().trimmingCharacters(in:CharacterSet(charactersIn:"!. "))=="no other players cleared" }) {
+            info["others"]=0
+        } else if verdict=="missed" {
+            let see=read.filter {$0.text.lowercased()=="see who won"}
+            let more=see.count==1 ? read.compactMap { b -> Int? in
+                guard abs(b.rect.midY-see[0].rect.midY)<0.03,b.rect.maxX<=see[0].rect.minX+0.005,
+                      let m=b.text.trimmingCharacters(in:.whitespaces).wholeMatch(of:#/\+([1-6])/#) else {return nil}
+                return Int(m.1)
+            }:[]
+            if more.count==1 {info["winners"]=more[0]+3}
+        }
         return info
     }
 

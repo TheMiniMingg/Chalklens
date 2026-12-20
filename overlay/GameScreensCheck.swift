@@ -88,6 +88,29 @@ import Foundation
         none(header.map {var b=$0;if ["Line to beat","19.5 pts"].contains(b["t"] as! String) {b["x"]=0.2};return b},"no room")
         print(failures==0 ? "PASS \(assertions) with the tip spot":"FAIL \(failures) of \(assertions) with the tip spot")
 
+        // 1.14.4: how many cleared, from the pick card. "+N" left of See who won on a
+        // miss is N+3; not on a WINNER card, not without See who won, not out of range.
+        func card(_ verdict:String,_ more:[[String:Any]]) -> [String:Any]? {
+            GameScreens.pick([["t":verdict,"x":0.358,"y":0.292,"w":0.29,"h":0.045],
+                              ["t":"Monta Ellis scored 16 points on","x":0.238,"y":0.761,"w":0.523,"h":0.019]]+more)
+        }
+        let see:[String:Any]=["t":"See who won","x":0.401,"y":0.82,"w":0.252,"h":0.017]
+        let plus={(n:String) -> [String:Any] in ["t":n,"x":0.306,"y":0.831,"w":0.043,"h":0.016]}
+        expect(card("MISSED",[see,plus("+2")])?["winners"] as? Int==5,"+2 on a miss")
+        expect(card("JUST MISSED",[see,plus("+6")])?["winners"] as? Int==9,"+6 on a miss")
+        for (verdict,more,why) in [("WINNER!",[see,plus("+2")],"on a WINNER card"),("MISSED",[plus("+2")],"no See who won"),
+                                   ("MISSED",[see,plus("+7")],"+7"),("MISSED",[see,plus("2")],"no plus"),
+                                   ("MISSED",[see,plus("+2").merging(["y":0.9]){$1}],"another row"),
+                                   ("MISSED",[see,plus("+2").merging(["x":0.6]){$1}],"right of See who won"),
+                                   ("MISSED",[see,see,plus("+2")],"two See who won"),("MISSED",[see],"no +N")] {
+            let got=card(verdict,more)
+            expect(got != nil && got?["winners"]==nil && got?["others"]==nil,why)
+        }
+        let none:[String:Any]=["t":"No other players cleared","x":0.141,"y":0.82,"w":0.436,"h":0.019]
+        expect(card("WINNER!",[none])?["others"] as? Int==0 && card("MISSED",[none])?["others"] as? Int==0,"No other players cleared")
+        expect(card("MISSED",[none])?["winners"]==nil,"no count beside it")
+        print(failures==0 ? "PASS \(assertions) with the cleared counts":"FAIL \(failures) of \(assertions) with the cleared counts")
+
         // End screens: each one that counts reaches the book once, with its payout.
         func tiles(_ title:String,_ won:String,_ payout:String) -> [[String:Any]] {
             [["t":title,"x":0.25,"y":0.198,"w":0.5,"h":0.051],["t":won,"x":0.135,"y":0.295,"w":0.118,"h":0.024],

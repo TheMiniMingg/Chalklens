@@ -624,14 +624,18 @@ window.Book=(()=>{
   }
   // Tell the book only what it has not heard for this board. A refusal is not
   // asked again: the same reading would be refused again.
-  function tell(s,picks,results){
+  // winners (1.14.4): how many of the board's cards cleared, as the game said it.
+  function tell(s,picks,results,winners=null){
     s.told??=new Map();
     const fresh={},news=picks.filter(t=>!s.told.has('pick:'+t));
     for(const [t,v] of Object.entries(results)){const j=JSON.stringify(v);if(s.told.get(t)!==j){fresh[t]=v;s.told.set(t,j);}}
     for(const t of news)s.told.set('pick:'+t,true);
-    if(!news.length&&!Object.keys(fresh).length)return;
+    const count=Number.isInteger(winners)&&!s.told.has('winners')?winners:null;
+    if(count!=null)s.told.set('winners',true);
+    if(!news.length&&!Object.keys(fresh).length&&count==null)return;
     const turn=s.turn=(s.turn||0)+1;
-    whenLinked(()=>ask({op:'screen',board:strip(s.board),run:{id:s.run=idNow(s.run)},need:s.need,picks:news,results:fresh}).then(reply=>{
+    whenLinked(()=>ask({op:'screen',board:strip(s.board),run:{id:s.run=idNow(s.run)},need:s.need,picks:news,results:fresh,
+      ...count!=null?{winners:count}:{}}).then(reply=>{
       if(reply.error||s.turn!==turn)return;
       hear(s,reply);
       for(const slot of ['live','board'])if(current(slot)===s)update(slot);
@@ -646,25 +650,35 @@ window.Book=(()=>{
     if(!s?.run)return;
     const b=s.board,over=p=>Number.isInteger(p)&&p>b.line;
     if(info.line!=null&&info.line!==b.line)return;
+    const w=()=>s.winners??={cleared:new Map(),strange:new Set(),count:null};
     if(info.kind==='pick'){
       const c=nameMatch(info.name,b.cards);
       if(!c||!Number.isInteger(info.points)||(info.verdict==='cleared')!==over(info.points))return;
-      const t=token(c);
-      tell(s,[t],{[t]:{result:info.verdict,points:info.points,date:info.date??null,matchup:info.matchup??null,box:info.box??null,from:'pick'}});
+      const t=token(c),results={[t]:{result:info.verdict,points:info.points,date:info.date??null,matchup:info.matchup??null,box:info.box??null,from:'pick'}};
+      // 1.14.4: how many cleared, from the card itself, so a board is not lost
+      // when See who won is never opened. "No other players cleared": every
+      // other card missed. "+N See who won" on a miss: N+3 cleared.
+      const count=info.others===0?(info.verdict==='cleared'?1:0):info.verdict==='missed'&&Number.isInteger(info.winners)?info.winners:null;
+      if(info.others===0)for(const o of b.cards)if(token(o)!==t)results[token(o)]={result:'missed',from:'pick'};
+      if(count!=null)w().count??=count;
+      tell(s,[t],{...allRead(s),...results},count);
     }else if(info.kind==='winners'&&info.round===b.round){
-      const w=s.winners??={cleared:new Map(),strange:new Set(),count:null};
-      if(Number.isInteger(info.count))w.count=info.count;
+      const list=w();
+      if(Number.isInteger(info.count))list.count=info.count;
       for(const p of info.players||[]){
         const c=nameMatch(p.name,b.cards);
-        if(!c||!over(p.points)){w.strange.add(p.name);continue;}
-        w.cleared.set(token(c),{result:'cleared',points:p.points,date:p.date??null,from:'winners'});
+        if(!c||!over(p.points)){list.strange.add(p.name);continue;}
+        list.cleared.set(token(c),{result:'cleared',points:p.points,date:p.date??null,from:'winners'});
       }
-      const results=Object.fromEntries(w.cleared);
-      // Once every winner is read, every other card of the board missed.
-      if(w.count!=null&&w.cleared.size===w.count&&!w.strange.size)
-        for(const c of b.cards)if(!w.cleared.has(token(c)))results[token(c)]={result:'missed',from:'winners'};
-      tell(s,[],results);
+      tell(s,[],{...allRead(s),...Object.fromEntries(list.cleared)},list.count);
     }
+  }
+  // Once every winner is read, every other card of the board missed.
+  function allRead(s){
+    const w=s.winners,results={};
+    if(w&&w.count!=null&&w.cleared.size===w.count&&!w.strange.size)
+      for(const c of s.board.cards)if(!w.cleared.has(token(c)))results[token(c)]={result:'missed',from:'winners'};
+    return results;
   }
   // ROUND N CLEARED (1.14.4): its ladder names every pick of the run so far,
   // and each of them cleared. A rung's names count when they fit exactly as

@@ -1,5 +1,5 @@
 {
-"note": "Dec 15 recordings and the Dec 19 End screens log (1.14.4), Vision boxes (balance removed). expect = what GameScreens (and, where given, the round-cleared and end-screen readers) must read. 1.14.4 also adds three board headers from that log, with the cash-out tip spot (tipSpot) left of the line to beat.",
+"note": "Dec 15 recordings and the Dec 19 End screens log (1.14.4), Vision boxes (balance removed). expect = what GameScreens (and, where given, the round-cleared and end-screen readers) must read. 1.14.4 also adds three board headers from that log, with the cash-out tip spot (tipSpot) left of the line to beat, and the two pick cards that say \"No other players cleared\" (others 0); a miss with \"+N\" beside See who won reads winners N+3.",
 "frames": [
 {
 "frame": "604032/01928",
@@ -3924,7 +3924,8 @@
 "name": "Karl-Anthony Towns",
 "points": 17,
 "round": 3,
-"verdict": "missed"
+"verdict": "missed",
+"winners": 6
 },
 "result": true,
 "summary": null,
@@ -4169,7 +4170,8 @@
 "name": "Shai Gilgeous-Alexander",
 "points": 18,
 "round": 4,
-"verdict": "missed"
+"verdict": "missed",
+"winners": 6
 },
 "result": true,
 "summary": null,
@@ -5409,7 +5411,8 @@
 "name": "Elton Brand",
 "points": 12,
 "round": 2,
-"verdict": "missed"
+"verdict": "missed",
+"winners": 5
 },
 "result": true,
 "summary": null,
@@ -6040,6 +6043,465 @@
 "ladder": [],
 "result": false,
 "tipSpot": null
+}
+},
+{
+"frame": "dec19/18:28:45 MISSED, \"No other players cleared\" (game 41 R7)",
+"boxes": [
+{
+"t": "Chalkboard",
+"x": 0.222,
+"y": 0.015,
+"w": 0.206,
+"h": 0.019
+},
+{
+"t": "=",
+"x": 0.098,
+"y": 0.103,
+"w": 0.043,
+"h": 0.025
+},
+{
+"t": "REWIND",
+"x": 0.314,
+"y": 0.099,
+"w": 0.344,
+"h": 0.033
+},
+{
+"t": "Round 7",
+"x": 0.794,
+"y": 0.093,
+"w": 0.108,
+"h": 0.015
+},
+{
+"t": "50X",
+"x": 0.791,
+"y": 0.115,
+"w": 0.079,
+"h": 0.022
+},
+{
+"t": "ОKС",
+"x": 0.084,
+"y": 0.218,
+"w": 0.079,
+"h": 0.023
+},
+{
+"t": "91",
+"x": 0.268,
+"y": 0.214,
+"w": 0.084,
+"h": 0.032
+},
+{
+"t": "Final",
+"x": 0.455,
+"y": 0.218,
+"w": 0.095,
+"h": 0.02
+},
+{
+"t": "124",
+"x": 0.623,
+"y": 0.214,
+"w": 0.133,
+"h": 0.032
+},
+{
+"t": "HOU",
+"x": 0.837,
+"y": 0.218,
+"w": 0.079,
+"h": 0.023
+},
+{
+"t": "MISSED",
+"x": 0.358,
+"y": 0.292,
+"w": 0.29,
+"h": 0.045
+},
+{
+"t": "Shai Gilgeous-Alexa...",
+"x": 0.214,
+"y": 0.566,
+"w": 0.424,
+"h": 0.025
+},
+{
+"t": "OKC vs HOU",
+"x": 0.211,
+"y": 0.594,
+"w": 0.16,
+"h": 0.015
+},
+{
+"t": "13",
+"x": 0.463,
+"y": 0.628,
+"w": 0.038,
+"h": 0.016
+},
+{
+"t": "27.5",
+"x": 0.707,
+"y": 0.568,
+"w": 0.088,
+"h": 0.022
+},
+{
+"t": "Points",
+"x": 0.713,
+"y": 0.596,
+"w": 0.081,
+"h": 0.013
+},
+{
+"t": "MIN",
+"x": 0.255,
+"y": 0.676,
+"w": 0.054,
+"h": 0.012
+},
+{
+"t": "27",
+"x": 0.263,
+"y": 0.695,
+"w": 0.041,
+"h": 0.016
+},
+{
+"t": "FG",
+"x": 0.407,
+"y": 0.676,
+"w": 0.041,
+"h": 0.013
+},
+{
+"t": "6/15",
+"x": 0.385,
+"y": 0.694,
+"w": 0.079,
+"h": 0.018
+},
+{
+"t": "ЗРТ",
+"x": 0.545,
+"y": 0.676,
+"w": 0.051,
+"h": 0.013
+},
+{
+"t": "1/6",
+"x": 0.547,
+"y": 0.695,
+"w": 0.051,
+"h": 0.016
+},
+{
+"t": "FT",
+"x": 0.699,
+"y": 0.676,
+"w": 0.035,
+"h": 0.013
+},
+{
+"t": "o/0",
+"x": 0.686,
+"y": 0.693,
+"w": 0.065,
+"h": 0.019
+},
+{
+"t": "October 22, 2021",
+"x": 0.374,
+"y": 0.748,
+"w": 0.252,
+"h": 0.019
+},
+{
+"t": "Shai Gilgeous-Alexander scored 13",
+"x": 0.252,
+"y": 0.779,
+"w": 0.493,
+"h": 0.018
+},
+{
+"t": "No other players cleared",
+"x": 0.141,
+"y": 0.82,
+"w": 0.436,
+"h": 0.019
+},
+{
+"t": "Players who cleared 27.5",
+"x": 0.141,
+"y": 0.844,
+"w": 0.36,
+"h": 0.017
+},
+{
+"t": "CONTINUE",
+"x": 0.401,
+"y": 0.933,
+"w": 0.195,
+"h": 0.023
+}
+],
+"expect": {
+"pick": {
+"box": {
+"3pt": "1/6",
+"fg": "6/15",
+"min": "27"
+},
+"date": "2021-10-22",
+"kind": "pick",
+"line": 27.5,
+"matchup": "OKC vs HOU",
+"name": "Shai Gilgeous-Alexander",
+"others": 0,
+"points": 13,
+"round": 7,
+"verdict": "missed"
+},
+"winners": null,
+"ladder": [],
+"result": true
+}
+},
+{
+"frame": "dec19/23:09:36 JUST MISSED, \"No other players cleared\" (game 219 R6)",
+"boxes": [
+{
+"t": "Chalkboard",
+"x": 0.222,
+"y": 0.014,
+"w": 0.204,
+"h": 0.02
+},
+{
+"t": "=",
+"x": 0.098,
+"y": 0.103,
+"w": 0.043,
+"h": 0.025
+},
+{
+"t": "REWIND",
+"x": 0.268,
+"y": 0.099,
+"w": 0.39,
+"h": 0.033
+},
+{
+"t": "Round 6",
+"x": 0.791,
+"y": 0.094,
+"w": 0.112,
+"h": 0.014
+},
+{
+"t": "20X",
+"x": 0.788,
+"y": 0.113,
+"w": 0.079,
+"h": 0.024
+},
+{
+"t": "SAC",
+"x": 0.089,
+"y": 0.218,
+"w": 0.07,
+"h": 0.022
+},
+{
+"t": "118",
+"x": 0.249,
+"y": 0.214,
+"w": 0.119,
+"h": 0.032
+},
+{
+"t": "Final",
+"x": 0.455,
+"y": 0.218,
+"w": 0.095,
+"h": 0.02
+},
+{
+"t": "101",
+"x": 0.626,
+"y": 0.214,
+"w": 0.127,
+"h": 0.032
+},
+{
+"t": "UTA",
+"x": 0.84,
+"y": 0.219,
+"w": 0.07,
+"h": 0.022
+},
+{
+"t": "JUST MISSED",
+"x": 0.263,
+"y": 0.292,
+"w": 0.474,
+"h": 0.044
+},
+{
+"t": "Zach LaVine",
+"x": 0.211,
+"y": 0.568,
+"w": 0.241,
+"h": 0.019
+},
+{
+"t": "SAC vs UTA",
+"x": 0.211,
+"y": 0.594,
+"w": 0.149,
+"h": 0.015
+},
+{
+"t": "22.5",
+"x": 0.704,
+"y": 0.568,
+"w": 0.09,
+"h": 0.022
+},
+{
+"t": "Points",
+"x": 0.713,
+"y": 0.596,
+"w": 0.079,
+"h": 0.013
+},
+{
+"t": "22",
+"x": 0.715,
+"y": 0.628,
+"w": 0.046,
+"h": 0.016
+},
+{
+"t": "FT",
+"x": 0.699,
+"y": 0.674,
+"w": 0.038,
+"h": 0.015
+},
+{
+"t": "0/0",
+"x": 0.683,
+"y": 0.692,
+"w": 0.068,
+"h": 0.023
+},
+{
+"t": "MIN",
+"x": 0.255,
+"y": 0.676,
+"w": 0.054,
+"h": 0.013
+},
+{
+"t": "38",
+"x": 0.26,
+"y": 0.695,
+"w": 0.046,
+"h": 0.016
+},
+{
+"t": "FG",
+"x": 0.407,
+"y": 0.676,
+"w": 0.041,
+"h": 0.013
+},
+{
+"t": "9/18",
+"x": 0.385,
+"y": 0.695,
+"w": 0.081,
+"h": 0.017
+},
+{
+"t": "ЗРТ",
+"x": 0.545,
+"y": 0.676,
+"w": 0.051,
+"h": 0.013
+},
+{
+"t": "4/8",
+"x": 0.545,
+"y": 0.695,
+"w": 0.057,
+"h": 0.017
+},
+{
+"t": "February 26, 2025",
+"x": 0.363,
+"y": 0.748,
+"w": 0.271,
+"h": 0.019
+},
+{
+"t": "Zach LaVine scored 22 points on",
+"x": 0.268,
+"y": 0.777,
+"w": 0.464,
+"h": 0.021
+},
+{
+"t": "No other players cleared",
+"x": 0.141,
+"y": 0.82,
+"w": 0.436,
+"h": 0.019
+},
+{
+"t": "Players who cleared 22.5",
+"x": 0.141,
+"y": 0.844,
+"w": 0.363,
+"h": 0.017
+},
+{
+"t": "CONTINUE ›",
+"x": 0.374,
+"y": 0.933,
+"w": 0.255,
+"h": 0.022
+}
+],
+"expect": {
+"pick": {
+"box": {
+"3pt": "4/8",
+"fg": "9/18",
+"ft": "0/0",
+"min": "38"
+},
+"date": "2025-02-26",
+"kind": "pick",
+"line": 22.5,
+"matchup": "SAC vs UTA",
+"name": "Zach LaVine",
+"others": 0,
+"points": 22,
+"round": 6,
+"verdict": "missed"
+},
+"winners": null,
+"ladder": [],
+"result": true
 }
 }
 ]
