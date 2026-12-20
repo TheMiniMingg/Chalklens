@@ -1,0 +1,20 @@
+{
+  "commit": "03cbdc3f35c5a4bcdac1bcb5164a20c0a700e169",
+  "files": {
+    "screen-frames.json": {
+      "from": "overlay/screen-frames.json",
+      "sha256": "9d69741dbfe078d19c16ed3dd265e7ad41197ba81f2992ac9d081cce199315bc",
+      "bytes": 66670
+    },
+    "badge-cases.json": {
+      "from": "overlay/badge-cases.json",
+      "sha256": "50e248ce3ce041ce963ca957202ac1c7ebfd1bcf90702dee68fb95cbe0e40d2b",
+      "bytes": 30349
+    },
+    "rank-cases.json": {
+      "from": "overlay/rank-cases.json",
+      "sha256": "a84bd5184f95ac22e102f55f49f90b56be1734f91cdfcfbcb15e8f0522e177a3",
+      "bytes": 1685
+    }
+  }
+}

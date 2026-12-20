@@ -122,17 +122,20 @@ overlay.follow({ hwnd, content, frameSize });  // place over the mirror window; 
                                // the foreground window is the mirror or one of ownWindows() (Mac: only while Chalkboard is in front)
 overlay.marks(marks, best);    // draw badges; best = LiveBoard.best (null in Open board)
 overlay.clear();               // on every changed or blank frame, before reading (Mac hides badges at once)
-overlay.hint(text | null);     // small status pill ('Waiting for cards', warnings)
-overlay.tipSpot(rect | null);  // from overlay.tipSpotOf(boxes) (port of GameScreens.tipSpot), normalized to content
+overlay.hint(text | null);     // status text ('Waiting for cards', warnings): kept in status().hint, not drawn on the
+                               // game (Mac live mode never draws it); create({drawHints: true}) draws the pill
+overlay.tipSpot(spot | null);  // spot = overlay.tipSpotOf(boxes) = {area, cover} (port of GameScreens.tipSpot, 03cbdc3),
+                               // normalized to content; null keeps the last spot (the header is pinned)
 overlay.cashTip(tip | null);   // {title<=40, detail<=60, round 2..8, line}; dropped when marks change line or clear
 overlay.flash(card);           // white ring blinks 3x on that card's badge
 overlay.emphasize(on);         // badgeEmphasis
 overlay.stop();
-require('../overlay').tipSpotOf(boxes) // rect | null
+overlay.status();              // {state: 'shown'|'background'|'minimized'|'hidden'|'gone'|'stopped', visible, bounds, hint, error?}
+require('../overlay').tipSpotOf(boxes) // {area: rect, cover: rect} | null; area = room right of the line, cover = "Next payout" + multiplier
 ```
 The overlay window is transparent, frameless, always on top, `setIgnoreMouseEvents(true)`,
 never takes focus, and is excluded from capture (`setContentProtection(true)`) so Lens never
-reads its own badges.
+reads its own badges. Rules, Mac differences and checks: `overlay/README.md`.
 
 ## Native (`windows/app/native.js`, lead)
 
