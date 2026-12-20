@@ -262,7 +262,17 @@ function routeActions() {
     });
 }
 
+// No spell checker, so no dictionary download: Electron on Windows and Linux
+// fetches a Hunspell dictionary from Google's CDN at start even with
+// spellcheck:false in every window (whole-app audit 2, S1). An empty language
+// list stops it, for every session: default, the capture page's, the Database's.
+function noSpellChecker(ses) {
+  try { ses.setSpellCheckerLanguages([]); } catch (e) { console.warn('Chalk Lens: spell checker:', e && e.message); }
+}
+app.on('session-created', noSpellChecker);
+
 app.whenReady().then(async () => {
+  noSpellChecker(require('electron').session.defaultSession);
   // No default menu: its Ctrl+R would reload the panel (live state lost) and
   // Ctrl+plus/minus/0 would zoom it on top of the panel's own text size.
   Menu.setApplicationMenu(null);
