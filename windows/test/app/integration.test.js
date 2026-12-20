@@ -7,7 +7,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { rules, LiveBoard } = require('../../reader');
+const { rules, LiveBoard, tidy } = require('../../reader');
+const Ladder = require('../../engine/vendor/ladder.cjs');
 const engines = require('../../engine');
 const present = require('../../overlay/present');
 const M = require('../../shared/mark');
@@ -50,4 +51,16 @@ test('real board without Typical: the star goes by H and is still drawn', { skip
   assert.equal(stars.length, 1);
   const top = shown.reduce((a, b) => (M.rankedH(b) > M.rankedH(a) ? b : a));
   assert.equal(stars[0].key, present.flashKey(top.card));
+});
+
+// ocr.read hands every consumer tidied boxes. The live loop sends rules.terms to
+// the panel, Open board sends the boxes (Ladder.context): both must pass the
+// schedule check, or the need line and cash-out tip are off on every board.
+test('real board: the payout schedule checks out in the live loop and in Open board', async () => {
+  const read = tidy(boxes);
+  assert.equal(Ladder.termsOK(1, rules.terms(read)), true, 'live: liveFrame terms');
+  const ctx = Ladder.context(Ladder.screenText(read));
+  assert.equal(ctx.round, 1);
+  assert.equal(ctx.changed, false, 'Open board: Ladder.context');
+  assert.equal(Ladder.pickIssue(1, Ladder.mergePicks([], rules.terms(read))), '', 'live: picks merged over frames');
 });

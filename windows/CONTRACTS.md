@@ -80,6 +80,9 @@ await ocr.ready;                                  // rejects with an Error the p
 ocr.isReady;                                      // true once ready resolved (sync check in the live loop)
 const boxes = await ocr.read(image);               // image = {width, height, data: Uint8Array, format: 'rgba'|'bgra'}; the reader picks its own zoom (2x per the reading test)
 const big = await ocr.read(image, { scale: 2 });   // Mac magnifiedRead: twice the reader's normal zoom
+// Boxes come back tidied (reader/tidy.js): each "Next payout" / "Cash out" label is followed by
+// the multiplier under it and dropped spaces are put back, as Vision reads them, so Reader.terms and
+// the panel's Ladder.context see labelled payouts. reader.tidy(boxes) is exported for tests and replays.
 ocr.close();
 
 reader.rules.round(boxes)        // {state:'known', number} | {state:'missing'} | {state:'ambiguous'}

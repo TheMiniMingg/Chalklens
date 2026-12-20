@@ -9,6 +9,7 @@ const { replay } = require('./replay');
 const frames = require('./frames');
 const crop = require('./crop');
 const { decodePng } = require('./png');
+const { tidy } = require('./tidy');
 
 module.exports = {
   createOcr,
@@ -20,4 +21,5 @@ module.exports = {
   frames,
   crop,
   decodePng,
+  tidy,
 };
