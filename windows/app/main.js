@@ -162,6 +162,11 @@ function startSession(pick) {
     console.warn('Chalk Lens: the captured frame is not the shape of the mirror window', JSON.stringify(note));
     if (e2e.trace) fs.appendFileSync(e2e.trace, JSON.stringify({ part: 'live', fn: 'placement', args: [note] }) + '\n');
   });
+  // Reads slower than about 2.5 s: the waiting line says so (PC reader audit S1).
+  session.on('slow', (slow, median) => {
+    console.warn(`Chalk Lens: reads ${slow ? 'slow' : 'back to normal'}, median ${Math.round(median)} ms`);
+    if (e2e.trace) fs.appendFileSync(e2e.trace, JSON.stringify({ part: 'live', fn: 'slow', args: [slow, Math.round(median)] }) + '\n');
+  });
   setDetails(true, true);
   besideMirror(pick);
   panel.setAlwaysOnTop(pinned);
@@ -257,7 +262,17 @@ function routeActions() {
     });
 }
 
+// No spell checker, so no dictionary download: Electron on Windows and Linux
+// fetches a Hunspell dictionary from Google's CDN at start even with
+// spellcheck:false in every window (whole-app audit 2, S1). An empty language
+// list stops it, for every session: default, the capture page's, the Database's.
+function noSpellChecker(ses) {
+  try { ses.setSpellCheckerLanguages([]); } catch (e) { console.warn('Chalk Lens: spell checker:', e && e.message); }
+}
+app.on('session-created', noSpellChecker);
+
 app.whenReady().then(async () => {
+  noSpellChecker(require('electron').session.defaultSession);
   // No default menu: its Ctrl+R would reload the panel (live state lost) and
   // Ctrl+plus/minus/0 would zoom it on top of the panel's own text size.
   Menu.setApplicationMenu(null);
