@@ -34,10 +34,10 @@ const ENGINE_DATA = path.join(WINDOWS, 'engine', 'data');
 
 // The Mac 1.14.4 build 29 (a1c2ffa) on the Mac, Chalk/ChalkLens-1.14.4/build, and
 // its share copy (ChalkLens-1.14.4-29-share.zip). Rebuilt byte for byte in the cloud.
-// Build 30 (fada535, the cash-out math fixes) and de1a6c6 (a tooltip) change no
-// export.py input, and their export gives these same files.
+// Build 30 (fada535, the cash-out math fixes) and its later commits (de1a6c6,
+// f668678) change no export.py input, and their export gives these same files.
 const MAC = {
-  commit: 'de1a6c6de5926a0493e34b2b7e14d26331251b5e',
+  commit: 'f6686788fb6ac75dcb6b061797a5c2cc9f008869',
   'overlay-data.json': '5447f81d47de10af270e0721c301c35a0b9c68111ca23f8a88ad42deb0c4a8f5',
   'history-index.json': '10d536eff63b7966e40ef154d30da71536f16682ff598598c4d7369c18185121',
   'era-points.json': '1170f7b1465566c160696ea74a4b4d4749dddd6c41a9e4eae98c3d66859d44aa',
