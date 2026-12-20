@@ -163,8 +163,29 @@ function startSession(pick) {
     if (e2e.trace) fs.appendFileSync(e2e.trace, JSON.stringify({ part: 'live', fn: 'placement', args: [note] }) + '\n');
   });
   setDetails(true, true);
+  besideMirror(pick);
   panel.setAlwaysOnTop(pinned);
   session.start(pick);
+}
+
+// A panel over the phone screen hides the badges under it (the overlay cuts
+// them out), so when a session starts with the panel over the mirror window,
+// the panel moves beside it: right if it fits on that screen, else left.
+function besideMirror(pick) {
+  if (!panel) return;
+  const hwnd = pick.hwnd ?? native.hwndOf(pick.sourceId);
+  const m = hwnd ? native.dipRect(hwnd) : null;
+  if (!m) return;
+  const b = panel.getBounds();
+  const overlaps = b.x < m.x + m.w && m.x < b.x + b.width && b.y < m.y + m.h && m.y < b.y + b.height;
+  if (!overlaps) return;
+  const area = screen.getDisplayMatching({ x: Math.round(m.x), y: Math.round(m.y), width: Math.round(m.w), height: Math.round(m.h) }).workArea;
+  const gap = 12;
+  const right = Math.round(m.x + m.w + gap), left = Math.round(m.x - gap - b.width);
+  const x = right + b.width <= area.x + area.width ? right : left >= area.x ? left : null;
+  if (x === null) return; // no room on either side: leave it where the user put it
+  const y = Math.min(Math.max(area.y, Math.round(m.y)), area.y + area.height - b.height);
+  panel.setBounds({ x, y: Math.max(area.y, y), width: b.width, height: b.height });
 }
 
 function stopSession() {
