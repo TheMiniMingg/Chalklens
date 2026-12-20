@@ -70,6 +70,82 @@ test('a read finished after a newer frame arrived is dropped', async () => {
   s.stop();
 });
 
+test('a read that outlasts clock-only frames still counts, and they are not re-read', async () => {
+  let release;
+  const gate = new Promise(r => { release = r; });
+  const w0 = world();
+  w0.ocr = { isReady: true, ready: Promise.resolve(), reads: [], async read(img) { this.reads.push(img.id); if (img.id === 'slow') await gate; return board(4, [img.id]); } };
+  const s = new LiveSession({ ...w0, capture: w0.capture.start });
+  s.start({ hwnd: 42, sourceId: 'window:42:0' });
+  w0.capture.frame('slow');
+  await tick(100);
+  w0.capture.frame('tick1', {}, { clockOnly: true });
+  w0.capture.frame('tick2', {}, { clockOnly: true });
+  release();
+  await tick(250);
+  const names = w0.host.calls.filter(c => c[0] === 'liveFrame' && c[1].length).map(c => c[1][0].card.name);
+  assert.deepEqual(names, ['slow']);
+  assert.deepEqual(w0.ocr.reads, ['slow'], 'the clock-only frames are not read again');
+  assert.deepEqual(w0.capture.clocks, [1], 'the clock of the read frame is masked');
+  assert.equal(w0.overlay.last('marks')[1].length, 1);
+  s.stop();
+});
+
+test('a read outlasted by a clock tick and then a real change is dropped', async () => {
+  let release;
+  const gate = new Promise(r => { release = r; });
+  const w0 = world();
+  w0.ocr = { isReady: true, ready: Promise.resolve(), reads: [], async read(img) { this.reads.push(img.id); if (img.id === 'slow') await gate; return board(4, [img.id]); } };
+  const s = new LiveSession({ ...w0, capture: w0.capture.start });
+  s.start({ hwnd: 42, sourceId: 'window:42:0' });
+  w0.capture.frame('slow');
+  await tick(100);
+  w0.capture.frame('tick', {}, { clockOnly: true });
+  w0.capture.frame('flip');
+  release();
+  await tick(250);
+  const names = w0.host.calls.filter(c => c[0] === 'liveFrame' && c[1].length).map(c => c[1][0].card.name);
+  assert.deepEqual(names, ['flip']);
+  s.stop();
+});
+
+test('without cap.current only the newest frame counts (Mac rule)', async () => {
+  let release;
+  const gate = new Promise(r => { release = r; });
+  const w0 = world();
+  w0.capture.withCurrent = false;
+  w0.ocr = { isReady: true, ready: Promise.resolve(), reads: [], async read(img) { this.reads.push(img.id); if (img.id === 'slow') await gate; return board(4, [img.id]); } };
+  const s = new LiveSession({ ...w0, capture: w0.capture.start });
+  s.start({ hwnd: 42, sourceId: 'window:42:0' });
+  w0.capture.frame('slow');
+  await tick(100);
+  w0.capture.frame('tick', {}, { clockOnly: true });
+  release();
+  await tick(250);
+  const names = w0.host.calls.filter(c => c[0] === 'liveFrame' && c[1].length).map(c => c[1][0].card.name);
+  assert.deepEqual(names, ['tick']);
+  s.stop();
+});
+
+test('a blank frame after a read stops it counting even if the board comes back', async () => {
+  let release;
+  const gate = new Promise(r => { release = r; });
+  const w0 = world();
+  w0.ocr = { isReady: true, ready: Promise.resolve(), reads: [], async read(img) { this.reads.push(img.id); if (img.id === 'slow') await gate; return board(4, [img.id]); } };
+  const s = new LiveSession({ ...w0, capture: w0.capture.start });
+  s.start({ hwnd: 42, sourceId: 'window:42:0' });
+  w0.capture.frame('slow');
+  await tick(100);
+  w0.capture.stamp++;
+  w0.capture.clockOnly.add(w0.capture.stamp); // even if the fake calls it clock-only
+  w0.capture.cb.onBlank(w0.capture.stamp);
+  release();
+  await tick(250);
+  const names = w0.host.calls.filter(c => c[0] === 'liveFrame' && c[1].length).map(c => c[1][0].card.name);
+  assert.deepEqual(names, []);
+  s.stop();
+});
+
 test('a board with no marks and the full-hint prompt is re-read at twice the scale', async () => {
   const { w, s } = session((img, opts) => (opts && opts.scale === 2 ? board(1, ['Z']) : board(1, [])));
   s.start({ hwnd: 42, sourceId: 'window:42:0' });

@@ -7,7 +7,9 @@
 //
 // deps: {ocr, rules, LiveBoard, engine, overlay, host, native, capture,
 //        tipSpotOf, timers?, readScale?}
-//   capture(source, callbacks) -> {stamp, setClock(boxes, token), stop()}
+//   capture(source, callbacks) -> {stamp, current(boxes, token), setClock(boxes, token), stop()}
+//   (current: the read's token is the newest, or every newer frame changed
+//   only inside the clock that read found; without it, only the newest counts)
 // events (on): 'status' (text), 'ended' (reason|null)
 const { EventEmitter } = require('node:events');
 const V = require('../shared/contracts');
@@ -25,6 +27,7 @@ class LiveSession extends EventEmitter {
     this.stopped = false;
     this.connection = 0;
     this.revision = 0;
+    this.resets = 0; // revisions that no newer frame of the same board explains
     this.latest = null;
     this.lastFrame = null;
     this.working = false;
@@ -78,6 +81,7 @@ class LiveSession extends EventEmitter {
     if (this.track) this.t.clearInterval(this.track);
     this.connection++;
     this.revision++;
+    this.resets++;
     this.latest = null;
     this.exposed = false;
     if (this.cap) { try { this.cap.stop(); } catch { /* already stopped */ } }
@@ -103,6 +107,7 @@ class LiveSession extends EventEmitter {
     if (this.lastPixel === null || now - this.lastPixel < MAX_GAP_MS) return;
     this.lastPixel = null;
     this.revision++;
+    this.resets++;
     this.latest = null;
     this.board.reset();
     this.clearMarks();
@@ -146,6 +151,7 @@ class LiveSession extends EventEmitter {
     if (frame) this.lastFrame = frame;
     this.clearMarks();
     if (frame === null) {
+      this.resets++;
       this.waitingForCards = false;
       this.report('Waiting for a readable frame from the mirror window.');
       this.board.reset();
@@ -184,23 +190,29 @@ class LiveSession extends EventEmitter {
     }
     const frame = this.latest;
     if (this.stopped || !frame) return;
-    const key = this.revision, link = this.connection, token = this.submitted;
+    const key = this.revision, base = this.resets, link = this.connection, token = this.submitted;
     this.latest = null;
     const current = () => !this.stopped && link === this.connection;
+    // Mac: a read counts only while its frame is the newest. A Windows read
+    // can outlast the 1 s clock tick, so it also counts when every newer
+    // frame changed only inside the clock it found (cap.current).
+    const fresh = boxes => current() && !!this.cap && base === this.resets &&
+      (typeof this.cap.current === 'function' ? this.cap.current(boxes, token)
+        : key === this.revision && token === this.cap.stamp);
     try {
       this.watch('Reading the cards timed out. Try again or open a screenshot in Open board.');
       const opts = this.d.readScale ? { scale: this.d.readScale } : undefined;
       const boxes = await ocr.read(frame.image, opts);
       if (!current()) return;
-      if (!this.cap || token !== this.cap.stamp || key !== this.revision) return;
+      if (!fresh(boxes)) return;
       this.cap.setClock(boxes, token);
       let marks = await this.score(boxes);
       let accepted = boxes;
       // A still board may never send a second frame: re-read the same pixels
       // once, larger, when the line or hints were missed.
-      if (marks.length === 0 && key === this.revision && rules.hint(boxes) === HINT_ALL) {
+      if (marks.length === 0 && fresh(boxes) && rules.hint(boxes) === HINT_ALL) {
         const big = await ocr.read(frame.image, { scale: 2 * (this.d.readScale || 1) }).catch(() => null);
-        if (big && key === this.revision && current()) {
+        if (big && fresh(boxes)) {
           accepted = rules.retryEvidence(boxes, big);
           if (this.cap) this.cap.setClock(accepted, token);
           marks = await this.score(big);
@@ -211,9 +223,11 @@ class LiveSession extends EventEmitter {
       if (this.latest === null && key !== this.revision) {
         this.watch('The mirror window stopped sending readable frames. Bring it to the front and reconnect.');
       }
-      if (key !== this.revision || !this.cap || this.cap.stamp !== token) return;
+      if (!fresh(accepted)) return;
       this.expireIfSilent();
-      if (key !== this.revision) return;
+      if (!fresh(accepted)) return;
+      // Newer frames that only moved the clock show this same board: no re-read.
+      if (this.latest && this.latest.token === this.cap.stamp) this.latest = null;
       if (!native.isWindow(this.hwnd)) { this.exit('The mirror window closed. Pick it again to reconnect.'); return; }
       marks = this.board.accept(marks, accepted);
       overlay.hint(null);
@@ -288,6 +302,7 @@ class LiveSession extends EventEmitter {
     if (this.stopped || !this.status) return;
     this.board.reset();
     this.revision++;
+    this.resets++;
     this.latest = null;
     this.clearMarks();
     this.d.overlay.cashTip(null);

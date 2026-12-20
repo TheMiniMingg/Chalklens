@@ -14,7 +14,9 @@ const banned = [
   [/\.(mp4|mov|m4v|webm)$/i, 'recording'],
   [/end[-_ ]?screens?[-_ ]?log|pick[-_ ]?log|runs?[-_ ]record/i, 'log or run record'],
   [/\.(swift|plist|command|dmg|app)$/i, 'Mac app file'],
-  [/(^|[\\/])league\.zip$/i, 'league.zip (data must be built into engine data)'],
+  // The league games (public NBA data, as in the Mac share copy) ship once, as
+  // engine data in resources/data; anywhere else it is a stray copy.
+  [/^(?!resources[\\/]data[\\/]league\.zip$).*(^|[\\/])league\.zip$/i, 'league.zip outside resources/data'],
   [/^(?!.*node_modules).*\.map$/i, 'source map of our code'],
   [/(^|[\\/])\.env|credentials|\.pem$/i, 'secret'],
 ];

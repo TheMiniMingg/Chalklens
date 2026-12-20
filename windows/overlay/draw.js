@@ -90,7 +90,7 @@
   // flashOn(key): whether the white ring of a blinking card shows on this tick.
   function drawScene(ctx, scene, W, H, { measure, family = FAMILY, flashOn = () => false } = {}) {
     measure = measure || measurer(ctx, family);
-    const placed = { badges: [], tip: null, hint: null };
+    const placed = { badges: [], tip: null, hint: null, cuts: 0 };
     ctx.clearRect(0, 0, W, H);
     if (scene.hint && !scene.badges.length) {
       const hint = L.hintLayout(scene.hint, W, H, measure);
@@ -153,6 +153,13 @@
         });
         placed.tip = { rect: tip.rect, lines: tip.lines.map(l => ({ text: l.text, size: l.font.size, role: l.role })) };
       }
+    }
+    // Lens's own windows over the phone screen: nothing is drawn on them.
+    placed.cuts = 0;
+    for (const c of scene.cuts || []) {
+      if (![c.x, c.y, c.w, c.h].every(Number.isFinite)) continue;
+      ctx.clearRect(c.x, c.y, c.w, c.h);
+      placed.cuts++;
     }
     return placed;
   }

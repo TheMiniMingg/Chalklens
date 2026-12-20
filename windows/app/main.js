@@ -5,7 +5,7 @@
 // besides Electron's own cache.
 const path = require('node:path');
 const fs = require('node:fs');
-const { app, BrowserWindow, ipcMain, dialog, clipboard, nativeImage, screen, desktopCapturer, shell } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, dialog, clipboard, nativeImage, screen, desktopCapturer, shell } = require('electron');
 const native = require('./native');
 const { PanelHost } = require('./host');
 const { LiveSession } = require('./live');
@@ -187,6 +187,9 @@ function routeActions() {
 }
 
 app.whenReady().then(async () => {
+  // No default menu: its Ctrl+R would reload the panel (live state lost) and
+  // Ctrl+plus/minus/0 would zoom it on top of the panel's own text size.
+  Menu.setApplicationMenu(null);
   if (readerPart.ok) {
     ocr = readerPart.value.createOcr({ modelsDir: path.join(resources, app.isPackaged ? 'models' : 'reader/models') });
     ocr.ready.catch(() => {});

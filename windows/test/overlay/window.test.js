@@ -22,9 +22,11 @@ const settle = () => new Promise(r => setImmediate(r));
 // A window that records what it is told; presented() acks like the renderer.
 function fakeHost() {
   const h = {
-    log: [], sent: [], bounds: null, shown: false, destroyed: false, drawn: [], presented: [],
+    log: [], sent: [], bounds: null, real: null, coverRects: [], shown: false, destroyed: false, drawn: [], presented: [],
     send(scene, seq) { h.sent.push({ scene, seq }); h.log.push(['send', seq, scene.badges.length]); },
-    setBounds(b) { h.bounds = { ...b }; h.log.push(['bounds', b.x, b.y, b.width, b.height]); },
+    setBounds(b) { h.bounds = { ...b }; h.real = { ...b }; h.log.push(['bounds', b.x, b.y, b.width, b.height]); },
+    getBounds: () => h.real && { ...h.real },
+    covers: () => h.coverRects,
     show() { h.shown = true; h.log.push(['show']); },
     hide() { h.shown = false; h.log.push(['hide']); },
     raise() { h.log.push(['raise']); },
@@ -202,8 +204,72 @@ test('the overlay is lifted when the mirror comes to the front (a mirror that is
   await r.tick(); await r.tick();
   assert.equal(raises(), first); // no lifting every tick
   r.fake.focus(PANEL); await r.tick();
+  assert.equal(raises(), first); // never over Lens's own windows
   r.fake.focus(MIRROR); await r.tick();
-  assert.equal(raises(), first + 2);
+  assert.equal(raises(), first + 1);
+});
+
+test('Lens windows above the mirror are cut out of the overlay (audit S1)', async () => {
+  const r = rig();
+  r.o.follow({ hwnd: MIRROR, ...FRAME }); // overlay at {300, 155, 600 x 1100}
+  r.o.marks([mark(1, 9, 12)], null);
+  r.o.tipSpot(spot);
+  r.o.cashTip(tip());
+  await settle();
+  assert.deepEqual(r.host.last().scene.cuts, []);
+  // The panel clicked, overlapping the right side of the phone screen.
+  r.host.coverRects = [{ x: 700.5, y: 100, width: 360, height: 700 }, { x: 2000, y: 0, width: 300, height: 300 }, { x: 0, y: 0, width: 5000, height: 5000, hwnd: MIRROR }];
+  r.fake.focus(PANEL);
+  await r.tick();
+  let s = r.host.last().scene;
+  assert.deepEqual(s.cuts, [{ x: 400, y: 0, w: 200, h: 645 }]); // whole px outward, off-screen one dropped
+  assert.equal(s.badges.length, 1);
+  assert.ok(s.tip, 'the tip is still drawn where the panel is not');
+  const sent = r.host.sent.length;
+  await r.tick(); await r.tick();
+  assert.equal(r.host.sent.length, sent, 'no resend while the cut is the same');
+  // The panel moves away, then the window hides: no cuts left behind.
+  r.host.coverRects = [{ x: 1000, y: 100, width: 360, height: 700 }];
+  await r.tick();
+  assert.deepEqual(r.host.last().scene.cuts, []);
+  r.host.coverRects = [{ x: 0, y: 0, width: 10000, height: 10000 }];
+  await r.tick();
+  assert.deepEqual(r.host.last().scene.cuts, [{ x: 0, y: 0, w: 600, h: 1100 }]);
+  r.fake.focus(OTHER);
+  await r.tick();
+  assert.deepEqual(r.host.last().scene.cuts, []);
+  // A broken covers() is no cut, not a crash.
+  r.fake.focus(PANEL);
+  r.host.covers = () => { throw new Error('gone'); };
+  await r.tick();
+  assert.equal(r.o.status().state, 'shown');
+  assert.deepEqual(r.host.last().scene.cuts, []);
+});
+
+test('a window resized by the system is put back, a few tries per placement (audit S2)', async () => {
+  const r = rig();
+  r.o.follow({ hwnd: MIRROR, ...FRAME });
+  await settle();
+  const want = { x: 300, y: 155, width: 600, height: 1100 };
+  const sets = () => r.host.log.filter(l => l[0] === 'bounds').length;
+  assert.equal(sets(), 1);
+  // A DPI change resizes the overlay 1.5x while the mirror stays put.
+  r.host.real = { x: 300, y: 155, width: 900, height: 1650 };
+  await r.tick();
+  assert.equal(sets(), 2);
+  assert.deepEqual(r.host.real, want);
+  // Rounding by a DIP is left alone.
+  r.host.real = { x: 301, y: 154, width: 600, height: 1101 };
+  await r.tick(); await r.tick();
+  assert.equal(sets(), 2);
+  // A window that keeps refusing gets 5 tries, then is left until the mirror moves.
+  r.host.setBounds = b => { r.host.bounds = { ...b }; r.host.log.push(['bounds']); };
+  r.host.real = { x: 0, y: 0, width: 10, height: 10 };
+  for (let i = 0; i < 20; i++) await r.tick();
+  assert.equal(sets(), 2 + 4); // one try was spent above
+  r.fake.update(MIRROR, { rect: { x: 310, y: 120, w: 600, h: 1135 } });
+  await r.tick();
+  assert.equal(sets(), 7);
 });
 
 test('a changed frame clears; the tip needs marks on its line and keeps the pinned spot', async () => {
@@ -272,6 +338,17 @@ test('bad marks are dropped with a status note; many calls in one turn send one 
   r.o.marks([mark(1, 9, 12)], { typical: 75, h: 750 });
   await settle();
   assert.equal(r.o.status().error, undefined);
+  // A best without typical is a board without Typical (audit L2); a bad one is reported.
+  const marks = [mark(1, 9, 12, { typical: undefined }), mark(2, 4, 12, { typical: undefined })];
+  r.o.emphasize(true);
+  r.o.marks(marks, { h: 750 });
+  await settle();
+  assert.equal(r.host.last().scene.badges.filter(b => b.star).length, 1);
+  assert.equal(r.o.status().error, undefined);
+  r.o.marks(marks, { typical: 'x', h: 750 });
+  await settle();
+  assert.match(r.o.status().error, /Ignored best/);
+  assert.equal(r.host.last().scene.badges.filter(b => b.star).length, 0);
   // A flash of a bad card is ignored; each good one blinks anew.
   r.o.flash({ name: 3 });
   r.o.flash(card(1));
