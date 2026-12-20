@@ -163,7 +163,12 @@ test('cash-out tip and blink only for the frame on screen', async () => {
   await tick(150);
   const ok = { title: 'Cash out $27.50', detail: 'Best 54% · needs 60%+', round: 4, line: 18.5, generation: 0 };
   s.cashTip(ok);
-  assert.deepEqual(w.overlay.last('cashTip')[1], { title: ok.title, detail: ok.detail, round: 4, line: 18.5 });
+  assert.deepEqual(w.overlay.last('cashTip')[1], { title: ok.title, detail: ok.detail, round: 4, line: 18.5, quiet: false });
+  // "Under the need" (Mac 1.14.4 build 30) keeps its quiet flag; only true counts.
+  s.cashTip({ ...ok, title: 'Under the need', quiet: true });
+  assert.equal(w.overlay.last('cashTip')[1].quiet, true);
+  s.cashTip({ ...ok, quiet: 'yes' });
+  assert.equal(w.overlay.last('cashTip')[1].quiet, false);
   s.cashTip({ ...ok, generation: 5 });
   assert.equal(w.overlay.last('cashTip')[1], null);
   s.cashTip({ ...ok, round: 3 });

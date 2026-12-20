@@ -334,7 +334,8 @@ function create({ native, ownWindows = null, host, drawHints = false, interval =
     },
     cashTip(tip) {
       if (stopped) return;
-      state = { ...state, tip: tip && !V.cashTip(tip) ? { title: tip.title, detail: tip.detail, round: tip.round, line: tip.line } : null };
+      // quiet: "Under the need" (Mac 1.14.4 build 30), drawn in the soft colours.
+      state = { ...state, tip: tip && !V.cashTip(tip) ? { title: tip.title, detail: tip.detail, round: tip.round, line: tip.line, quiet: tip.quiet === true } : null };
       push();
     },
     // The panel's click: this card's badge blinks (BadgeView.flash).

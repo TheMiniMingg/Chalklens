@@ -74,10 +74,11 @@
   }
   const within = (outer, r) => r.x >= outer.x && r.y >= outer.y && r.x + r.w <= outer.x + outer.w && r.y + r.h <= outer.y + outer.h;
 
-  // BadgeView.tipLayout (03cbdc3). Over the next payout, as big as it fits: the
+  // BadgeView.tipLayout (fada535). Over the next payout, as big as it fits: the
   // title up to 20 pt with the detail under it at about three quarters of that,
-  // else the title alone, else the title on two lines ("Cash out" over
-  // "$6.25"); first at 13 pt or more in that order, then down to 9 pt. The box
+  // else the title alone or on two lines ("Cash out" over "$6.25"), whichever
+  // fits the bigger title (alone first at the same size); first at 13 pt or
+  // more, then down to 9 pt. The box
   // always hides the whole label and multiplier, is centred on them and stays
   // inside the area. Without a spot: one 13 pt line on the top edge.
   // Returns {rect, lines:[{text, font, role:'title'|'detail'}]} or null.
@@ -91,13 +92,14 @@
       const area = points(spot.area), c = points(spot.cover);
       const detail = size => Math.max(9, Math.min(size - 2, roundAway(size * 1.5) / 2));
       const tries = [];
+      const cut = tip.title.lastIndexOf(' ');
       for (const sizes of [down(20, 13), down(12.5, 9)]) {
         for (const s of sizes) tries.push([line(tip.title, s, 'title'), line(tip.detail, detail(s), 'detail')]);
-        for (const s of sizes) tries.push([line(tip.title, s, 'title')]);
-        const cut = tip.title.lastIndexOf(' ');
-        if (cut >= 0) {
-          const first = tip.title.slice(0, cut), second = tip.title.slice(cut + 1);
-          for (const s of sizes) tries.push([line(first, s, 'title'), line(second, s, 'title')]);
+        // Mac build 30 (fada535): size by size, the title alone then on two
+        // lines, so "Cash out $250" on two lines at 19 pt wins over one at 13.
+        for (const s of sizes) {
+          tries.push([line(tip.title, s, 'title')]);
+          if (cut >= 0) tries.push([line(tip.title.slice(0, cut), s, 'title'), line(tip.title.slice(cut + 1), s, 'title')]);
         }
       }
       // The Mac keeps 4 pt beside and 3 pt above and below the next payout.

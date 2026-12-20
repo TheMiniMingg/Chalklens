@@ -3,7 +3,8 @@
 The badges and the cash-out tip drawn on the phone mirror window. A port of what Mac
 Lens 1.14.4 draws on Chalkboard (`overlay/Overlay.swift` BadgeLayout, BadgeView,
 the Overlay class; `overlay/SessionRuns.swift` GameScreens.tipSpot; branch
-`lens-1.14.4-capture` at **03cbdc3**, the final tip placement). The API is in
+`lens-1.14.4-capture` at **03cbdc3**, the final tip placement, and **fada535**,
+build 30: the quiet tip and the tip's size order). The API is in
 `../CONTRACTS.md` ("Overlay"). It records nothing and writes nothing to disk.
 
 | File | Runs in | What |
@@ -27,10 +28,12 @@ the Overlay class; `overlay/SessionRuns.swift` GameScreens.tipSpot; branch
   Few games: orange text. No rate: grey text. `emphasize(false)` turns ★/◆ off.
 - The panel's click (`flash(card)`): a white 3 pt ring blinks 3 times, 0.22 s steps.
 - The cash-out tip (R2-R8) over "Next payout" right of the line to beat: as big as fits,
-  title up to 20 pt with the detail under it, else the title, else the title on two
-  lines; always hides the whole label and multiplier and nothing else (not the pick
-  slot). It needs marks on the tip's line; another line or `clear()` takes it down.
-  Without a spot it goes on the top edge in one 13 pt line.
+  title up to 20 pt with the detail under it, else the title alone or on two lines,
+  whichever fits the bigger title (Mac build 30, fada535); always hides the whole label
+  and multiplier and nothing else (not the pick slot). It needs marks on the tip's line;
+  another line or `clear()` takes it down. Without a spot it goes on the top edge in one
+  13 pt line. A quiet tip (`quiet: true`, "Under the need") is drawn the same in the
+  soft colours: title `#e9dccb`, detail `#b8ad9f` (Mac tipSoft/tipDim), not amber.
 
 ## Where Windows differs from the Mac, and why
 

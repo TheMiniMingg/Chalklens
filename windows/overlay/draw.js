@@ -19,7 +19,9 @@
     fill: { star: '#ffd60a', near: rgb(0x17 / 255, 0x30 / 255, 0x34 / 255, 0.98), plain: rgb(0.057, 0.106, 0.088, 0.98) },
     ring: { teal: '#64d2e0', orange: '#ff9f0a' },
     flash: '#ffffff',
-    tip: { fill: '#30281f', edge: '#604b32', title: '#ffbf73', detail: '#e9dccb' },
+    // A quiet tip ("Under the need") has the soft colour for its title and
+    // the dim one for its detail (Mac tipSoft/tipDim, fada535).
+    tip: { fill: '#30281f', edge: '#604b32', title: '#ffbf73', detail: '#e9dccb', dim: '#b8ad9f' },
     hint: { fill: rgb(0.057, 0.106, 0.088, 0.96), text: rgb(0.75, 1, 0.57) },
   };
   // Segoe UI on Windows (Variable on 11), Inter where the tests run on Linux.
@@ -86,6 +88,8 @@
     ctx.fillText(layout.value, x + glyph, baseline);
   }
 
+  const tipColor = (role, quiet) => role === 'title' ? (quiet ? COLORS.tip.detail : COLORS.tip.title) : (quiet ? COLORS.tip.dim : COLORS.tip.detail);
+
   // Draws everything; returns what was placed (for tests and checks).
   // flashOn(key): whether the white ring of a blinking card shows on this tick.
   function drawScene(ctx, scene, W, H, { measure, family = FAMILY, flashOn = () => false } = {}) {
@@ -147,11 +151,11 @@
         tip.lines.forEach((l, i) => {
           const t = measure(l.text, l.font);
           setFont(ctx, l.font, family);
-          ctx.fillStyle = l.role === 'title' ? COLORS.tip.title : COLORS.tip.detail;
+          ctx.fillStyle = tipColor(l.role, scene.tip.quiet);
           ctx.fillText(l.text, L.roundAway(tip.rect.x + tip.rect.w / 2 - t.width / 2), y + t.ascent);
           y += heights[i];
         });
-        placed.tip = { rect: tip.rect, lines: tip.lines.map(l => ({ text: l.text, size: l.font.size, role: l.role })) };
+        placed.tip = { rect: tip.rect, quiet: !!scene.tip.quiet, lines: tip.lines.map(l => ({ text: l.text, size: l.font.size, role: l.role, color: tipColor(l.role, scene.tip.quiet) })) };
       }
     }
     // Lens's own windows over the phone screen: nothing is drawn on them.
@@ -169,5 +173,5 @@
   const FLASH_STEP_MS = 220, FLASH_STEPS = 6;
   const flashVisible = step => step < FLASH_STEPS && step % 2 === 0;
 
-  return { COLORS, FAMILY, LINE, cssFont, measurer, drawScene, FLASH_STEP_MS, FLASH_STEPS, flashVisible };
+  return { COLORS, FAMILY, LINE, cssFont, measurer, drawScene, tipColor, FLASH_STEP_MS, FLASH_STEPS, flashVisible };
 });

@@ -79,6 +79,22 @@ test('badgeRect: right edge on the card anchor, centred in the name-to-hints gap
 const spot = { area: { x: 0.598, y: 0.23, w: 0.392, h: 0.097 }, cover: { x: 0.729, y: 0.24, w: 0.212, h: 0.074 } };
 const tips = [['Cash out $6.25', 'Best 47% · needs 61%+'], ['Cash out $250', 'Best 22% · needs 70%+']];
 
+test('tipLayout (fada535): the title on two lines at a bigger size wins over one line at a smaller one', () => {
+  // A spot too narrow for "Cash out $250" on one line at 19 pt but tall enough
+  // for two: the Mac now takes two 19 pt lines (before: one line at 13 pt).
+  const W = 390, H = 738;
+  const tall = { area: { x: 0.6, y: 0.2, w: 0.3, h: 0.14 }, cover: { x: 0.65, y: 0.22, w: 0.2, h: 0.06 } };
+  const t = L.tipLayout({ title: 'Cash out $250', detail: 'Best 22% · needs 70%+' }, tall, W, H, measure);
+  const areaW = 0.3 * W;
+  const one = size => measure('Cash out $250', { size, weight: 700 }).width + 14 <= areaW;
+  const twoAt = t.lines.length === 2 && t.lines[1].role === 'title' ? t.lines[0].font.size : null;
+  assert.ok(twoAt, t.lines.map(l => l.text).join('|'));
+  assert.ok(!one(twoAt), 'one line would have fitted at the same size');
+  assert.ok(twoAt > 13, `two lines at ${twoAt} pt`);
+  // The old order (all one-line sizes first) would have chosen one line.
+  assert.ok(L.down(20, 13).some(one));
+});
+
 test('tipLayout: over the next payout, as big as fits, hiding all of it, inside its area', () => {
   const forms = {};
   for (const [W, H] of [[200, 378], [288, 545], [320, 606], [390, 738], [576, 1090]]) {

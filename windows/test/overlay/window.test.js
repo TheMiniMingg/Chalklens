@@ -296,7 +296,14 @@ test('a changed frame clears; the tip needs marks on its line and keeps the pinn
   r.o.cashTip(tip());
   await settle();
   let s = r.host.last().scene;
-  assert.deepEqual(s.tip, { title: 'Cash out $6.25', detail: 'Best 47% · needs 61%+' });
+  assert.deepEqual(s.tip, { title: 'Cash out $6.25', detail: 'Best 47% · needs 61%+', quiet: false });
+  r.o.cashTip(tip({ title: 'Under the need', detail: 'Best 59% · needs 62%+', quiet: true }));
+  await settle();
+  assert.deepEqual(r.host.last().scene.tip, { title: 'Under the need', detail: 'Best 59% · needs 62%+', quiet: true });
+  r.o.cashTip(tip({ quiet: 1 }));
+  await settle();
+  assert.equal(r.host.last().scene.tip.quiet, false);
+  r.o.cashTip(tip());
   assert.deepEqual(s.spot, spot);
   // A frame without a spot keeps the last one.
   r.o.tipSpot(null);

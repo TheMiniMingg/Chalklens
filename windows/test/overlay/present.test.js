@@ -118,7 +118,8 @@ test('the tip belongs to the board: no marks or another line, no tip; the hint o
   const marks = [mark(9, 12, { line: 18.5 }), { ...mark(5, 10, { line: 18.5 }), card: card(2) }];
   const tip = { title: 'Cash out $6.25', detail: 'Best 47% · needs 61%+', round: 3, line: 18.5 };
   const spot = { area: { x: 0.6, y: 0.23, w: 0.39, h: 0.1 }, cover: { x: 0.73, y: 0.24, w: 0.21, h: 0.07 } };
-  assert.deepEqual(P.scene({ marks, tip, spot }).tip, { title: tip.title, detail: tip.detail });
+  assert.deepEqual(P.scene({ marks, tip, spot }).tip, { title: tip.title, detail: tip.detail, quiet: false });
+  assert.equal(P.scene({ marks, tip: { ...tip, title: 'Under the need', quiet: true }, spot }).tip.quiet, true);
   assert.deepEqual(P.scene({ marks, tip, spot }).spot, spot);
   assert.equal(P.scene({ marks: [], tip, spot }).tip, null);
   assert.equal(P.scene({ marks, tip: { ...tip, line: 19.5 }, spot }).tip, null);
