@@ -1709,7 +1709,7 @@ test('the odds shown are kept with the board, once per change',async()=>{
   const p=panel();
   await ready(p);
   const [r1]=await played(p,1);
-  const odds=r1.map((c,i)=>({card:c,typical:0.5+i/100,h:0.6,est:null,w:null,w_games:null,n:12,over:7,mark:i===9?'top':''}));
+  const odds=r1.map((c,i)=>({card:c,typical:0.5+i/100,h:0.6,est:null,w:null,w_games:null,n:12,over:7,mark:i===9?'top':'',cushion:i-4.5}));
   const sent=()=>sql(p,'SELECT odds FROM rung_odds').map(r=>JSON.parse(r.odds));
   p.book.shown(odds,1,16.5,'Typical',0.33);await pump(p);
   p.book.shown(odds,1,16.5,'Typical',0.33);
@@ -1720,6 +1720,8 @@ test('the odds shown are kept with the board, once per change',async()=>{
   const [kept]=sent();
   assert.equal(kept.cards[token(r1[9])].mark,'top');
   assert.equal(kept.cards[token(r1[0])].typical,0.5);
+  // The tie-break line (1.14.2) is kept beside each card's odds.
+  assert.deepEqual(r1.map(c=>kept.cards[token(c)].cushion),[-4.5,-3.5,-2.5,-1.5,-0.5,0.5,1.5,2.5,3.5,4.5]);
   assert.equal(kept.both,0.33);
   // Another board's odds are never filed under this one.
   p.book.shown(odds,1,17.5,'Typical',0.33);

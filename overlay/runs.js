@@ -137,13 +137,16 @@
     }
     html+='<p><b>Ties at the top badge</b> · '+plural(t.boards||0,'board','boards')+' where two or more cards shared the top Typical. '+
       (t.boards?'You took the starred card '+share(t.star,t.star_shown)+', the higher H '+share(t.higher_h,t.h_differs)+
-        ', the higher PPG '+share(t.higher_ppg,t.ppg_differs)+' and the card further left '+share(t.left,t.boards)+
+        ', the higher PPG '+share(t.higher_ppg,t.ppg_differs)+
+        (t.cushion_differs?', the card usually further over the line '+share(t.higher_cushion,t.cushion_differs):'')+
+        ' and the card further left '+share(t.left,t.boards)+
         '. Those picks passed '+t.passed+' and failed '+t.failed+'.':'')+
       (r.below_top?' '+plural(r.below_top,'pick was','picks were')+' below the top badge.':'')+'</p>';
     const recent=(r.ties||[]).filter(e=>e.tied).slice(-8).reverse();
     if(recent.length)html+='<ol class="ties" aria-label="Recent ties">'+recent.map(e=>'<li><div><b>R'+e.round+'</b> · tied at '+e.top+'%<small>'+
       e.cards.filter(c=>c.typical===e.top).map(c=>(c.picked?'<b>':'')+esc(c.name)+' '+era(c.era)+(c.star?' ★':'')+
-        ' · H '+(c.h??'–')+' · '+c.ppg+' PPG · slot '+c.slot+(c.result?' · '+c.result:'')+(c.picked?'</b>':'')).join('<br>')+
+        ' · H '+(c.h??'–')+' · '+c.ppg+' PPG'+(c.cushion==null?'':' · '+(c.cushion>0?'+':'')+c.cushion+' vs line')+
+        ' · slot '+c.slot+(c.result?' · '+c.result:'')+(c.picked?'</b>':'')).join('<br>')+
       '</small></div></li>').join('')+'</ol>';
     return html+back;
   }

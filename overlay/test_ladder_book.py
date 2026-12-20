@@ -874,11 +874,17 @@ class GameScreensTest(unittest.TestCase):
 
     def test_odds_are_kept_beside_the_board(self):
         self.play('A', 1)
-        shown = dict(cards={token(2): dict(typical=0.6512, h=0.712, est=None, w=0.55, w_games=8.24, n=14, over=10, mark='top'),
-                            token(3): dict(typical=0.62, h=0.66, n=9, over=6, mark='near')}, metric='Typical', both=0.4)
+        shown = dict(cards={token(2): dict(typical=0.6512, h=0.712, est=None, w=0.55, w_games=8.24, n=14, over=10, mark='top', cushion=4.5),
+                            token(3): dict(typical=0.62, h=0.66, n=9, over=6, mark='near', cushion=-2),
+                            token(4): dict(typical=0.5, cushion=4.3), token(5): dict(typical=0.5, cushion=True),
+                            token(6): dict(typical=0.5, cushion=250), token(7): dict(typical=0.5, cushion='3')},
+                     metric='Typical', both=0.4)
         self.assertEqual(self.call(op='odds', board=board(1, 17.5), run=dict(id='A'), odds=shown), {})
         kept = json.loads(self.rows('SELECT odds FROM rung_odds')[0]['odds'])
-        self.assertEqual(kept['cards'][token(2)], dict(typical=0.6512, h=0.712, est=None, w=0.55, w_games=8.2, n=14, over=10, mark='top'))
+        self.assertEqual(kept['cards'][token(2)], dict(typical=0.6512, h=0.712, est=None, w=0.55, w_games=8.2, n=14, over=10, mark='top',
+                                                       cushion=4.5))
+        # The tie-break line is kept in half points; anything else is dropped.
+        self.assertEqual([kept['cards'][token(i)]['cushion'] for i in range(3, 8)], [-2.0, None, None, None, None])
         self.assertEqual((kept['metric'], kept['both']), ('Typical', 0.4))
         self.assertIn('error', self.call(op='odds', board=board(1, 18.5), run=dict(id='A'), odds=shown))
         # A corrected reading of the rung drops the odds of the misread one.
@@ -890,9 +896,9 @@ class GameScreensTest(unittest.TestCase):
     def test_the_player_log_counts_picks_by_player_and_era(self):
         # Two runs on the same two boards (R2 uses other players). Run A passes R1
         # and loses R2 on a tie it broke against the star; run B loses R1.
-        def odds(rnd, shift, typical, h, star=None):
-            return dict(cards={token(i, shift): dict(typical=typical.get(i, 0.4), h=h.get(i, 0.45), mark='top' if i == star else '')
-                               for i in range(10)}, metric='Typical', both=None)
+        def odds(rnd, shift, typical, h, star=None, cushion={}):
+            return dict(cards={token(i, shift): dict(typical=typical.get(i, 0.4), h=h.get(i, 0.45), mark='top' if i == star else '',
+                                                     cushion=cushion.get(i)) for i in range(10)}, metric='Typical', both=None)
         for run in ('A', 'B'):
             self.play(run, 1)
             self.call(op='odds', board=board(1, 17.5), run=dict(id=run), odds=odds(1, 0, {2: 0.7, 3: 0.6}, {}, 2))
@@ -900,7 +906,7 @@ class GameScreensTest(unittest.TestCase):
                   results={token(2): dict(result='cleared', points=26), token(3): dict(result='cleared', points=24)})
         self.call(op='sight', board=board(2, 18.5, 100), run=dict(id='A'))
         self.call(op='odds', board=board(2, 18.5, 100), run=dict(id='A'),
-                  odds=odds(2, 100, {4: 0.672, 5: 0.668}, {4: 0.6, 5: 0.75}, 5))
+                  odds=odds(2, 100, {4: 0.672, 5: 0.668}, {4: 0.6, 5: 0.75}, 5, {4: 1.5, 5: 3}))
         self.call(op='screen', board=board(2, 18.5, 100), run=dict(id='A'), picks=[token(4, 100)],
                   results={token(4, 100): dict(result='missed', points=12), token(5, 100): dict(result='cleared', points=25)})
         self.call(op='screen', board=board(1, 17.5), run=dict(id='B'), picks=[token(2), token(9)],
@@ -915,9 +921,13 @@ class GameScreensTest(unittest.TestCase):
         self.assertEqual(log['players'][0]['pid'], 203)
         self.assertEqual((who[305]['picked'], who[305]['failed'], who[305]['skipped']), (1, 1, 0))
         self.assertEqual((who[306]['skipped'], who[306]['skipped_cleared']), (1, 1))
-        # 67.2% and 66.8% both show 67% on the badge: a tie. You took P5 (left, lower PPG) over the starred P6.
+        # 67.2% and 66.8% both show 67% on the badge: a tie. You took P5 (left, lower PPG, usually 1.5 over
+        # the line) over the starred P6 (usually 3 over).
         self.assertEqual(log['tie_breaks'], dict(boards=1, star=0, star_shown=1, higher_h=0, h_differs=1, higher_ppg=0,
-                                                 ppg_differs=1, left=1, passed=0, failed=1))
+                                                 ppg_differs=1, higher_cushion=0, cushion_differs=1, left=1, passed=0, failed=1))
+        tie = next(e for e in log['ties'] if e['tied'])
+        self.assertEqual([(c['name'], c['cushion'], c['picked']) for c in tie['cards'] if c['typical'] == tie['top']],
+                         [('P5', 1.5, True), ('P6', 3.0, False)])
         # Run B's second R1 pick (P10, 40%) was below the top two badges.
         self.assertEqual(log['below_top'], 1)
         self.assertEqual((log['rungs'], log['rungs_with_odds']), (3, 3))

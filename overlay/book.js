@@ -688,7 +688,8 @@ window.Book=(()=>{
     if(cards.map(x=>token(x.card)).sort().join(',')!==mine)return;
     s.odds??={};
     for(const x of cards){
-      const v={typical:x.typical??null,h:x.h??null,est:x.est??null,w:x.w??null,w_games:x.w_games??null,n:x.n??null,over:x.over??null,mark:x.mark||''};
+      const v={typical:x.typical??null,h:x.h??null,est:x.est??null,w:x.w??null,w_games:x.w_games??null,n:x.n??null,over:x.over??null,mark:x.mark||'',
+        cushion:x.cushion??null};
       if(v.typical!=null||v.h!=null||!s.odds[token(x.card)])s.odds[token(x.card)]=v;
     }
     const value={cards:s.odds,metric:metric??null,both:both??null},text=JSON.stringify(value);

@@ -218,9 +218,9 @@ test('Picks by player shows each player and era from the ladder book, and how ti
   const reply={rungs:3,rungs_with_odds:3,below_top:1,players:[
     {pid:203,era:2020,name:'LeBron <James>',boards:2,picked:2,passed:1,failed:1,open:0,skipped:0,skipped_cleared:0,skipped_missed:0,typical:70},
     {pid:204,era:2005,name:'Fox',boards:2,picked:0,passed:0,failed:0,open:0,skipped:2,skipped_cleared:1,skipped_missed:0,typical:null}],
-    tie_breaks:{boards:1,star:0,star_shown:1,higher_h:0,h_differs:1,higher_ppg:0,ppg_differs:1,left:1,passed:0,failed:1},
-    ties:[{round:2,tied:true,top:67,need:1,cards:[{name:'P5',era:2015,slot:5,ppg:12,typical:67,h:60,star:false,picked:true,result:'missed'},
-      {name:'P6',era:2005,slot:6,ppg:14,typical:67,h:75,star:true,picked:false,result:'cleared'}]}]};
+    tie_breaks:{boards:1,star:0,star_shown:1,higher_h:0,h_differs:1,higher_ppg:0,ppg_differs:1,higher_cushion:0,cushion_differs:1,left:1,passed:0,failed:1},
+    ties:[{round:2,tied:true,top:67,need:1,cards:[{name:'P5',era:2015,slot:5,ppg:12,typical:67,h:60,star:false,cushion:1.5,picked:true,result:'missed'},
+      {name:'P6',era:2005,slot:6,ppg:14,typical:67,h:75,star:true,cushion:3,picked:false,result:'cleared'}]}]};
   let asked=0;
   w.Book={players:()=>{asked++;return Promise.resolve(reply);}};
   el('boardRuns').onclick();
@@ -231,9 +231,9 @@ test('Picks by player shows each player and era from the ladder book, and how ti
   assert.match(html,/LeBron &lt;James&gt; <small>2020–24<\/small><\/td><td>2<\/td><td>1<\/td><td>1<\/td><td>50%<\/td><td>2<\/td><td>0<\/td>/);
   assert.doesNotMatch(html,/<td>Fox/); // never picked: counted below the table
   assert.match(html,/1 other player was on your boards but never picked; they cleared 1 time when you passed them over/);
-  assert.match(html,/You took the starred card 0 of 1, the higher H 0 of 1, the higher PPG 0 of 1 and the card further left 1 of 1/);
+  assert.match(html,/You took the starred card 0 of 1, the higher H 0 of 1, the higher PPG 0 of 1, the card usually further over the line 0 of 1 and the card further left 1 of 1/);
   assert.match(html,/1 pick was below the top badge/);
-  assert.match(html,/<b>P5 2015–19 · H 60 · 12 PPG · slot 5 · missed<\/b><br>P6 2005–09 ★/);
+  assert.match(html,/<b>P5 2015–19 · H 60 · 12 PPG · \+1\.5 vs line · slot 5 · missed<\/b><br>P6 2005–09 ★ · H 75 · 14 PPG · \+3 vs line · slot 6/);
   // Live updates while it is open leave it alone; Back returns to the runs.
   w.sessionRuns({...example,revision:3},false,null);
   assert.match(el('runLog').innerHTML,/Picks by player<\/b>/);

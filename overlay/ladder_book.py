@@ -100,7 +100,8 @@ CREATE TABLE IF NOT EXISTS run_reads(
   PRIMARY KEY(run, round)
 );
 -- The odds the panel showed for each card of a run's board, as JSON
--- {"cards": {token: {"typical", "h", "est", "w", "w_games", "n", "over", "mark"}}, "metric", "both"}.
+-- {"cards": {token: {"typical", "h", "est", "w", "w_games", "n", "over", "mark", "cushion"}}, "metric", "both"}.
+-- cushion: the middle matching game's points minus the line, in half points (1.14.2 tie-break line).
 CREATE TABLE IF NOT EXISTS rung_odds(
   run TEXT NOT NULL, round INTEGER NOT NULL, key TEXT NOT NULL,
   odds TEXT NOT NULL,
@@ -732,6 +733,7 @@ def odds(db, raw, now):
         raise BookError('Check the odds.')
     chance = lambda v: round(float(v), 4) if isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v <= 1 else None
     count = lambda v: int(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v < 100000 else None
+    half = lambda v: float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and -200 <= v <= 200 and float(2 * v).is_integer() else None
     kept = {}
     for t, c in shown['cards'].items():
         if not isinstance(c, dict):
@@ -740,7 +742,7 @@ def odds(db, raw, now):
                        w=chance(c.get('w')), w_games=round(float(c['w_games']), 1) if isinstance(c.get('w_games'), (int, float)) and
                        not isinstance(c.get('w_games'), bool) and 0 <= c['w_games'] < 100000 else None,
                        n=count(c.get('n')), over=count(c.get('over')),
-                       mark=c.get('mark') if c.get('mark') in ('top', 'near') else '')
+                       mark=c.get('mark') if c.get('mark') in ('top', 'near') else '', cushion=half(c.get('cushion')))
     value = dict(cards=kept, metric=shown.get('metric') if shown.get('metric') in ('Typical', 'H', 'Est') else None,
                  both=chance(shown.get('both')))
     db.execute('INSERT OR REPLACE INTO rung_odds(run,round,key,odds,time) VALUES(?,?,?,?,?)',
@@ -902,7 +904,8 @@ def player_log(db):
     logged: how often the player was on a board you played, how often you picked
     them and how those picks did, and the winners you passed over (from See who
     won). Then every board where the top Typical badge was tied, or where a pick
-    was not among the top: which card you took, with its star, H, PPG and slot.
+    was not among the top: which card you took, with its star, H, PPG, slot and
+    tie-break line (cushion: the middle matching game's points minus the line).
 
     A pick's result comes from the pick card, See who won or what you typed; a
     rung passed with one pick also counts as that pick clearing."""
@@ -966,16 +969,18 @@ def player_log(db):
         tied = len(level) > need - len(sure)
         if not tied and not low:
             continue
+        slot = {c['token']: c['slot'] or 99 for c in board}  # the cards in badge order, then board order
         def card(t):
             c = next(c for c in board if c['token'] == t)
             v = rated[t]
             return dict(name=c['name'], era=c['era'], slot=c['slot'], ppg=c['ppg'], typical=badge[t],
-                        h=None if v.get('h') is None else round(v['h'] * 100, 1), star=v.get('mark') == 'top',
+                        h=None if v.get('h') is None else round(v['h'] * 100, 1), star=v.get('mark') == 'top', cushion=v.get('cushion'),
                         picked=t in picks, result=results.get((r['run'], r['key'], t)))
         ties.append(dict(run=r['run'], round=r['round'], time=r['time'], need=need, tied=tied, top=cut,
-                         cards=[card(t) for t in sorted(set(level) | set(sure) | set(low), key=lambda t: -badge[t])]))
-    # How the ties were broken: by the star (highest H on the tie), PPG or slot.
-    broke = dict(boards=0, star=0, star_shown=0, higher_h=0, h_differs=0, higher_ppg=0, ppg_differs=0, left=0, passed=0, failed=0)
+                         cards=[card(t) for t in sorted(set(level) | set(sure) | set(low), key=lambda t: (-badge[t], slot[t]))]))
+    # How the ties were broken: by the star (highest H on the tie), PPG, the tie-break line (cushion) or slot.
+    broke = dict(boards=0, star=0, star_shown=0, higher_h=0, h_differs=0, higher_ppg=0, ppg_differs=0,
+                 higher_cushion=0, cushion_differs=0, left=0, passed=0, failed=0)
     for e in ties:
         if not e['tied']:
             continue
@@ -990,7 +995,7 @@ def player_log(db):
             broke['star'] += any(c['star'] for c in took)
         best = lambda f: max((f(c) for c in left if f(c) is not None), default=None)
         mine = lambda f: min((f(c) for c in took if f(c) is not None), default=None)
-        for name, f in (('h', lambda c: c['h']), ('ppg', lambda c: c['ppg'])):
+        for name, f in (('h', lambda c: c['h']), ('ppg', lambda c: c['ppg']), ('cushion', lambda c: c.get('cushion'))):
             a, b = mine(f), best(f)
             if a is not None and b is not None and a != b:
                 broke[name + '_differs'] += 1

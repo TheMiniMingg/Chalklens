@@ -187,15 +187,18 @@ function render(confirmation=false) {
     $('manual').onclick=()=>edit();$('example').onclick=()=>{$('board').value='1';$('board').onchange({target:$('board')});};
     return;
   }
+  // A close call at the top: each card in the band says where its games land (1.14.2).
+  const close=closeCall(stars,items.map(x=>x.rates)),room=r=>r.exact?.n?cushion(r.games,line):null;
   if(compact){
-    $('rows').innerHTML=items.map(({card:c,i,result:r,mark,rates,checkPPG})=>{
+    $('rows').innerHTML=closeNote(close)+items.map(({card:c,i,result:r,mark,rates,checkPPG})=>{
       const n=r.exact?.n, small=n>0 && n<10;
       const typical=r.error||!r.weighted?null:headline(Realistic.rate(r.player,c,line,boardRound()),n);
       const label=r.error || typical || historical(r.exact,r.count);
       const tooltip=[c.name,C.eraLabel(c.era),[c.pace,c.defense,c.minutes].map(k=>k||'?').join(' / '),
         n?ratio(r.exact)+' cleared':'',label,ppgGap(r),smallNote(r.count)].filter(Boolean).join(' · ');
       return '<button class="quickCard" data-index="'+i+'"'+rankAttr(mark)+' title="'+esc(tooltip)+'">'+
-        marker(mark)+'<span class="quickPlayer"><span class="quickName">'+esc(c.name)+(window.Book?.tag(c,'board')||'')+'</span>'+pointsSD(c,r.player,ppgGap(r))+'</span>'+
+        marker(mark)+'<span class="quickPlayer"><span class="quickName">'+esc(c.name)+(window.Book?.tag(c,'board')||'')+'</span>'+pointsSD(c,r.player,ppgGap(r))+
+        cushionNote(room(r),line,mark,close)+'</span>'+
         (small?'<span class="dot" aria-label="Under ten matches"></span>':'')+
         '<span class="quickSide">'+
         (compare?'<small class="est '+(r.assessment?.small?'gold':'')+'">'+(checkPPG?'Check PPG':'Est '+pct(rates.Est))+'</small>':'')+
@@ -203,13 +206,13 @@ function render(confirmation=false) {
         (typical?'<small class="weighted realistic">'+esc(rawLine(r.exact,false))+'</small>':boardRealistic(c,r))+weightedRate(r.weighted)+'</span>'+
         '<span class="quickValue'+(r.error || small || extreme(r.exact)?' gold':'')+'"'+(typical?' title="'+esc(typicalTitle)+'"':'')+'>'+esc(label)+'</span></button>';
     }).join('');
-  } else $('rows').innerHTML='<div class="grid head"><span>#</span><span>Player · Era</span><span title="All games in the chosen era and sample">Overall</span><span title="Games matching all three hints">Matched</span></div>'+
+  } else $('rows').innerHTML=closeNote(close)+'<div class="grid head"><span>#</span><span>Player · Era</span><span title="All games in the chosen era and sample">Overall</span><span title="Games matching all three hints">Matched</span></div>'+
     items.map(({card:c,i,result:r,mark,rates,checkPPG})=>{
       const x=r.exact, small=x?.n>0 && x.n<10;
       const hints=[c.pace,c.defense,c.minutes].map(k=>esc(k||'?')).join('<span class="sep">/</span>');
       const ppg=c.ppg==null?'':'<span class="ppg">'+num(c.ppg)+' PPG &nbsp;·</span>', few=tooFew(r.count);
       return '<button class="grid card" data-index="'+i+'"'+rankAttr(mark)+' title="'+esc(c.name)+' · '+C.eraLabel(c.era)+' · '+[c.pace,c.defense,c.minutes].map(k=>esc(k||'?')).join(' / ')+' · Pace / Defense / Minutes">'+
-        marker(mark)+'<span class="slot">'+(i+1)+'</span><span class="player"><span class="titleline"><span class="name">'+esc(c.name)+(window.Book?.tag(c,'board')||'')+'</span><span class="years">'+C.eraLabel(c.era)+'</span>'+(compare?'<b class="est '+(r.assessment?.small?'gold':'')+'">'+(checkPPG?'Check PPG':'Est '+pct(rates.Est))+'</b>':'')+'</span><span class="meta">'+ppg+hints+'</span>'+pointsSD(c,r.player,ppgGap(r))+'</span>'+
+        marker(mark)+'<span class="slot">'+(i+1)+'</span><span class="player"><span class="titleline"><span class="name">'+esc(c.name)+(window.Book?.tag(c,'board')||'')+'</span><span class="years">'+C.eraLabel(c.era)+'</span>'+(compare?'<b class="est '+(r.assessment?.small?'gold':'')+'">'+(checkPPG?'Check PPG':'Est '+pct(rates.Est))+'</b>':'')+'</span><span class="meta">'+ppg+hints+'</span>'+pointsSD(c,r.player,ppgGap(r))+cushionNote(room(r),line,mark,close)+'</span>'+
         (!x?'<span class="error">'+esc(r.error)+'</span>':
           '<span class="numeric"><strong>'+(few?ratio(r.base):pct(r.base.rate))+'</strong><small>'+(few?'':ratio(r.base))+'</small></span>'+
           '<span class="numeric rate'+(small||few||extreme(x)?' gold':'')+'"><strong>'+(x.n&&few?ratio(x):pct(x.rate))+'</strong><small>'+(!x.n?'No match':few?'':ratio(x))+'</small>'+boardRealistic(c,r)+weightedRate(r.weighted)+'</span>')+
@@ -277,6 +280,42 @@ function pointsSD(card,player,note='') {
   return '<span class="pointsSD" title="'+esc(context)+'">'+(note?'<b class="gold">'+esc(note)+'</b> · ':'')+
     (p?.small?'<b class="gold">Small sample · '+gameCount(p.n)+'</b> · ':'')+'<b>Pts SD '+sd+'</b>'+
     (sample?' <span>· '+sample+'</span>':'')+'</span>';
+}
+// The tie-break line (1.14.2). On a close call, two or more cards marked ★ or ◆,
+// each of them says how far its matching games (the same ones behind over/n)
+// usually land from the line, and how many games that is: the middle game's
+// points minus the line. Display only: no badge, mark or odds use it.
+function cushion(games,line){
+  if(!games?.length||!C.validLine(line))return null;
+  const m=games.map(g=>g.points-line).sort((a,b)=>a-b),k=m.length>>1;
+  return {margin:m.length%2?m[k]:(m[k-1]+m[k])/2,n:m.length};
+}
+const pointsText=v=>Number.isInteger(v)?String(v):v.toFixed(1);
+const marked=m=>m==='top'||m==='near';
+// The cards in the band at the top, or null when there is no close call.
+function closeCall(stars,rates){
+  const band=(stars?.marks||[]).map((m,i)=>marked(m)?i:-1).filter(i=>i>=0);
+  if(band.length<2)return null;
+  const value=i=>stars.metric==='Typical'?Ladder.whole(rates[i].Typical):Number((100*rates[i][stars.metric]).toFixed(1));
+  const top=Math.max(...band.map(value));
+  return {band:band.length,tied:band.filter(i=>value(i)===top).length,top,metric:stars.metric};
+}
+function closeNote(close){
+  if(!close)return '';
+  const at=pointsText(close.top)+'%'+(close.metric==='Typical'?'':' '+close.metric),within=(close.metric==='Typical'?2:5)+'%';
+  const text=close.tied>1?'Tie: '+close.tied+' cards at '+at+(close.tied<close.band?', '+(close.band-close.tied)+' more within '+within:''):
+    'Close call: '+close.band+' cards within '+within+' of the top';
+  return '<div class="closeCall" title="Tie-break help only. It does not change the badges, the star or the odds.">'+
+    '<b>'+esc(text)+'.</b> Under each: how far its matching games usually land from the line.</div>';
+}
+function cushionNote(cu,line,mark,close){
+  if(!close||!marked(mark)||!cu)return '';
+  const side=cu.margin>0?'over':'under';
+  const text=cu.margin===0?'On the line':(cu.margin>0?'+':'')+pointsText(Math.abs(cu.margin))+' '+side+' line';
+  const title='The middle of this card’s '+gameCount(cu.n)+' that match all three hints scored '+pointsText(line+cu.margin)+
+    ' against a line of '+pointsText(line)+': half of them scored more, half less. A tie-break hint only: it has not been '+
+    'shown to pick better cards, and it does not change the badge, the star or the odds.';
+  return '<span class="cushion '+(cu.margin>0?'over':'under')+'" title="'+esc(title)+'"><b>'+esc(text)+'</b> · '+gameCount(cu.n)+'</span>';
 }
 const playerOf=c=>C.findPlayer(roster,c.name,c.era)||C.findPlayer(extraHistory,c.name,c.era);
 function liveSD(c,row) {
@@ -435,6 +474,7 @@ function how() {
     '<h3>Matched rate</h3><p>Count games strictly over the line and divide by all games matching the player, era, pace, opponent defense and minutes. Ties stay in the denominator. Regular-season games of 5+ minutes are included by default, the same games the cards average. Overall ignores the three hints. Orange flags fewer than 10 matches or all or no clears. A dash means no rate. The median counts each rated card once, including zero clears. Unrated cards are excluded and sorted last. Omit one season at a time to see how much the sample changes. These ranges measure sensitivity only. Choose Est in Sort to display the experimental comparison.</p>'+
     '<h3>Weighted rate · W</h3><p>The pace and defense figures behind the cards differ a little from ours, so a game close to a cutoff may have printed the other hint. W counts every game in the card’s minutes band by how likely it is to have printed both hints. “23.5 g” says how many full matches those weights are worth. Under 10 is orange. W never sets the star or the order.</p>'+
     '<h3>Typical this round</h3><p>Once a round is known, a card with 5+ matched games shows Typical, in whole percent, on its badge and as its headline. It is the matched rate adjusted for this round: the hints can differ from ours by a band, and the game seems to deal cards near a target for each round. The raw match rate (H, with one decimal) sits below it. The ★ and the yellow outline go to the best Typical, ties broken by H; ◆ and teal mark cards within 2 points. Without a round, the star follows H as before. Fewer than 5 games show the count and are never starred. On round 1 the panel also shows the chance that the two top cards both clear. The order and the one-step comparison still use H. Provisional.</p>'+
+    '<h3>Close calls</h3><p>When two or more cards share the ★ and ◆ band, a note above the list says so, and each of those cards gets one more line, such as “+4.5 over line · 22 games”. It takes the same matching games as the over/n count and gives the middle game’s points minus the line: half of the games scored more. Use it to choose between cards that are this close. It is a tie-break hint, not proven to pick better, and it changes no badge, mark or odds. The ladder book keeps it with the odds, and Runs › Picks by player counts how often you took the card with more room.</p>'+
     '<h3>Small samples</h3><p>Players with fewer than 20 games of 5+ minutes in the era are flagged. Under 5, Est and W are withheld and H shows only its fraction.</p>'+
     '<h3>What the hints mean</h3><p>We interpret 2015–2020 as the 2015–16 through 2019–20 seasons. Pace uses estimated possessions per 48 minutes. Defense uses the opponent’s regular-season defensive rating, NBA.com’s own for 2020–25 and our estimate before that. Med defense maps to Avg. Minutes are actual playing time. The experimental estimate (Est) combines the player’s average in the same minutes band with shooting and clears from the exact matches. These retrospective comparisons may include the hidden game and later games. A unique revealed date limits the detail view to completed seasons before the target season and drops card PPG. The board keeps its full-era history.</p>'+
     '<div class="warning">The app’s eligible games and draw weights are unknown. Of 279 revealed cards, minutes agreed on 279, pace on 203, defense on 263 and all three on 191. Historical frequencies can differ from draw odds.</div>'+
@@ -904,7 +944,7 @@ function safeLive(row){
   }
   // W, the games behind the player and the PPG check come from the same reading here.
   if(!expected.exact)return row;
-  const extra={weighted:expected.weighted,count:expected.count,ppg:expected.ppg};
+  const extra={weighted:expected.weighted,count:expected.count,ppg:expected.ppg,cushion:cushion(expected.games,row.line)};
   return row.n&&['check','missing'].includes(expected.ppg.state)?{...row,...extra,checkPPG:true}:{...row,...extra};
 }
 const idlePrompt='Show the line, name, years and all hints';
@@ -1042,19 +1082,22 @@ function renderLive(confirmation=false,marksOnly=false){
   if(liveRound&&!liveBlocked&&liveCards.length===10&&window.Book?.shown){
     const top=bothTop();
     window.Book.shown(liveCards.map((r,i)=>({card:r.card,typical:items[i].rates.Typical??null,h:items[i].rates.H??null,
-      est:items[i].rates.Est??null,w:r.weighted?.rate??null,w_games:r.weighted?.n??null,n:r.n,over:r.over,mark:stars?.marks?.[i]||''})),
+      est:items[i].rates.Est??null,w:r.weighted?.rate??null,w_games:r.weighted?.n??null,n:r.n,over:r.over,mark:stars?.marks?.[i]||'',
+      cushion:recent.has(liveID(r.card))&&r.n?r.cushion?.margin??null:null})),
       liveRound,liveLine,stars?.metric??null,top?top[0].typical*top[1].typical:null);
   }
   if(!marksOnly)showScenario(true,ranking,items,liveBlocked,stars);
   showCash();
-  $('liveRows').innerHTML=liveCards.map(({card:c,over,n,rate,reason,estimate,small,checkPPG,weighted,count},i)=>{
+  const close=closeCall(stars,items.map(item=>item.rates));
+  $('liveRows').innerHTML=closeNote(close)+liveCards.map(({card:c,over,n,rate,reason,estimate,small,checkPPG,weighted,count,cushion:cu},i)=>{
     if(!recent.has(liveID(c))){n=0;reason='Rescan';weighted=null;}
     const few=tooFew(count);
     const typical=weighted?headline(Realistic.rate(playerOf(c),c,liveLine,liveRound),n):null;
     const kept=keptPPG(c).ppg;
     return '<div class="liveRow"'+rankAttr(stars.marks[i])+'><div><b>'+marker(stars.marks[i])+esc(c.name)+(window.Book?.tag(c,'live')||'')+
       (rescanning(liveID(c))?'<span class="rescanTag">rescanning</span>':'')+'</b><small>'+C.eraLabel(c.era)+' · '+(!recent.has(liveID(c))?'Prior read':checkPPG||c.ppg==null?'Check PPG'+(kept==null?'':' ('+num(kept)+' read)'):num(c.ppg)+' PPG')+' · '+
-    '<span class="hints">'+[c.pace,c.defense,c.minutes].map(esc).join('/')+'</span></small>'+liveSD(c,liveCards[i])+'</div>'+
+    '<span class="hints">'+[c.pace,c.defense,c.minutes].map(esc).join('/')+'</span></small>'+liveSD(c,liveCards[i])+
+    (recent.has(liveID(c))?cushionNote(cu,liveLine,stars.marks[i],close):'')+'</div>'+
     '<div class="'+(n<10||few||extreme({n,over})?'gold':'teal')+'"><b'+(typical?' class="typical" title="'+esc(typicalTitle)+'"':'')+'>'+
     (typical||(n?historical({n,over,rate},count):esc(reason||'Check card')))+
     // The raw match rate on its own line and the count (with Est when compared) below,

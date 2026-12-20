@@ -227,6 +227,53 @@ function connected(board=3){
   return p;
 }
 const times=(n,f)=>{for(let i=0;i<n;i++)f(i);};
+test('a close call at the top gives each card in the band its tie-break line, saved with the odds',()=>{
+  const {roster}=Chalk.prepare(require('../build/overlay-data.json'));
+  // The middle matching game's points minus the line, worked out here on its own.
+  const middle=card=>{
+    const pts=Chalk.analyze(roster,card,15.5).games.map(g=>g.points).sort((a,b)=>a-b),k=pts.length>>1;
+    return {margin:(pts.length%2?pts[k]:(pts[k-1]+pts[k])/2)-15.5,n:pts.length};
+  };
+  const said=({margin,n})=>(margin===0?'On the line':(margin>0?'+':'')+String(Math.abs(margin))+' '+(margin>0?'over':'under')+' line')+
+    ' · '+n+' games';
+  for(const b of [1,2,3]){
+    const p=connected(b),shown=[];
+    p.window.Book=new Proxy({shown:cards=>shown.push(cards)},{get:(t,k)=>t[k]??(()=>'')});
+    p.frame();
+    const html=p.html(),rows=html.split('<div class="liveRow"').slice(1);
+    const band=rows.filter(r=>/^ data-rank="(top|near)"/.test(r));
+    assert.ok(band.length>=2,'board '+b+' has a close call');
+    assert.match(html,new RegExp('^<div class="closeCall"[^>]*><b>(Close call: '+band.length+' cards within 2% of the top|Tie: [0-9]+ cards at [0-9]+%[^<]*)\\.</b>'));
+    assert.equal(html.match(/class="closeCall"/g).length,1);
+    for(const row of rows){
+      const r=p.rows.find(r=>row.includes(r.card.name));
+      const line=row.match(/class="cushion (over|under)" title="([^"]*)"><b>([^<]*)<\/b> · ([^<]*)<\/span>/);
+      if(!band.includes(row)){assert.equal(line,null);continue;}
+      const want=middle(r.card);
+      assert.equal(line[3]+' · '+line[4],said(want));
+      assert.equal(line[1],want.margin>0?'over':'under');
+      assert.match(line[2],/not change the badge, the star or the odds/);
+    }
+    // The odds saved with the board carry it for every rated card, shown or not.
+    const last=shown.at(-1);
+    assert.equal(last.length,10);
+    for(const x of last)assert.equal(x.cushion,middle(x.card).margin);
+    // With one rated card left there is no close call: no note, no lines.
+    const other=r=>Chalk.bands.pace.find(v=>v!==r.card.pace);
+    p.frame(Object.fromEntries(p.rows.slice(1).map((r,i)=>[i+1,{...r,card:{...r.card,pace:other(r)}}])));
+    assert.equal((p.html().match(/data-rank=/g)||[]).length,1);
+    assert.doesNotMatch(p.html(),/closeCall|class="cushion/);
+  }
+  // The note's words for a tie.
+  const p=panel(false);
+  assert.match(p.run("closeNote({band:2,tied:2,top:67,metric:'Typical'})"),/<b>Tie: 2 cards at 67%\.<\/b>/);
+  assert.match(p.run("closeNote({band:3,tied:2,top:67,metric:'Typical'})"),/<b>Tie: 2 cards at 67%, 1 more within 2%\.<\/b>/);
+  assert.match(p.run("closeNote({band:2,tied:1,top:71.2,metric:'H'})"),/<b>Close call: 2 cards within 5% of the top\.<\/b>/);
+  assert.equal(p.run('closeNote(null)'),'');
+  assert.equal(p.run("cushion([{points:20},{points:16}],17.5)").margin,0.5);
+  assert.equal(p.run("cushion([{points:12},{points:16},{points:30}],17.5)").margin,-1.5);
+  assert.equal(p.run("cushion([],17.5)"),null);
+});
 test('one unreadable frame changes nothing, a lasting one shows one steady note',()=>{
   const p=connected(),clean=p.html(),title=p.title(),note=/ · 1 card unreadable · rescanning/g;
   assert.match(title,/^10 \/ 10 seen.*10 rated · R1$/);
