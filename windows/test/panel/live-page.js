@@ -126,6 +126,20 @@ async function openPanel(browser, file, { width = 334, height = 900, ladder = nu
       await page.evaluate(ev => { const r = document.getElementById(ev ? 'tipEV' : 'tipSafe'); r.click(); }, ev);
       await frame(); await serve();
     },
+    // The live Math sheet ("Math and limits" under Needs): its text, then closed.
+    async mathSheet() {
+      const text = await page.evaluate(() => {
+        const b = document.getElementById('liveMath');
+        if (!b || !b.onclick || b.getClientRects().length === 0) return null;
+        b.click();
+        const sheet = document.querySelector('dialog[open]');
+        const t = sheet ? sheet.innerText : null;
+        sheet?.close();
+        return t;
+      });
+      await frame();
+      return text;
+    },
     close: () => context.close(),
   };
   return api;

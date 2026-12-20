@@ -110,7 +110,9 @@ async function testFrames() {
   const picks = data.candidates.filter(c => c.era === 2010 && !inRoster.has(c.id + '/' + c.era)).slice(0, 10);
   const boards = [{ round: 1, line: example.line, cards: example.cards },
     { round: 4, line: 15.5, cards: picks.map((c, i) => ({ name: c.name, pid: c.id, era: c.era, ppg: 14 + i,
-      pace: ['Slow', 'Med', 'Fast'][i % 3], defense: ['Weak', 'Avg', 'Elite'][i % 3], minutes: ['High', 'Med', 'High'][i % 3] })) }];
+      pace: ['Slow', 'Med', 'Fast'][i % 3], defense: ['Weak', 'Avg', 'Elite'][i % 3], minutes: ['High', 'Med', 'High'][i % 3] })) },
+    // R6 with the example cards over a line they rarely clear: the cash-out tip fires.
+    { round: 6, line: example.line + 16, cards: example.cards }];
   const out = [];
   for (const b of boards) out.push({ round: b.round, frames: await Promise.all(scroll(b).map(x => engine.score(x, b.round))) });
   return out;
@@ -170,9 +172,16 @@ test('the live panel shows what the Mac 1.14.4 panel shows on the same frames', 
         const [A, B] = [await mac.shown(), await win.shown()];
         for (const k of ['round', 'rows', 'rowsHTML', 'strip', 'cash', 'key', 'coverage', 'estNote']) assert.deepEqual(B[k], A[k], k);
         assert.ok(A.title === B.title || A.title.startsWith(B.title + ' · '), A.title + ' | ' + B.title);
+        // The Math sheet (needs in both modes, one-step line, accuracy note): same words.
+        if (b.round > 1) {
+          const [ma, mw] = [await mac.mathSheet(), await win.mathSheet()];
+          assert.ok(mw && /Play safe needs \d+%\+/.test(mw) && /Max EV needs \d+%\+/.test(mw), String(mw));
+          assert.equal(mw, ma, 'Math sheet R' + b.round + (ev ? ' Max EV' : ' Play safe'));
+        }
       }
       const [pm, pw] = [await mac.posts(), await win.posts()];
       assert.deepEqual(pw, pm.filter(p => !['ladder', 'bookMarks'].includes(p.action)));
+      if (b.round === 6) assert.ok(pw.some(p => p.action === 'cashTip' && p.title), JSON.stringify(pw));
     }
     assert.deepEqual([mac.errors, win.errors], [[], []]);
   } finally {
