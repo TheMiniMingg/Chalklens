@@ -25,10 +25,11 @@ const readerPart = part('card reader', () => require(path.join(root, 'reader')))
 const enginePart = part('odds engine', () => require(path.join(root, 'engine')));
 const overlayPart = part('overlay', () => require(path.join(root, 'overlay')));
 
-// Cloud end-to-end tests only (never in a packaged build, so friends' copies
-// write nothing): LENS_E2E_SOURCE picks a window by title without the picker,
+// Cloud end-to-end tests only (never in a packaged Windows build, so friends'
+// copies write nothing; the Linux test build of the packaged layout takes
+// them): LENS_E2E_SOURCE picks a window by title without the picker,
 // LENS_E2E_TRACE appends every panel call and overlay call as JSON lines.
-const e2e = app.isPackaged ? {} : { source: process.env.LENS_E2E_SOURCE, trace: process.env.LENS_E2E_TRACE };
+const e2e = app.isPackaged && process.platform === 'win32' ? {} : { source: process.env.LENS_E2E_SOURCE, trace: process.env.LENS_E2E_TRACE };
 function traced(name, target) {
   if (!e2e.trace) return target;
   const started = Date.now();
@@ -93,7 +94,9 @@ function createPanel() {
       else host.call('overlayEnded', 'E2E: no window named ' + e2e.source, false, false);
     }
   });
-  panel.on('closed', () => { panel = null; host = null; stopSession(); });
+  // The panel is Lens's main window: closing it quits, even while the
+  // overlay or capture helper windows still exist.
+  panel.on('closed', () => { panel = null; host = null; stopSession(); app.quit(); });
   panel.loadFile(panelPage());
   routeActions();
 }
@@ -206,6 +209,10 @@ app.whenReady().then(async () => {
     try { engine = enginePart.value.create({ dataDir: path.join(resources, app.isPackaged ? 'data' : 'engine/data') }); } catch (error) {
       enginePart.ok = false; enginePart.error = 'odds engine: ' + error.message;
     }
+    // Test trace: whether the odds engine runs in its worker (packaged-layout check).
+    if (engine && e2e.trace && engine.ready) {
+      engine.ready.then(() => fs.appendFileSync(e2e.trace, JSON.stringify({ part: 'engine', fn: 'mode', args: [engine.mode] }) + '\n'), () => {});
+    }
   }
   createPanel();
   openBoard = ocr ? new OpenBoard({ ocr, host }) : null;
@@ -213,4 +220,14 @@ app.whenReady().then(async () => {
 
 app.on('second-instance', () => { if (panel) { if (panel.isMinimized()) panel.restore(); panel.focus(); } });
 app.on('window-all-closed', () => app.quit());
-app.on('before-quit', () => { stopSession(); if (ocr) ocr.close(); });
+// The text reader's thread must not end inside a read (onnxruntime aborts
+// the whole process), so quitting waits for the reader to close (a read takes
+// a second or two; ocr.close gives up after 15 s) with the windows hidden.
+let readerClosed = false;
+app.on('before-quit', event => {
+  stopSession();
+  if (!ocr || readerClosed) return;
+  event.preventDefault();
+  for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.hide();
+  Promise.resolve(ocr.close()).catch(() => {}).then(() => { readerClosed = true; app.quit(); });
+});
