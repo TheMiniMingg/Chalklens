@@ -4,8 +4,8 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const Chalk=require('./model.cjs'),Journal=require('./journal.cjs'),clock=require('./check-clock.cjs');
-function panel(granted){
-  const elements={}, messages=[], classes=new Set();
+function panel(granted,storage){
+  const elements={}, messages=[], classes=new Set(), listeners={}, style={};
   const getElementById=id=>elements[id]??={
     textContent:'',innerHTML:'',value:'',lastChild:{},disabled:false,
     classList:{remove(){},toggle(){}},add(){},setAttribute(){},querySelectorAll(){return [];}
@@ -15,16 +15,19 @@ function panel(granted){
   getElementById('timeline').lastElementChild={dataset:{game:0},setAttribute(){}};
   getElementById('data').textContent=JSON.stringify(require('../build/overlay-data.json'));
   getElementById('evaluations').textContent=JSON.stringify(require('../build/evaluations.json'));
-  const window={webkit:{messageHandlers:{lens:{postMessage:m=>messages.push(m)}}},addEventListener(){}};
+  const window={webkit:{messageHandlers:{lens:{postMessage:m=>messages.push(m)}}},addEventListener(type,f){(listeners[type]??=[]).push(f);}};
+  if(storage)window.localStorage=storage;
   const document={getElementById,body:{classList:{add:(...keys)=>keys.forEach(k=>classes.add(k)),remove:k=>classes.delete(k),
-    contains:k=>classes.has(k),toggle:(k,on)=>on?classes.add(k):classes.delete(k)}}};
+    contains:k=>classes.has(k),toggle:(k,on)=>on?classes.add(k):classes.delete(k)}},
+    documentElement:{style:{setProperty:(k,v)=>{style[k]=v;}}}};
   const {tick,...timers}=clock();
   const ctx=vm.createContext({window,document,Chalk,Journal,Ladder:require("./ladder.cjs"),Realistic:require("./realistic.cjs"),Option:class{},...timers});
   vm.runInContext(fs.readFileSync(__dirname+'/panel.js','utf8'),ctx);
   vm.runInContext(fs.readFileSync(__dirname+'/scenario.js','utf8'),ctx);
   vm.runInContext(fs.readFileSync(__dirname+'/review.js','utf8'),ctx);
   window.configureLens('test',true,granted);
-  return {window,tick,el:getElementById,messages,run:code=>vm.runInContext(code,ctx),detail:ctx.detail,calculation:ctx.calculation};
+  const fire=(type,e)=>(listeners[type]||[]).forEach(f=>f(e));
+  return {window,tick,el:getElementById,messages,style,fire,run:code=>vm.runInContext(code,ctx),detail:ctx.detail,calculation:ctx.calculation};
 }
 test('denied access is visible on both surfaces, preserves cards and never retries',()=>{
   const {window,el,messages}=panel(false);
@@ -87,6 +90,7 @@ test('live cards accumulate across scrolling, reject a line glitch and reset on 
   el('attach').onclick();
   window.choosingWindow();
   window.overlayStatus('Connected · Reading Chalkboard…');
+  el('viewStats').onclick(); // 1.14.3: over/n is one of the Stats
   for(let i=0;i<10;i+=2){
     window.liveFrame(rows.slice(i,i+2),1,false);
     window.liveFrame(rows.slice(i,i+2),1,false);
@@ -206,8 +210,8 @@ test('a clipped PPG, payout text or a brief OCR gap cannot erase or inflate the 
 });
 
 // Board 3 with a place for each card, two per row, as the reader reports them.
-function connected(board=3){
-  const p=panel(false),{roster,boards}=Chalk.prepare(require('../build/overlay-data.json'));
+function connected(board=3,storage){
+  const p=panel(false,storage),{roster,boards}=Chalk.prepare(require('../build/overlay-data.json'));
   p.rows=boards[board].cards.map((card,i)=>{
     const {exact,assessment}=Chalk.analyze(roster,card,15.5);
     card={...card,ppg:Number(Chalk.findPlayer(roster,card.name,card.era).ppg.toFixed(1))};
@@ -275,7 +279,8 @@ test('a close call at the top gives each card in the band its tie-break line, sa
 });
 test('one unreadable frame changes nothing, a lasting one shows one steady note',()=>{
   const p=connected(),clean=p.html(),title=p.title(),note=/ · 1 card unreadable · rescanning/g;
-  assert.match(title,/^10 \/ 10 seen.*10 rated · R1$/);
+  assert.match(title,/^10 \/ 10 seen.*10 rated$/);
+  assert.equal(p.el('liveMove').textContent,'R1');
   // A single bad frame, and bad frames that alternate with clean ones.
   times(10,i=>{p.frame(i%2?{}:{9:p.unnamed});assert.deepEqual([p.title(),p.html()],[title,clean]);});
   // Three in a row show it once. It then stays the same on every frame.
@@ -353,8 +358,8 @@ test('a known card with a field missing keeps its last reading and is the only o
 });
 // A board offered over another line in a later round, with a ladder book that
 // knows nothing about it.
-function offered(round,line,board=3){
-  const p=connected(board),roster=Chalk.prepare(require('../build/overlay-data.json')).roster;
+function offered(round,line,board=3,storage){
+  const p=connected(board,storage),roster=Chalk.prepare(require('../build/overlay-data.json')).roster;
   p.book={known:false};
   p.window.Book={unsolved:()=>!p.book.known,sightLive(){},glimpse(){},progress(){},holdLive(){},seenRound(){},strangers(){},interrupted(){},status:()=>'',tag:()=>''};
   p.rows=p.rows.map(r=>{
@@ -380,7 +385,7 @@ test('the cash-out tip appears in the panel after a steady read of all ten, in e
   assert.equal(p.tip(),words('Play safe',50,22,70));
   // The chance in the tip is the highest one on show, the starred headline.
   assert.equal(Math.max(...[...p.html().matchAll(/class="typical"[^>]*>(\d+)%</g)].map(m=>Number(m[1]))),22);
-  assert.match(p.html(),/data-rank="top"><div><b><span class="rank"[^>]*>★<\/span>[^]*?class="typical"[^>]*>22%</);
+  assert.match(p.html(),/data-rank="top" data-slot="\d"[^>]*><div class="who"><b class="name"><span class="rank"[^>]*>★<\/span>[^]*?class="typical"[^>]*>22%</);
   const said=p.tip(),html=p.html();
   times(8,i=>{p.show({},p.rows.slice(i%4*2,i%4*2+4));assert.equal(p.tip(),said);}); // scrolling
   assert.equal(p.html(),html);
@@ -455,7 +460,8 @@ test('R1: the both-clear chance of the two starred cards, from their Typical',()
   assert.equal(p.tip(),'<b>Both clear: about '+both+'%</b> · the two top cards, typical this round.<small>Both must clear and be on different teams. Only a guide.</small>');
   // The first of the two carries the star.
   const rows=p.html().split('<div class="liveRow"').slice(1);
-  assert.match(rows[cards[0].slot],/^ data-rank="top"/);
+  assert.match(rows.find(r=>r.includes(' data-slot="'+cards[0].slot+'"')),/^ data-rank="top"/);
+  assert.match(rows[0],/^ data-rank="top"/); // 1.14.3: the starred card heads the list
   // Not on R2, and not without a round.
   const later=offered(2,15.5);times(5,()=>later.show());assert.doesNotMatch(later.tip(),/Both clear/);
   p.show({},p.rows,0);assert.doesNotMatch(p.tip(),/Both clear/);
@@ -464,13 +470,18 @@ test('Typical heads each ranked card in whole percent, H below, the star on the 
   const roster=Chalk.prepare(require('../build/overlay-data.json')).roster,Realistic=require('./realistic.cjs'),L=require('./ladder.cjs');
   const p=offered(4,20.5);
   times(3,()=>p.show());
+  // 1.14.3: the essentials only, best first; Raw match and over/n wait under Stats.
+  assert.doesNotMatch(p.html(),/Raw match|statLine/);
+  p.el('viewStats').onclick();
   const rows=p.html().split('<div class="liveRow"').slice(1);
   assert.equal(rows.length,10);
   const shown=[];
-  for(const [i,row] of rows.entries()){
+  for(const row of rows){
+    const i=Number(row.match(/^(?: data-rank="\w+")? data-slot="(\d)"/)[1]);
     const {card}=p.rows[i],r=Chalk.analyze(roster,card,20.5),x=r.exact,value=Realistic.whole(Realistic.rate(r.player,card,20.5,4));
     if(x.n>=L.leastMatches){
-      assert.match(row,new RegExp('<b class="typical" title="Typical this round: [^"]*">'+value+'%</b><small>Raw match '+(100*x.rate).toFixed(1)+'%</small><small>'+x.over+'/'+x.n+'</small>'));
+      assert.match(row,new RegExp('<b class="typical" title="Typical this round: [^"]*">'+value+'%</b>'));
+      assert.match(row,new RegExp('<small class="statLine">Raw match '+(100*x.rate).toFixed(1)+'% · '+x.over+'/'+x.n+'</small>'));
       assert.doesNotMatch(row,/Typical this round: \d/);
       shown.push(value);
     }else{
@@ -478,6 +489,8 @@ test('Typical heads each ranked card in whole percent, H below, the star on the 
       shown.push(-1);
     }
   }
+  // Best first: each ranked headline at most the one above it, unranked cards last.
+  assert.deepEqual(shown,[...shown].sort((a,b)=>b-a));
   // Under 5 matched games the headline is the count, as on the badge, never a percentage.
   assert.equal(p.run('historical({n:4,over:3,rate:.75},40)'),'3 / 4');
   assert.equal(p.run('historical({n:5,over:3,rate:.6},40)'),'60.0%');
@@ -617,6 +630,7 @@ test('Finishers is review-only and never silently changes live or imported rates
     window.liveFrame([{card,line:16.5,...reading}],3,false);
     window.overlayStatus('Connected · 1 rate over 16.5');
     assert.match(el('notice').textContent,/Live.*Regular season · 5\+ min/);
+    el('viewStats').onclick(); // over/n is one of the Stats (1.14.3)
     assert.match(el('liveRows').innerHTML,/9\/12/);
     el('reviewLive').onclick();window.overlayEnded();
     assert.equal(el('sample').value,'rs');
@@ -734,7 +748,7 @@ test('no go-on verdict and no tick, the need line on the Board view, Est only wh
   }
   const est=offered(2,15.5);est.el('liveEst').checked=true;times(4,()=>est.show());
   const rows=est.html().split('<div class="liveRow"').slice(1);
-  assert.ok(rows.every(r=>/· Est /.test(r)));
+  assert.ok(rows.every(r=>/class="experimental [^"]*">Est /.test(r)));
   assert.match(est.el('liveKey').textContent,/★ Best Est/);
   // Status texts that hold no % stay.
   const unknown=offered(2,15.5);times(3,()=>unknown.show({},unknown.rows,0));
@@ -774,4 +788,138 @@ test('no go-on verdict and no tick, the need line on the Board view, Est only wh
   el('offerRound').value='9';el('offerRound').onchange();
   assert.equal(el('step').textContent,'R8 banked · ladder complete');
   assert.equal(run("typeof $('confirmOffers').onchange"),'undefined');
+});
+
+// 1.14.3: the live panel reads best first, with the rest a switch away.
+const memory=()=>{const m=new Map();return {getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k),
+  key:i=>[...m.keys()][i]??null,get length(){return m.size;},clear:()=>m.clear(),map:m};};
+const slots=html=>html.split('<div class="liveRow"').slice(1).map(r=>Number(r.match(/^(?: data-rank="\w+")? data-slot="(\d)"/)[1]));
+test('best first: the rows follow the star, Board order brings back the read order and is remembered',()=>{
+  const roster=Chalk.prepare(require('../build/overlay-data.json')).roster,Realistic=require('./realistic.cjs'),L=require('./ladder.cjs');
+  for(const [round,line] of [[1,15.5],[2,15.5],[4,20.5],[5,25.5],[8,35.5]]){
+    const store=memory(),p=offered(round,line,3,store);
+    times(3,()=>p.show({},p.rows,round,{picks:[round===1?2:1]}));
+    // The star's own order, worked out here: whole Typical, then H in tenths, then the card read first.
+    const tenths=v=>Number((100*v).toFixed(1).replace('.',''));
+    const keys=p.rows.map(r=>{
+      const a=Chalk.analyze(roster,r.card,line),t=Realistic.rate(a.player,r.card,line,round);
+      return a.exact.n>=L.leastMatches&&L.probability(a.exact.rate)&&L.probability(t)?[L.whole(t),tenths(a.exact.rate)]:null;
+    });
+    const want=keys.map((k,i)=>i).sort((a,b)=>!keys[a]||!keys[b]?(keys[a]?-1:keys[b]?1:a-b):keys[b][0]-keys[a][0]||keys[b][1]-keys[a][1]||a-b);
+    assert.deepEqual(slots(p.html()),want,'R'+round);
+    assert.match(p.html().split('<div class="liveRow"')[1],/^ data-rank="top"/);
+    // The same marks and values as in board order; only the order changes.
+    const sorted=p.html().split('<div class="liveRow"').slice(1).sort((a,b)=>slots('<div class="liveRow"'+a)[0]-slots('<div class="liveRow"'+b)[0]);
+    p.el('viewOrder').onclick();
+    assert.deepEqual(slots(p.html()),[0,1,2,3,4,5,6,7,8,9]);
+    assert.deepEqual(p.html().split('<div class="liveRow"').slice(1),sorted);
+    assert.equal(JSON.parse(store.getItem('chalk.lens.view')).order,true);
+    // A new panel keeps it.
+    const q=offered(round,line,3,store);times(3,()=>q.show({},q.rows,round,{picks:[round===1?2:1]}));
+    assert.deepEqual(slots(q.html()),[0,1,2,3,4,5,6,7,8,9]);
+    q.el('viewOrder').onclick();
+    assert.deepEqual(slots(q.html()),want);
+  }
+  // A card that cannot be ranked goes last, whatever its place on the board.
+  const p=offered(2,15.5);
+  times(3,()=>p.show({0:{...p.rows[0],card:{...p.rows[0].card,pace:Chalk.bands.pace.find(v=>v!==p.rows[0].card.pace)}}}));
+  assert.equal(slots(p.html()).at(-1),0);
+  assert.match(p.html(),/data-slot="0"[^>]*>[^]*Score mismatch<\/b><\/div><\/div>$/);
+});
+test('the strip: what it waits for, the best pick against the need, and Needs with every round',()=>{
+  const roster=Chalk.prepare(require('../build/overlay-data.json')).roster,Realistic=require('./realistic.cjs'),L=require('./ladder.cjs');
+  const p=offered(2,15.5);
+  p.show({},p.rows.slice(0,4));
+  assert.equal(p.el('liveWait').hidden,false);
+  assert.equal(p.el('liveWait').textContent,'Reading 4 of 10 cards');
+  assert.equal(p.el('liveBest').innerHTML,'');assert.equal(p.el('liveMeter').hidden,true);
+  p.show();
+  assert.equal(p.el('liveWait').textContent,'Checking the board…'); // one frame of ten is not yet steady
+  times(2,()=>p.show());
+  assert.equal(p.el('liveWait').hidden,true);
+  assert.equal(p.tip(),'Holding $6.25 · Play safe goes on at 61%+');
+  // Best: the highest Typical among cards with 5+ matched games, the starred headline.
+  const best=Math.max(...p.rows.map(r=>{const a=Chalk.analyze(roster,r.card,15.5);
+    return a.exact.n>=L.leastMatches?Realistic.whole(Realistic.rate(a.player,r.card,15.5,2)):-1;}));
+  assert.equal(p.el('liveBest').innerHTML,'Best <b>'+best+'%</b>');
+  assert.equal(p.el('liveMeter').hidden,false);
+  assert.match(p.html().split('<div class="liveRow"')[1],new RegExp('class="typical"[^>]*>'+best+'%<'));
+  // A PPG not read yet is named as the wait.
+  const q=offered(2,15.5);times(3,()=>q.show({3:{...q.rows[3],card:{...q.rows[3].card,ppg:null}}}));
+  assert.equal(q.tip(),'');assert.match(q.el('liveWait').textContent,/^A PPG is not read yet/);
+  assert.match(q.html(),/class="ppgTag">Check PPG/);
+  // Needs: both modes against the best, and the needs of every round.
+  assert.equal(p.el('liveNeeds').hidden,true);
+  const sent=p.messages.length;
+  p.el('viewNeeds').onclick();
+  assert.equal(p.el('liveNeeds').hidden,false);
+  const needs=p.el('needsBody').innerHTML,gap=n=>best===n?' · at the need':' · '+Math.abs(best-n)+(best>n?' pts over':' pts short');
+  assert.ok(needs.includes('Play safe needs <b>61%+</b>'+gap(61)),needs);
+  assert.ok(needs.includes('Max EV (pure math) needs <b>47%+</b>'+gap(47)),needs);
+  const want={safe:[61,62,62,60,59,56,70],ev:[47,49,51,50,43,40,50]},held=['$6.25','$10','$16.25','$27.50','$50','$100','$250'];
+  for(let r=2;r<=8;r++)assert.ok(needs.includes('<tr'+(r===2?' class="now"':'')+'><td>R'+r+'</td><td>'+held[r-2]+'</td><td>'+want.safe[r-2]+'%</td><td>'+want.ev[r-2]+'%</td></tr>'),'R'+r);
+  assert.equal(p.messages.length,sent); // a switch sends nothing out
+  // The tip still names its mode, and the chosen mode is marked in Needs.
+  p.choose(true);assert.match(p.el('needsBody').innerHTML,/needRow chosen"><i class="key ev">/);
+  // R1: the table only, no mode to choose, the both-clear line instead of a need.
+  const first=offered(1,15.5);first.el('viewNeeds').onclick();times(3,()=>first.show({},first.rows,1,{picks:[2]}));
+  assert.equal(first.el('cashTip').hidden,true);assert.equal(first.el('liveMeter').hidden,true);
+  assert.match(first.tip(),/^<b>Both clear: about/);
+  assert.match(first.el('needsBody').innerHTML,/^<p class="needRow">R1 pays nothing yet/);
+});
+test('My picks: from the ladder book by player and era, asked once, never per frame',async()=>{
+  const p=offered(2,15.5),[a,b]=p.rows.map(r=>r.card);
+  let asked=0;
+  p.window.Book.players=()=>{asked++;return Promise.resolve({players:[{pid:a.pid,era:a.era,picked:3,passed:2,failed:1,open:0},
+    {pid:b.pid,era:b.era,picked:1,passed:0,failed:0,open:1}]});};
+  times(3,()=>p.show());
+  assert.doesNotMatch(p.html(),/You:/);
+  p.el('viewMine').onclick();
+  assert.equal(asked,1);
+  await new Promise(r=>setImmediate(r));
+  const row=c=>p.html().split('<div class="liveRow"').find(r=>r.includes('>'+c.name.replace(/'/g,'&#39;')+'<')||r.includes('>'+c.name.replace(/'/g,'&#39;')));
+  assert.match(row(a),/class="mine"[^>]*>You: picked 3 · 2 cleared · 1 missed</);
+  assert.match(row(b),/>You: picked 1 · 0 cleared · 0 missed · 1 open</);
+  assert.equal((p.html().match(/>You: never picked</g)||[]).length,8);
+  times(20,()=>p.show());
+  assert.equal(asked,1);
+  // After results it asks again a few seconds later, at most once a minute.
+  p.window.liveFrame([],0,true);p.tick(5000);assert.equal(asked,1);
+  p.run('picks.at=0');p.window.liveFrame([],0,true);p.tick(3000);assert.equal(asked,1);p.tick(1000);assert.equal(asked,2);
+  // A book that is off says so on each card.
+  const q=offered(2,15.5);q.window.Book.players=()=>Promise.resolve({error:'The ladder book is off.'});
+  times(3,()=>q.show());q.el('viewMine').onclick();await new Promise(r=>setImmediate(r));
+  assert.equal((q.html().match(/>You: picks unavailable</g)||[]).length,10);
+});
+test('text size: steps from 85% to 135%, remembered, with ⌘+ ⌘− and ⌘0',()=>{
+  const store=memory(),p=panel(true,store);
+  assert.equal(p.style['--text'],'1');assert.equal(p.el('textSize').textContent,'100%');
+  p.el('textBigger').onclick();p.el('textBigger').onclick();
+  assert.equal(p.style['--text'],'1.16');assert.equal(store.getItem('chalk.lens.textsize'),'1.16');
+  const key=(k,mods={})=>{let stopped=false;p.fire('keydown',{key:k,metaKey:true,...mods,preventDefault:()=>{stopped=true;}});return stopped;};
+  assert.equal(key('='),true);assert.equal(p.el('textSize').textContent,'125%');
+  key('+');key('+');assert.equal(p.style['--text'],'1.35');assert.equal(p.el('textBigger').disabled,true);
+  key('0');assert.equal(p.style['--text'],'1');
+  for(let i=0;i<5;i++)key('-');
+  assert.equal(p.style['--text'],'0.85');assert.equal(p.el('textSmaller').disabled,true);
+  // Other keys and other modifiers are left alone.
+  assert.equal(key('='),true);assert.equal(key('r'),false);assert.equal(key('=',{altKey:true}),false);
+  assert.equal(p.style['--text'],'0.92');
+  const q=panel(true,store);assert.equal(q.style['--text'],'0.92');assert.equal(q.el('textSize').textContent,'92%');
+  // A stored value that is not one of the steps is ignored.
+  store.setItem('chalk.lens.textsize','3');assert.equal(panel(true,store).style['--text'],'1');
+});
+test('the ⋯ menu and the switches: no frame needed, Escape closes it, Stop closes it',()=>{
+  const p=offered(2,15.5);times(3,()=>p.show());
+  p.el('liveMore').onclick();assert.equal(p.el('liveMenu').hidden,false);
+  p.fire('keydown',{key:'Escape',preventDefault(){}});assert.equal(p.el('liveMenu').hidden,true);
+  p.el('liveMore').onclick();p.window.overlayEnded();assert.equal(p.el('liveMenu').hidden,true);
+  // Stats brings back the details 1.14.2 showed on every card.
+  const q=offered(4,20.5);times(3,()=>q.show());
+  for(const id of ['viewStats','viewMine','viewNeeds','viewOrder'])assert.equal(q.run('view')[id.slice(4).toLowerCase()],false);
+  q.el('viewStats').onclick();
+  assert.match(q.html(),/class="meta">[^<]+ · [0-9.]+ PPG · <span class="hints">/);
+  assert.match(q.html(),/Pts SD/);
+  q.el('viewStats').onclick();
+  assert.doesNotMatch(q.html(),/Pts SD|class="meta"/);
 });

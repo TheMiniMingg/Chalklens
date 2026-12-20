@@ -145,7 +145,7 @@
     const recent=(r.ties||[]).filter(e=>e.tied).slice(-8).reverse();
     if(recent.length)html+='<ol class="ties" aria-label="Recent ties">'+recent.map(e=>'<li><div><b>R'+e.round+'</b> · tied at '+e.top+'%<small>'+
       e.cards.filter(c=>c.typical===e.top).map(c=>(c.picked?'<b>':'')+esc(c.name)+' '+era(c.era)+(c.star?' ★':'')+
-        ' · H '+(c.h??'–')+' · '+c.ppg+' PPG'+(c.cushion==null?'':' · '+(c.cushion>0?'+':'')+c.cushion+' vs line')+
+        ' · H '+(c.h??'–')+' · '+(c.ppg??'–')+' PPG'+(c.cushion==null?'':' · '+(c.cushion>0?'+':'')+c.cushion+' vs line')+
         ' · slot '+c.slot+(c.result?' · '+c.result:'')+(c.picked?'</b>':'')).join('<br>')+
       '</small></div></li>').join('')+'</ol>';
     return html+back;

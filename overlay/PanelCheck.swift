@@ -66,9 +66,13 @@ import WebKit
           window.liveFrame(rows,1,false);
           check($('liveCoverage').innerText.includes('10 rated'),'live coverage');
           check($('liveRows').getBoundingClientRect().top>=76,'rates below controls');
+          // 1.14.3: Pts SD is one of the Stats, off by default.
+          check(!document.querySelector('.liveRow .pointsSD'),'base live list without Stats');
+          $('viewStats').click();
           const visibleSD=[...document.querySelectorAll('.liveRow .pointsSD b')];
           check(visibleSD.length===10&&visibleSD.every(x=>x.innerText.startsWith('Pts SD ')&&x.offsetHeight>0),'live points SD');
           check(visibleSD[0].getBoundingClientRect().bottom<innerHeight,'first live SD in viewport');
+          $('viewStats').click();
           window.invalidateLive(1);
           check($('liveRows').hidden&&$('liveScenario').hidden&&$('attach').offsetHeight>0,'clear retains controls');
           window.liveFrame(rows,1,false,{},1);

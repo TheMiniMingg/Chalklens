@@ -143,7 +143,7 @@ import ScreenCaptureKit
         try await wait("10 offers ready","liveCards.length===10&&!$('liveStep').textContent")
         // Review by scrolling the actual list past all ten names.
         for i in 0..<10 {
-            _ = try await view.evaluateJavaScript("$('liveRows').children[\(i)].scrollIntoView({block:'nearest'})")
+            _ = try await view.evaluateJavaScript("$('liveRows').querySelector('.liveRow[data-slot=\"\(i)\"]').scrollIntoView({block:'nearest'})")
             try await Task.sleep(for:.milliseconds(120))
         }
         // 1.14.1: no tick and no verdict. A steady read of all ten shows the need
@@ -310,7 +310,7 @@ import ScreenCaptureKit
         guard after.0>before.0 && after.1==before.1 else {throw Failure(message:"redraw evidence \(before) to \(after)")}
         print("10 repeated redraws, 20 countdown redraws, buffers/changes",before,after)
         print("Live row count, scroll height, viewport height",try await view.evaluateJavaScript(
-            "[$('liveRows').children.length,$('liveRows').scrollHeight,$('liveRows').clientHeight]") ?? "no metrics")
+            "[$('liveRows').querySelectorAll('.liveRow').length,$('liveBody').scrollHeight,$('liveBody').clientHeight]") ?? "no metrics")
         let image=try await view.takeSnapshot(configuration:nil)
         let rep=NSBitmapImageRep(data:image.tiffRepresentation!)!
         try rep.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"checks/stream-confirmed.png"))

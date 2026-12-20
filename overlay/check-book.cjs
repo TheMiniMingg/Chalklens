@@ -986,6 +986,7 @@ test('the book keeps the PPG read most often and a blank never erases it',async(
   assert.match(p.live(),/SOLVED/);
   const see=async v=>{scroll(p,ppg(v),0);await pump(p);return /SOLVED/.test(p.live());};
   assert.equal(await see(null),true);
+  p.el('viewStats').onclick(); // the PPG read is one of the Stats (1.14.3)
   assert.match(p.el('liveRows').innerHTML,/Player 1<\/b>.*?15\.0 PPG/);
   assert.equal(await see(15.4),false);  // 15 and 15.4 once each: a conflict
   assert.match(p.live(),/PPG not read/);

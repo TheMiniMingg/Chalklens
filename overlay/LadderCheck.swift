@@ -276,17 +276,17 @@ import WebKit
           hidden('round change');
           steady();click('liveEst');
           check($('liveKey').textContent==='★ Best Est   ◆ ≤5 pp'&&
-            [...$('liveRows').children].every(row=>row.innerText.includes('Est ')),'Est only with its switch on');
+            [...$('liveRows').querySelectorAll('.liveRow')].every(row=>row.innerText.includes('Est ')),'Est only with its switch on');
           const replaceOne=patch=>liveFrame([{...allRows[0],...patch},...allRows.slice(1)],2,false);
           replaceOne({estimate:null});
           check($('liveBasis').innerText==='Est 9/10'&&noVerdict('liveStep'),'missing Est');
           click('liveEst');
           check(!$('liveRows').innerText.includes('Est'),'Est off again');
           replaceOne({n:0,over:0,rate:null,estimate:null,reason:'0 matches'});
-          check($('liveBasis').innerText==='Typical 9/10'&&$('liveRows').firstChild.innerText.includes('0 matches'),'no matched games');
+          check($('liveBasis').innerText==='Typical 9/10'&&$('liveRows').querySelector('.liveRow[data-slot="0"]').innerText.includes('0 matches'),'no matched games');
           for(const bad of [{n:3,over:9},{rate:NaN},{estimate:1.25},{stale:true},{eligible:false},{mismatch:true}]){
             steady();replaceOne(bad);replaceOne(bad);replaceOne(bad);hidden('ineligible '+JSON.stringify(bad));
-            check($('liveBasis').innerText==='Typical 9/10'&&$('liveRows').firstChild.innerText.includes('Invalid'),'bad eligibility');
+            check($('liveBasis').innerText==='Typical 9/10'&&$('liveRows').querySelector('.liveRow[data-slot="0"]').innerText.includes('Invalid'),'bad eligibility');
           }
           steady();clearLive();hidden('reset');
           check($('liveScenario').hidden&&!$('liveRows').innerText,'reset isolation');
@@ -320,7 +320,7 @@ import WebKit
             $('liveCash').hidden&&!$('liveStep').textContent,'stale publication');
           full();check(noVerdict('liveStep')&&$('liveCash').hidden,'a fresh generation waits for a steady read');
           clearLive();click('liveEst');feedAnchor(basePPG);
-          check($('liveRows').firstChild.innerText.includes('Est '+pct(liveCards[0].estimate))&&
+          check($('liveRows').querySelector('.liveRow[data-slot="0"]').innerText.includes('Est '+pct(liveCards[0].estimate))&&
             !$('liveStep').innerText.includes('Check PPG'),'Est with the PPG');
         """)
         try await snapshot("anchor-valid")
@@ -329,7 +329,7 @@ import WebKit
           check(liveCards[0].card.ppg===basePPG&&!liveCards[0].checkPPG,'one frame without the PPG');
           clearLive();feedAnchor(null);
           check($('liveStep').innerText.includes('Check PPG')&&$('liveCash').hidden&&
-            !$('liveRows').firstChild.dataset.rank&&$('liveRows').firstChild.innerText.includes('Est —')&&
+            !$('liveRows').querySelector('.liveRow[data-slot="0"]').dataset.rank&&$('liveRows').querySelector('.liveRow[data-slot="0"]').innerText.includes('Est —')&&
             !liveCards[0].card.ppg,'lost PPG');
         """)
         try await snapshot("anchor-lost")
@@ -337,14 +337,14 @@ import WebKit
           reviewing=true;overlayEnded();
           check($('step').innerText.includes('Check PPG')&&noVerdict('step')&&!needLine('step')&&!cards[0].ppg,'PPG review');
           click('reset');click('return');overlayStatus('Connected');
-          full();window.typical0=$('liveRows').firstChild.querySelector('.typical').textContent;
+          full();window.typical0=$('liveRows').querySelector('.liveRow[data-slot="0"]').querySelector('.typical').textContent;
           click('liveEst');
           for(const p of [null,45,basePPG+0.1]){
             // A changed PPG conflicts for a frame. A missing or unsuitable one stays.
             clearLive();if(p===basePPG+0.1)feedAnchor(basePPG);else {feedAnchor(p);feedAnchor(p);}feedAnchor(p);
             check($('liveStep').innerText.includes('Check PPG')&&$('liveCash').hidden&&noVerdict('liveStep'),'missing or conflicting PPG '+p);
             click('liveEst');
-            check($('liveRows').firstChild.querySelector('.typical')?.textContent===typical0&&
+            check($('liveRows').querySelector('.liveRow[data-slot="0"]').querySelector('.typical')?.textContent===typical0&&
               !$('liveStep').innerText.includes('Check PPG')&&$('liveCash').hidden,'Typical keeps its value '+p);
             click('liveEst');
           }

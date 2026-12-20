@@ -26,25 +26,46 @@
     <button class="link" id="preview">Preview</button>
   </div>
   <section id="liveList" hidden>
-    <div class="flexrow"><b id="liveTitle" class="flex"></b><button class="link" id="clearLive">Reset</button></div>
-    <div id="liveBook" class="bookBanner" role="status" hidden></div>
-    <section class="scenario" id="liveScenario" hidden>
-      <div class="guideLine"><b id="liveMove"></b>
-        <select id="livePlan" aria-label="Gross payout schedule"><option value="guide">If guide</option><option value="other">Unknown</option></select>
-        <span id="liveKey"></span><button class="info" id="liveMath" aria-label="Cash or continue math and limitations">Math</button>
+    <!-- Controls only above the strip and cards: Lens covers everything
+         below the first 76 points while a frame is cleared. -->
+    <div class="liveViews" id="liveViews" role="group" aria-label="Show more">
+      <button class="chip" id="viewNeeds" aria-pressed="false" title="Both cash-out needs, and the needs for every round">Needs</button>
+      <button class="chip" id="viewStats" aria-pressed="false" title="Era, PPG, hints, raw match rate, games, W and points SD under each card">Stats</button>
+      <label class="chip" id="liveEstLabel" title="Est is experimental. On live round 2-4 picks it ran about 10 points above results."><input type="checkbox" id="liveEst"> Est <span id="estCount"></span></label>
+      <button class="chip" id="viewMine" aria-pressed="false" title="How often you picked each player in this era, and how those picks did (ladder book, from Lens 1.14.2 on)">My picks</button>
+      <button class="chip" id="viewOrder" aria-pressed="false" title="List the cards in the order they were read instead of best first">Board order</button>
+      <span class="flex"></span>
+      <button class="chip more" id="liveMore" aria-expanded="false" aria-controls="liveMenu" aria-label="More: review, payouts, text size, how it works">⋯</button>
+    </div>
+    <div class="liveMenu" id="liveMenu" role="menu" hidden>
+      <button id="reviewLive" class="menuItem" role="menuitem">Stop &amp; review cards</button>
+      <label class="menuItem">Payouts <select id="livePlan" aria-label="Gross payout schedule"><option value="guide">If guide</option><option value="other">Unknown</option></select></label>
+      <div class="menuItem textSize" role="group" aria-label="Text size">Text size
+        <button id="textSmaller" aria-label="Smaller text (⌘−)" title="Smaller (⌘−)">A−</button><span id="textSize">100%</span><button id="textBigger" aria-label="Bigger text (⌘+)" title="Bigger (⌘+)">A+</button>
       </div>
-      <div class="scenarioText" role="status"><b id="liveStep"></b><span id="liveBasis"></span><span id="liveCondition"></span></div>
-      <div class="cashTip" role="radiogroup" aria-labelledby="cashTipName"><span id="cashTipName" title="A suggestion to cash out, once all ten cards are read. It goes by the best Typical this round">Cash-out tip</span>
-        <label title="Cash out sooner, because a loss costs everything you hold"><input type="radio" name="cashTip" id="tipSafe" checked>Play safe</label>
-        <label title="Cash out only when going on is worth less on average"><input type="radio" name="cashTip" id="tipEV">Max EV</label>
-      </div>
-      <div id="liveCash" class="cashNote" role="status" hidden></div>
-    </section>
-    <div id="liveRows"></div>
-    <p id="liveCoverage" class="coverage" hidden></p>
-    <label class="experiment" title="Est is experimental. On live round 2-4 picks it ran about 10 points above results."><input type="checkbox" id="liveEst"> Compare experimental Est <span id="estCount"></span></label>
-    <p class="caption">Pts SD = points standard deviation over regular-season games of 5+ minutes. H = matched history. W = the same, weighted, with g = games’ worth of weight. Typical this round = H adjusted for the round, provisional. Draw odds unknown. A live stream can show a frozen board. Verify the source.</p>
-    <button id="reviewLive" class="secondary">Stop &amp; review cards</button>
+      <button id="liveHow" class="menuItem" role="menuitem">How it works</button>
+    </div>
+    <div id="liveBody">
+      <div class="liveStatus"><b id="liveMove" class="roundPill"></b><span id="liveTitle" class="flex"></span><button class="link" id="clearLive" title="Start this board again">Reset</button></div>
+      <div id="liveBook" class="bookBanner" role="status" hidden></div>
+      <section class="scenario" id="liveScenario" hidden>
+        <div class="scenarioText" role="status"><b id="liveStep"></b><span id="liveBasis"></span><span id="liveCondition"></span></div>
+        <div id="liveCash" class="cashNote" role="status" hidden></div>
+        <div class="stripFoot">
+          <span id="liveWait" class="liveWait" role="status" hidden></span><span id="liveBest"></span>
+          <div id="liveMeter" class="meter" aria-hidden="true" hidden><i class="fill"></i><i class="tick safe"></i><i class="tick ev"></i></div><span class="flex"></span>
+          <div class="cashTip" id="cashTip" role="radiogroup" aria-labelledby="cashTipName"><span id="cashTipName" title="A suggestion to cash out, once all ten cards are read. It goes by the best Typical this round">Tip</span>
+            <label title="Cash out sooner, because a loss costs everything you hold"><input type="radio" name="cashTip" id="tipSafe" checked>Play safe</label>
+            <label title="Cash out only when going on is worth less on average (pure math)"><input type="radio" name="cashTip" id="tipEV">Max EV</label>
+          </div>
+        </div>
+        <div id="liveNeeds" class="needs" hidden><div id="needsBody"></div><button class="link" id="liveMath" aria-label="Cash or continue math and limitations">Math and limits</button></div>
+      </section>
+      <div id="liveRows"></div>
+      <p class="legendLine"><span id="liveKey"></span></p>
+      <p id="liveCoverage" class="coverage" hidden></p>
+      <p class="caption liveCaption">Pts SD = points standard deviation over regular-season games of 5+ minutes. H = matched history. W = the same, weighted, with g = games’ worth of weight. Typical this round = H adjusted for the round, provisional. Draw odds unknown. A live stream can show a frozen board. Verify the source.</p>
+    </div>
   </section>
   <div class="connection">
     <span class="flex"></span><span id="version"></span><button class="runCount" id="homeRuns" disabled>Runs 0</button><button class="link" id="homeHistory">History</button>

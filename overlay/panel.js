@@ -469,7 +469,10 @@ function edit(i) {
 }
 function how() {
   startSheet('How it works',
-    (bridge?'<h3>Capture one board</h3><p>Use Capture area or press Control + Shift + Command + 4, drag around the cards and line, then click Paste. Open saved images with ⌘O. Scroll and repeat for the same round. Choose New board before the next round.</p><p>Live overlay follows the shared Chalkboard window. Scroll and pause to collect cards. Each frame needs a line and complete cards. A missing or doubtful average is marked Check PPG. On captured boards, Check PPG withholds Est from the list and comparison until a suitable card PPG is supplied. The printed PPG only checks that the right card was read. H, W and Est do not use it. Live uses regular-season games of 5+ minutes. The sample filter applies only in review. An unreadable round limits the list to this frame. Reset between boards if the line and round repeat. It never clicks, selects players or records video.</p>':'')+
+    (bridge?'<h3>Capture one board</h3><p>Use Capture area or press Control + Shift + Command + 4, drag around the cards and line, then click Paste. Open saved images with ⌘O. Scroll and repeat for the same round. Choose New board before the next round.</p><p>Live overlay follows the shared Chalkboard window. Scroll and pause to collect cards. Each frame needs a line and complete cards. A missing or doubtful average is marked Check PPG. On captured boards, Check PPG withholds Est from the list and comparison until a suitable card PPG is supplied. The printed PPG only checks that the right card was read. H, W and Est do not use it. Live uses regular-season games of 5+ minutes. The sample filter applies only in review. An unreadable round limits the list to this frame. Reset between boards if the line and round repeat. It never clicks, selects players or records video.</p>'+
+      '<h3>The live panel</h3><p>Cards are listed best first, in the order of the ★: Typical in whole percent, then H, then the card read first. The ★ card is the largest, ◆ cards come next, and every other card takes one line, with a bar drawn to the scale of its Typical. Cards that cannot be ranked (fewer than 5 matched games, Check hints, Rescan) come last. Board order lists the cards as they were read instead.</p>'+
+      '<p>Above the cards, the strip says what the chosen mode needs to go on, draws the best pick against that need, and shows the cash-out tip when it fires. On R1 it shows the chance that the two top cards both clear. Until all ten cards are read it says what it is waiting for.</p>'+
+      '<p>The switches add to the base view and are remembered: Needs (both modes against the best pick, and the needs for every round), Stats (era, PPG, hints, raw match rate, games, W and points SD under each card), My picks (how often you picked each player in this era and how those picks did, from the ladder book, Lens 1.14.2 on) and Board order. Est compares the experimental estimate and moves the ★ to it, as before, so it starts off with every overlay. Text size is under ⋯, or press ⌘+, ⌘− and ⌘0. No switch changes a number, a badge or the ★.</p>':'')+
     '<h3>Board history</h3><p>Choose History to revisit earlier rounds and player evaluations without changing the board. Local saving keeps committed boards and changed live lists on this device, including matched rows. Turn it off or delete a local snapshot in History. Examples are excluded. A saved time does not establish pre-reveal timing. Archived card reports keep their original values separate from any reconstruction. Choose Show calculation and inputs for the math. Show games and scores can expose the target and later games.</p>'+
     '<h3>Matched rate</h3><p>Count games strictly over the line and divide by all games matching the player, era, pace, opponent defense and minutes. Ties stay in the denominator. Regular-season games of 5+ minutes are included by default, the same games the cards average. Overall ignores the three hints. Orange flags fewer than 10 matches or all or no clears. A dash means no rate. The median counts each rated card once, including zero clears. Unrated cards are excluded and sorted last. Omit one season at a time to see how much the sample changes. These ranges measure sensitivity only. Choose Est in Sort to display the experimental comparison.</p>'+
     '<h3>Weighted rate · W</h3><p>The pace and defense figures behind the cards differ a little from ours, so a game close to a cutoff may have printed the other hint. W counts every game in the card’s minutes band by how likely it is to have printed both hints. “23.5 g” says how many full matches those weights are worth. Under 10 is orange. W never sets the star or the order.</p>'+
@@ -834,6 +837,8 @@ const cashKey=cards=>cards?JSON.stringify([liveRound,liveLine,cards,
 // Only here in the panel. Nothing about the tip is sent to the overlay.
 // Whenever the tip could show, the spot says what the chosen mode needs to go
 // on; the tip replaces that line when it fires. On R1 it shows the both-clear chance.
+// 1.14.3 draws the same comparison as a bar (best pick against the need) and,
+// until the tip could speak, says what it is waiting for. No new verdict.
 function showCash(){
   const cards=cashCards(),note=$('liveCash'),mode=$('tipEV').checked?'ev':'safe';
   const sure=cards&&steadyCash.ready&&cashKey(cards)===steadyCash.key&&$('livePlan').value==='guide'&&
@@ -842,6 +847,52 @@ function showCash(){
   const text=tip?cashText(tip,liveRound):sure?needText(mode,liveRound):bothText();
   note.hidden=!text;
   note.innerHTML=text;
+  note.classList.toggle('fired',!!tip);
+  // The best pick: the highest Typical among cards with 5+ matched games, as the tip takes it.
+  const rated=sure?cards.filter(c=>c.n>=Ladder.leastMatches&&Ladder.probability(c.chance)):[];
+  const best=rated.length?Realistic.whole(Math.max(...rated.map(c=>c.chance))):null;
+  showMeter(sure?best:null,mode);
+  $('cashTip').hidden=liveRound===1;
+  const wait=!text&&Ladder.board(liveRound)&&!liveBlocked&&$('livePlan').value==='guide'&&!Ladder.pickIssue(liveRound,livePicks)?waitText():'';
+  $('liveWait').hidden=!wait;
+  $('liveWait').textContent=wait;
+  // R1: the both-clear line already says both must clear on different teams.
+  $('liveScenario').classList.toggle('both',liveRound===1&&!!text);
+  showNeeds(sure?best:null,mode);
+}
+// What the need line or the both-clear chance waits for.
+function waitText(){
+  const read=reviewable().length;
+  if(read<10)return 'Reading '+read+' of 10 cards';
+  if(liveCards.some(r=>r.checkPPG||keptPPG(r.card).ppg==null))return 'A PPG is not read yet · scroll back to that card';
+  if(unread.size)return 'Rescanning a card';
+  return liveRound===1?'':'Checking the board…';
+}
+// Best pick against the need, in whole percent: the fill ends at the best pick,
+// the tick stands at the need of the chosen mode (both with Needs on).
+function showMeter(best,mode){
+  const meter=$('liveMeter'),round=liveRound,show=best!=null&&round>1;
+  meter.hidden=!show;
+  $('liveBest').innerHTML=show?'Best <b>'+best+'%</b>':'';
+  if(!show)return;
+  const need=needPercent(mode,round);
+  meter.classList.toggle('short',best<need);
+  meter.style?.setProperty('--best',best+'%');
+  meter.style?.setProperty('--safe',needPercent('safe',round)+'%');
+  meter.style?.setProperty('--ev',needPercent('ev',round)+'%');
+  meter.dataset&&(meter.dataset.mode=mode);
+}
+// Needs (a switch): both modes against the best pick, and every round's needs.
+function showNeeds(best,mode){
+  const box=$('liveNeeds');
+  box.hidden=!view.needs||!Ladder.board(liveRound);
+  if(box.hidden)return;
+  const round=liveRound,gap=need=>best==null?'':best===need?' · at the need':' · '+Math.abs(best-need)+(best>need?' pts over':' pts short');
+  const line=(m,name)=>'<p class="needRow'+(m===mode?' chosen':'')+'"><i class="key '+m+'"></i>'+name+' needs <b>'+needPercent(m,round)+'%+</b>'+gap(needPercent(m,round))+'</p>';
+  const rows=[2,3,4,5,6,7,8].map(r=>'<tr'+(r===round?' class="now"':'')+'><td>R'+r+'</td><td>'+dollars(Ladder.cash[r-1])+'</td><td>'+
+    needPercent('safe',r)+'%</td><td>'+needPercent('ev',r)+'%</td></tr>').join('');
+  $('needsBody').innerHTML=(round>1?line('safe','Play safe')+line('ev','Max EV (pure math)'):'<p class="needRow">R1 pays nothing yet: both picks must clear.</p>')+
+    '<table class="needTable"><caption>Needs by round · $5 entry</caption><thead><tr><th>Board</th><th>Holding</th><th>Play safe</th><th>Max EV</th></tr></thead><tbody>'+rows+'</tbody></table>';
 }
 const dollars=cents=>'$'+(cents%100?(cents/100).toFixed(2):String(cents/100));
 // The least whole percent at which the mode goes on, rounded up, so "61%+" holds
@@ -877,7 +928,13 @@ function cashText({mode,hold,chance},round){
 }
 // The title is written again when the note changes between frames.
 let titleText=()=>'';
-function showTitle(text){titleText=text;$('liveTitle').textContent=text();}
+function showTitle(text){
+  titleText=text;
+  const el=$('liveTitle'),words=text();
+  el.textContent=el.title=words;
+  // The dot: green once all ten are read, rated and current, amber otherwise.
+  el.classList.toggle('ok',!paused&&liveCards.length===10&&reviewable().length===10&&recent.size===10&&!unread.size&&!liveBlocked);
+}
 function redrawLive(){
   if(mode!=='live')return;
   if(paused)showTitle(titleText);else renderLive(true,true);
@@ -890,6 +947,8 @@ function pauseLive(){
   $('liveScenario').hidden=true;
   $('liveStep').textContent=$('liveBasis').textContent='';
   $('liveCash').hidden=true;
+  $('liveWait').hidden=$('liveMeter').hidden=$('liveNeeds').hidden=true;
+  $('liveBest').innerHTML='';
   $('liveRows').hidden=true;
   $('liveCoverage').hidden=true;
   $('estCount').textContent='';
@@ -967,6 +1026,7 @@ window.liveFrame=(rows,round,reset,terms={},generation=liveGeneration,top=false)
   pauseLive();
   // Never bridge an unidentified frame, even when the next line is identical.
   if(!Ladder.board(round))round=0;
+  if(reset)afterResults();
   if(reset || !round || round!==liveRound)clearLive(!reset&&!round&&!liveRound&&rows.length>0&&!!liveGroup);
   if(round&&!reset){
     liveRound=round; // Header evidence survives empty or wholly rejected rows.
@@ -1065,7 +1125,7 @@ window.liveFrame=(rows,round,reset,terms={},generation=liveGeneration,top=false)
   $('liveCoverage').textContent=describeHistory(liveCards.map(r=>recent.has(liveID(r.card))?r:null));
   $('estCount').textContent=liveCards.filter(r=>recent.has(liveID(r.card))&&!r.checkPPG&&Ladder.probability(r.estimate)).length+' / '+liveCards.length;
   liveTitle=liveCards.length+' / 10 seen · >'+target+' · '+ready+' rated'+
-    (liveBlocked?' · check board':liveCards.some(r=>r.invalid)?' · invalid':recent.size<liveCards.length?' · rescan':read<liveCards.length?' · check hints':liveRound?' · R'+liveRound:' · current frame only');
+    (liveBlocked?' · check board':liveCards.some(r=>r.invalid)?' · invalid':recent.size<liveCards.length?' · rescan':read<liveCards.length?' · check hints':liveRound?'':' · current frame only'); // the round has its own pill (1.14.3)
   renderLive();
 };
 // marksOnly: the note, tags or flags changed, not the rates or the comparison.
@@ -1089,29 +1149,144 @@ function renderLive(confirmation=false,marksOnly=false){
   if(!marksOnly)showScenario(true,ranking,items,liveBlocked,stars);
   showCash();
   const close=closeCall(stars,items.map(item=>item.rates));
-  $('liveRows').innerHTML=closeNote(close)+liveCards.map(({card:c,over,n,rate,reason,estimate,small,checkPPG,weighted,count,cushion:cu},i)=>{
-    if(!recent.has(liveID(c))){n=0;reason='Rescan';weighted=null;}
-    const few=tooFew(count);
-    const typical=weighted?headline(Realistic.rate(playerOf(c),c,liveLine,liveRound),n):null;
-    const kept=keptPPG(c).ppg;
-    return '<div class="liveRow"'+rankAttr(stars.marks[i])+'><div><b>'+marker(stars.marks[i])+esc(c.name)+(window.Book?.tag(c,'live')||'')+
-      (rescanning(liveID(c))?'<span class="rescanTag">rescanning</span>':'')+'</b><small>'+C.eraLabel(c.era)+' · '+(!recent.has(liveID(c))?'Prior read':checkPPG||c.ppg==null?'Check PPG'+(kept==null?'':' ('+num(kept)+' read)'):num(c.ppg)+' PPG')+' · '+
-    '<span class="hints">'+[c.pace,c.defense,c.minutes].map(esc).join('/')+'</span></small>'+liveSD(c,liveCards[i])+
-    (recent.has(liveID(c))?cushionNote(cu,liveLine,stars.marks[i],close):'')+'</div>'+
-    '<div class="'+(n<10||few||extreme({n,over})?'gold':'teal')+'"><b'+(typical?' class="typical" title="'+esc(typicalTitle)+'"':'')+'>'+
-    (typical||(n?historical({n,over,rate},count):esc(reason||'Check card')))+
-    // The raw match rate on its own line and the count (with Est when compared) below,
-    // so the column stays as narrow as in 1.14.0 and names keep their room.
-    '</b>'+(typical?'<small>'+esc(rawLine({n,over,rate},false))+'</small>':'')+
-    '<small>'+(n>=Ladder.leastMatches&&!few?over+'/'+n:'')+(n&&compare?' <span class="experimental '+(small?'gold':'est')+'">· Est '+pct(items[i].rates.Est)+'</span>':'')+'</small>'+
-    (weighted&&!typical?realisticRate(Realistic.rate(playerOf(c),c,liveLine,liveRound),weighted):'')+weightedRate(weighted)+'</div></div>';
-  }).join('');
+  // Best first (1.14.3), in the star's own order, unless Board order is on.
+  const order=view.order?liveCards.map((r,i)=>i):starOrder(stars,items.map(item=>item.rates));
+  $('liveRows').innerHTML=closeNote(close)+order.map(i=>liveRow(i,stars.marks[i],close,compare,items[i].rates)).join('');
 }
+// The cards as the star ranks them: Typical in whole percent, then H in tenths
+// (or the one rate that ranks without a round, or with Est compared), then the
+// card read first. Cards that cannot be ranked keep their place after those.
+function starOrder(stars,rates){
+  const tenths=v=>Number((100*v).toFixed(1).replace('.',''));
+  const key=r=>!(r?.n>=Ladder.leastMatches)?null:stars.metric==='Typical'?
+    Ladder.probability(r.H)&&Ladder.probability(r.Typical)?[Ladder.whole(r.Typical),tenths(r.H)]:null:
+    Ladder.probability(r[stars.metric])?[tenths(r[stars.metric]),0]:null;
+  const keys=rates.map(key);
+  return rates.map((r,i)=>i).sort((a,b)=>{
+    const x=keys[a],y=keys[b];
+    if(!x||!y)return x?-1:y?1:a-b;
+    return y[0]-x[0]||y[1]-x[1]||a-b;
+  });
+}
+// One card. ★ and ◆ rows are larger; every other row is one line. The rest of
+// what 1.14.2 showed is one switch away (Stats, Est, My picks).
+function liveRow(i,mark,close,compare,rates){
+  let {card:c,over,n,rate,reason,small,checkPPG,weighted,count,cushion:cu}=liveCards[i];
+  const current=recent.has(liveID(c));
+  if(!current){n=0;reason='Rescan';weighted=null;}
+  const few=tooFew(count);
+  const chance=weighted?Realistic.rate(playerOf(c),c,liveLine,liveRound):null;
+  const typical=weighted?headline(chance,n):null;
+  const kept=keptPPG(c).ppg,noPPG=current&&(checkPPG||c.ppg==null);
+  const ppg=!current?'Prior read':noPPG?'Check PPG'+(kept==null?'':' ('+num(kept)+' read)'):num(c.ppg)+' PPG';
+  const hints=[c.pace,c.defense,c.minutes].map(esc).join('/');
+  const value=typical||(n?historical({n,over,rate},count):esc(reason||'Check card'));
+  // The bar under a one-line card is its Typical, drawn to scale. Only to read faster.
+  const bar=typical&&!mark?'<i class="mini" style="--v:'+parseInt(typical,10)+'%"></i>':'';
+  const stats=view.stats?'<small class="meta">'+C.eraLabel(c.era)+' · '+ppg+' · <span class="hints">'+hints+'</span></small>'+
+    (n?'<small class="statLine">'+(typical?esc(rawLine({n,over,rate},false))+' · ':'')+(n>=Ladder.leastMatches&&!few?over+'/'+n:'')+'</small>':'')+
+    (weighted&&!typical?realisticRate(chance,weighted):'')+weightedRate(weighted)+liveSD(c,liveCards[i]):'';
+  return '<div class="liveRow"'+rankAttr(mark)+' data-slot="'+i+'" title="'+esc(c.name+' · '+C.eraLabel(c.era)+' · '+[c.pace,c.defense,c.minutes].join('/'))+'">'+
+    '<div class="who"><b class="name">'+marker(mark)+esc(c.name)+(window.Book?.tag(c,'live')||'')+
+    (rescanning(liveID(c))?'<span class="rescanTag">rescanning</span>':'')+(noPPG&&!view.stats?'<span class="ppgTag">'+esc(ppg)+'</span>':'')+'</b>'+
+    (current?cushionNote(cu,liveLine,mark,close):'')+stats+(view.mine?mineLine(c):'')+'</div>'+bar+
+    '<div class="odds '+(n<10||few||extreme({n,over})?'gold':'teal')+'"><b'+(typical?' class="typical" title="'+esc(typicalTitle)+'"':'')+'>'+value+'</b>'+
+    (n&&compare?'<small class="experimental '+(small?'gold':'est')+'">Est '+pct(rates.Est)+'</small>':'')+'</div></div>';
+}
+// What the live list shows beyond the essentials (1.14.3). Each extra opens in
+// place and stays as it was left. Est is not among them: it moves the star, so
+// it still starts off with every overlay.
+const viewKey='chalk.lens.view',view={needs:false,stats:false,mine:false,order:false};
+try{const saved=JSON.parse(window.localStorage.getItem(viewKey)||'{}');for(const k in view)view[k]=saved?.[k]===true;}catch{}
+const viewButtons={needs:'viewNeeds',stats:'viewStats',mine:'viewMine',order:'viewOrder'};
+function showView(){
+  for(const [k,id] of Object.entries(viewButtons)){
+    $(id).setAttribute('aria-pressed',String(view[k]));
+    $('liveList').classList.toggle('v-'+k,view[k]);
+  }
+}
+for(const [k,id] of Object.entries(viewButtons))$(id).onclick=()=>{
+  view[k]=!view[k];
+  try{window.localStorage.setItem(viewKey,JSON.stringify(view));}catch{} // else for this session only
+  showView();
+  if(k==='mine'&&view.mine)loadPicks();
+  renderLive(true,true);
+};
+showView();
+// My picks: how often you took each player in this era and how those picks did,
+// from the ladder book (Runs › Picks by player). The book answers one question
+// at a time and this one takes about 2 s at 10,000 runs, so it is asked when the
+// switch goes on, when the overlay starts and a few seconds after results, at
+// most once a minute, and never for a frame.
+const picks={map:null,error:'',asking:false,at:0,timer:null};
+function loadPicks(soon=false){
+  if(!view.mine||picks.asking||soon&&Date.now()-picks.at<60000)return;
+  picks.asking=true;
+  (window.Book?.players?.()??Promise.resolve({error:'The ladder book is off.'})).then(r=>{
+    picks.asking=false;picks.at=Date.now();
+    if(!r?.players){picks.error=r?.error||'No reply from the ladder book.';}
+    else{picks.error='';picks.map=new Map(r.players.map(p=>[p.pid+'/'+p.era,p]));}
+    if(!paused)renderLive(true,true);
+  });
+}
+function afterResults(){
+  if(!view.mine||picks.timer)return;
+  picks.timer=setTimeout(()=>{picks.timer=null;loadPicks(true);},4000);
+}
+function mineLine(c){
+  const p=picks.map?.get(c.pid+'/'+c.era);
+  const text=!picks.map?(picks.error?'You: picks unavailable':'You: …'):!p?.picked?'You: never picked':
+    'You: picked '+p.picked+' · '+p.passed+' cleared · '+p.failed+' missed'+(p.open?' · '+p.open+' open':'');
+  const title=picks.error||'Your picks of '+c.name+' ('+C.eraLabel(c.era)+') saved by the ladder book since Lens 1.14.2, any hints. Display only.';
+  return '<small class="mine" title="'+esc(title)+'">'+esc(text)+'</small>';
+}
+// The ⋯ menu: review, payouts, text size and How it works.
+function showMenu(open){
+  $('liveMenu').hidden=!open;
+  $('liveMore').setAttribute('aria-expanded',String(open));
+}
+$('liveMore').onclick=()=>showMenu($('liveMenu').hidden);
+$('liveHow').onclick=()=>{showMenu(false);how();};
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('liveMenu').hidden){showMenu(false);e.preventDefault?.();}});
+window.addEventListener('mousedown',e=>{
+  if($('liveMenu').hidden||!e.target?.closest||e.target.closest('#liveMenu,#liveMore'))return;
+  showMenu(false);
+});
+// Text size for the cards, the strip and the Board view, remembered. The
+// controls above the cards keep their size, so the 76-point strip Lens covers
+// while a frame clears still holds only controls.
+const textKey='chalk.lens.textsize',sizes=[.85,.92,1,1.08,1.16,1.25,1.35];
+let textAt=2;
+try{const v=Number(window.localStorage.getItem(textKey));if(sizes.includes(v))textAt=sizes.indexOf(v);}catch{}
+function showText(){
+  document.documentElement?.style?.setProperty('--text',String(sizes[textAt]));
+  $('textSize').textContent=Math.round(100*sizes[textAt])+'%';
+  $('textSmaller').disabled=textAt===0;
+  $('textBigger').disabled=textAt===sizes.length-1;
+}
+function textSize(step){
+  const next=step===0?2:Math.max(0,Math.min(sizes.length-1,textAt+step));
+  if(next===textAt)return;
+  textAt=next;
+  try{window.localStorage.setItem(textKey,String(sizes[textAt]));}catch{}
+  showText();
+}
+$('textSmaller').onclick=()=>textSize(-1);
+$('textBigger').onclick=()=>textSize(1);
+window.addEventListener('keydown',e=>{
+  if(!e.metaKey||e.altKey||e.ctrlKey)return;
+  const step={'=':1,'+':1,'-':-1,'_':-1,'0':0}[e.key];
+  if(step===undefined)return;
+  e.preventDefault?.();
+  textSize(step);
+});
+showText();
 window.overlayEnded=(notice='',needsAccess=false,choose=false)=>{
   const fromEst=$('liveEst').checked;
   $('liveEst').checked=false;
   const review=reviewing && !paused && reviewable().length ? {cards:reviewable().map(r=>r.card),line:liveLine,group:liveGroup,picks:livePicks,context:{round:liveRound,changed:$('livePlan').value!=='guide'}} : null;
   reviewing=false;
+  showMenu(false);
   clearLive();
   window.Book?.interrupted();
   $('liveList').hidden=true;
@@ -1139,6 +1314,7 @@ window.overlayEnded=(notice='',needsAccess=false,choose=false)=>{
   }
 };
 function sessionControls(text,choosing){
+  if(!choosing&&mode!=='live')loadPicks();
   $('captureTools').hidden=true;
   mode=choosing?'picking':'live';
   $('liveList').hidden=choosing;
@@ -1152,6 +1328,8 @@ function sessionControls(text,choosing){
   $('choose').hidden=true;
   $('summary').textContent=text;
   $('summary').classList.toggle('active',text.startsWith('Connected'));
+  // The live list says the same as "Connected · 10 rates over 22.5", so that line steps aside.
+  $('summary').classList.toggle('routine',/^Connected · \d+ rates? over /.test(text));
   $('notice').textContent='Live · '+C.samples.rs;
   $('access').hidden=true;
   $('autoHint').hidden=false;

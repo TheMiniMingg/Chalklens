@@ -1,6 +1,6 @@
-# Chalk Lens 1.14.2
+# Chalk Lens 1.14.3
 
-Build 25.
+Build 28.
 
 [Matched shooting, data provenance, formula and holdout results](SHOOTING.md) explains the experimental estimate. The exact historical count remains primary.
 
@@ -8,7 +8,7 @@ Open [Launch-Chalk-Lens.command](../Launch-Chalk-Lens.command) from this workspa
 
 ## Win rate and runs
 
-The runs button sits beside History on Home, between Stop overlay and Hide controls in Live, and next to History on the board. Once a run has a result it shows your win rate and record, such as **WR 40% · 2W 3L**: runs won or cashed out, and runs lost. Before the first result it shows **Runs 0**. **Check** takes the place of the counts when a reading needs you, and the counts drop out in the narrowest window. Open it for the full record: the win rate, how many runs you won or cashed out, how many you lost, and since when.
+The runs button sits beside History on Home, in the top bar in Live, and next to History on the board. Once a run has a result it shows your win rate and record, such as **WR 40% · 2W 3L**: runs won or cashed out, and runs lost. Before the first result it shows **Runs 0**. **Check** takes the place of the counts when a reading needs you, and the counts drop out in the narrowest window. Open it for the full record: the win rate, how many runs you won or cashed out, how many you lost, and since when.
 
 The record keeps every launch. Lens saves the counts, and nothing else, in `~/Library/Application Support/Chalk Lens/run-record.json`, beside the ladder book, so every Lens build on this Mac adds to the same record. A run that is still open, or whose result is Unknown, counts for neither side. A cash-out at any rung and a run with all eight rounds won both count as won.
 
@@ -24,9 +24,25 @@ Open the runs button when it says **Check**, after a break or a possible new run
 
 The list survives stopping Live, Reset and reloading the Lens window. Quitting Lens clears the list, but not the win rate. Saved evaluations use their existing separate History store. Preview, opened images, pastes, area captures and History do not add runs. See [the candidate notes](../CANDIDATE.md) for coverage and limits.
 
+## Live panel (1.14.3)
+
+The live panel reads best first. A one-line top bar holds the controls, the round and a status line (a green dot once all ten cards are read and current). The strip under it shows what you hold, the chosen mode's need and the best pick as a bar: **Best 64%** against a tick at the need, amber when the best pick is short. On R1, where nothing is paid yet, it says both picks must clear. While the need line waits it says why, such as **Reading 7 of 10 cards** or **A PPG is not read yet**.
+
+The cards are sorted by the same rule as the ★: Typical in whole percent, then H. The ★ card is large, ◆ cards are medium, and the rest take one line each so all ten fit at the default size. A card that cannot be ranked goes last, in board order. The numbers, the badges, the ★ and the ◆ are the same as in 1.14.2; only the order and the layout change. The tie-break line (**+4.5 over line · 22 games**) shows under the marked cards on a close call.
+
+Switches add to the base view and are remembered between launches:
+
+- **Needs**: Play safe and Max EV (pure math) against the best pick, and a table with both needs for every round. **Math and limits** opens the full explanation.
+- **Stats**: era, PPG, hints, raw match rate, over/n, W, Pts SD, games and years under each card, as in 1.14.2.
+- **Est**: the experimental estimate, as before. It moves the ★ to Est and starts off with every overlay.
+- **My picks**: how often you picked each player in this era and how those picks did, such as **You: picked 3 · 2 cleared · 1 missed**, from the ladder book (picks saved from Lens 1.14.2 on). Lens asks the book once when the switch is turned on, when the overlay starts and a few seconds after each run ends, never on every frame.
+- **Board order**: the cards in the game's order instead of best first.
+
+**⋯** holds Stop & review cards, the payout schedule, text size and How it works. Text size runs from 85% to 135% and is remembered; ⌘+ and ⌘− change it and ⌘0 resets it, in the live panel and on the board. Colors match the game window: the ★ is yellow and the ◆ teal, like the outlines.
+
 ## Era points
 
-Look for **Pts SD** below a current player in the live list or on the board. It covers regular-season games of 5+ minutes, the games the cards average, and “g” gives their number. The year count shows how many seasons had data in the five-year era. Open an undated player detail and expand **Era points** to see the mean, high, low and SD of those games. The line below them repeats the figures for all games, which must match the stored table.
+Look for **Pts SD** below a current player on the board, or in the live list with **Stats** on. It covers regular-season games of 5+ minutes, the games the cards average, and “g” gives their number. The year count shows how many seasons had data in the five-year era. Open an undated player detail and expand **Era points** to see the mean, high, low and SD of those games. The line below them repeats the figures for all games, which must match the stored table.
 
 Players with fewer than 20 such games are marked **Small sample** in orange. Under 5, Est and W show a dash and H shows only its fraction. Under 2 there is no SD. The card always stays in the list. Among the 3,935 on-demand player eras 962 have fewer than 20 and 448 fewer than 5. None of the 260 tracked ones do. In **Database**, choose **Show database and scores** and then **Players**. Search by name or NBA ID. Choose **Playoffs only** under Source to see the three eras without regular-season data. The game log has a separate unfiltered era summary above its filters.
 
@@ -38,7 +54,7 @@ For a 2015–2020 window the five season ends are 2016 through 2020. High and lo
 
 **Close calls (1.14.2).** When two or more cards are in the ★ and ◆ band, a note above the list says so, such as "Tie: 2 cards at 67%" or "Close call: 3 cards within 2% of the top", and each card in the band gets one more line in the same plain style, such as **+4.5 over line · 22 games** or **1.5 under line · 9 games**. It takes the games that match all three hints, the same ones as over/n, and gives the middle game's points minus the line, so half of those games scored more. Inside 2 points the cards are near coin flips, and the line is context, not a verdict: in the tie-breaker research (research/tie-breakers/REPORT.md) more room over the line did no better at the same Typical, and it mostly repeats H. The ★ stays on the best Typical, and the line changes no badge, mark or odds. The ladder book keeps it with the odds of every card. Switch to Est to compare only experimental estimates; ★ and ◆ then follow Est. The bases never substitute for each other.
 
-Read the banked rung on the left of the arrow and the offered board on the right. Choose **Unknown** for a different or unverified payout schedule. On a round 2 to 8 board with the guide payouts, the line under the arrow says what you hold and what the chosen mode needs to go on, such as **Holding $6.25 · Play safe goes on at 61%+**. Lens no longer says "Favors climb" or "Favors cash": on live boards that line compared the top raw H with a one-step break-even and was too sure of itself. Open **Math** for both modes' needs, each card's Typical against the need, the one-step break-even as a reference only, and the assumptions. None of these rates is validated draw odds.
+Read the banked rung on the left of the arrow and the offered board on the right. Choose **Unknown** for a different or unverified payout schedule. On a round 2 to 8 board with the guide payouts, the line under the arrow says what you hold and what the chosen mode needs to go on, such as **Holding $6.25 · Play safe goes on at 61%+**. Lens no longer says "Favors climb" or "Favors cash": on live boards that line compared the top raw H with a one-step break-even and was too sure of itself. Turn on **Needs** in the live panel for both modes against the best pick and the needs of every round, or open **Math and limits** there for both modes' needs, each card's Typical against the need, the one-step break-even as a reference only, and the assumptions. None of these rates is validated draw odds.
 
 After R1 include the pick instruction in a capture. “Make 1 pick” and “Select a player” are supported. A missing instruction requires a rescan. Unclear, conflicting and multi-pick requirements turn the need line and the tip off. Start a new board if a conflicting reading was wrong. An entirely hand-entered board retains the labeled guide assumption.
 
@@ -152,7 +168,7 @@ Choose **History** from the launcher or the board. Search for a player and choos
 - **Live overlay** follows the native Chalkboard window. Keep it in front and pause after scrolling. On macOS 15.2 or later, **Choose window** lets you share one window for the session. Use **◼ Lens** in the menu bar to stop. Lens processes images locally. It removes the temporary area selection after reading it and does not record audio or keep live frames.
 - **Open board** lets you add or edit cards and import screenshots with ⌘O. **Details** exposes the sample and sorting controls. **Database** (⌘D) opens the tracked game explorer. Its hints are the ones H uses, so a game log filtered by a card's hints at **5+ minutes · RS** has as many games as that card's H.
 
-**Live and Preview use regular-season games of 5+ minutes.** Finishers and other sample filters apply only while reviewing a board. **Stop & review cards** opens the live sample so the counts agree.
+**Live and Preview use regular-season games of 5+ minutes.** Finishers and other sample filters apply only while reviewing a board. **Stop & review cards**, under ⋯ in the live panel, opens the live sample so the counts agree.
 
 Lens combines up to ten players across scrolls only while it can read the same round number and line. A missing round limits the list to the current frame. A changed round, conflicting round labels or a results screen clears the previous list. If a new run has the same round number and line and you skipped the results screen, press **Reset** to reread the board.
 
@@ -168,7 +184,7 @@ The board and live list summarize only rated histories. The median weights each 
 
 **W**, the weighted history, sits next to H. Our pace and defense figures differ a little from the ones behind the cards, so W counts every game in the card’s minutes band by the chance that it printed the same hints. “W 64.0% · 23.5 g” means a weighted rate of 64.0% from games worth 23.5 full matches. Under 10 is orange. Typical is the main figure, and the badges and rankings do not use W. See [the formula](SHOOTING.md#w-the-weighted-history).
 
-**Est** is optional, and in Live it shows only with **Compare experimental Est** selected. On live round 2 to 4 picks it ran about 10 points above results. The count beside the checkbox shows how many recognized cards have an estimate. In review, choose **Est** under Sort or open **Show calculation and inputs** on a player. A separate Est warning concerns shot counts. The orange historical badge now depends only on historical match count and extremes.
+**Est** is optional, and in Live it shows only with the **Est** switch on, and it starts off with every overlay. On live round 2 to 4 picks it ran about 10 points above results. The count beside the switch shows how many recognized cards have an estimate. In review, choose **Est** under Sort or open **Show calculation and inputs** on a player. A separate Est warning concerns shot counts. The orange historical badge now depends only on historical match count and extremes.
 
 The detail view shows how far one changed result moves the history and the range after omitting each represented season in turn. These describe sensitivity to the observed sample. Even a narrow range can be biased by missing candidates and reconstructed hints. A dated review requires a unique appearance and omits its entire season and later seasons. The database keeps unknown results blank even if a player is absent from a winners list.
 

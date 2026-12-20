@@ -50,7 +50,7 @@ function showScenario(live,ranking,items,blocked='',stars=ranking){
   const {state}=Ladder.step(round,null,guide);
   const status=$(live?'liveStep':'step');
   const note=$(live?'liveBasis':'basis');
-  if(live)$('liveMove').textContent=round?moveLabel(round):'Round ?';
+  if(live)$('liveMove').textContent=Ladder.board(round)?'R'+round:'R?';
   const mode=$('tipEV').checked?'ev':'safe';
   let summary;
   if(blocked)summary=blocked+' · no comparison';
