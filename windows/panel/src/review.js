@@ -2,34 +2,11 @@
 // Read-only presentation shared by the active board, snapshots and replays.
 // Every function takes the line from that evaluation, never from the toolbar.
 const archive=JSON.parse($('evaluations').textContent);
-// In the app, History lives in files on the Mac (Journal.fileStorage): no
-// WebKit 5 MB limit. The standalone page keeps using its browser storage.
-const historyFiles=bridge&&window.lensHistory?.items?window.lensHistory:null;
-function historyStorage(){
-  if(!historyFiles)return window.localStorage;
-  const store=Journal.fileStorage(historyFiles.items,value=>bridge.postMessage({action:'historyStore',...value}));
-  // The first launch with files copies every board saved in WebKit storage.
-  // The WebKit copy stays where it is.
-  if(!historyFiles.imported){
-    try{
-      const old=window.localStorage;
-      for(let i=0;i<old.length;i++){
-        const key=old.key(i);
-        if(key?.startsWith(Journal.prefix)&&store.getItem(key)===null)store.setItem(key,old.getItem(key));
-      }
-      bridge.postMessage({action:'historyStore',op:'imported'});
-    }catch{} // tried again at the next launch
-  }
-  return store;
-}
-const journal=Journal.open(historyStorage);
-// Lens opens History with the newest boards only. Every board stays saved.
-if(historyFiles&&historyFiles.total>Object.keys(historyFiles.items).length){
-  $('historyNote').hidden=false;
-  $('historyNote').textContent='Showing your newest '+Object.keys(historyFiles.items).length.toLocaleString()+' of '+
-    historyFiles.total.toLocaleString()+' saved boards. Every board stays saved on this Mac in Application Support › Chalk Lens › History.';
-}
-window.historyWriteFailed=key=>{journal.fail(key);storageStatus();};
+// Lens for Windows keeps no History: nothing is read from or written to
+// storage, and the journal stays empty. Only its read-only helpers are used.
+const noStorage={length:0,key:()=>null,getItem:()=>null,setItem(){throw Error('No History on Windows');},removeItem(){}};
+const journal=Journal.open(()=>noStorage);
+window.historyWriteFailed=()=>{};
 const sampleRules={
   rs:'Regular-season games of 5+ minutes, the ones the cards average.',
   research:'Regular season with recorded time, excluding known injury and other exits.',
@@ -241,35 +218,16 @@ const savingKey='chalk.lens.autosave';
 function storageStatus(){
   $('storageWarning').hidden=!journal.warning;
   $('storageWarning').textContent=journal.warning;
-  $('savedState').textContent=journal.warning?'Check storage':!$('autoSave').checked?'Saving off':
-    example?'Example · unsaved':currentGroup.revision?'Saved · v'+currentGroup.revision:'Local autosave';
+  $('savedState').textContent=example?'Example':'';
 }
-try{$('autoSave').checked=window.localStorage.getItem(savingKey)!=='off';}
-catch{$('autoSave').checked=true;}
+$('autoSave').checked=false;
 $('autoSave').onchange=()=>{
   storageStatus();
   try{window.localStorage.setItem(savingKey,$('autoSave').checked?'on':'off');}
   catch{$('storageWarning').hidden=false;$('storageWarning').textContent='Preference changed for this session only.';}
 };
 function recordBoard(group,kind,items,line,sample,round=null,live=null){
-  if(!$('autoSave').checked||!C.validLine(line)||!items.length)return;
-  const signature=JSON.stringify([line,sample,items.map(Journal.cardOf),
-    live?.map(r=>[r.n,r.over,r.rate,r.estimate,r.reason]),kind]);
-  if(group.signature===signature)return;
-  const offers=items.map((card,i)=>{
-    const source=live&&!C.findPlayer(roster,card.name,card.era)?extraHistory:roster;
-    return Journal.capture(card,C.analyze(source,card,line,sample),data.thresholds[card.era],live?.[i]);
-  });
-  const revision=group.revision+1;
-  const saved=journal.add({id:group.run+'-'+revision,run:group.run,revision,kind,source:'Local',
-    line,sample,round,time:Date.now(),offers,version:'1.14.4',data:archive.data,model:archive.model,
-    archive:archive.archive});
-  if(saved){
-    group.signature=signature;group.revision=revision;selectedBoard=null;
-    const prior=journal.records.find(b=>b.run===group.run&&b.revision===revision-1);
-    if(!saved.temporary&&Journal.supersedes(saved,prior))journal.remove(prior,saved);
-  }
-  storageStatus();
+  // Windows: boards are never saved (no History).
 }
 function remember(){
   if(!example&&!pendingHistory.length)recordBoard(currentGroup,'Board',cards,line,$('sample').value);
@@ -308,6 +266,7 @@ window.panelHasContent=()=>{
   return !!(root?.getClientRects().length && root.innerText.trim());
 };
 function historyMode(on){
+  on=false; // Windows: History never opens
   if(!on&&historyOpen())bridge?.postMessage({action:'bookmark'});
   document.body.classList.toggle('browsing',on);
   $('past').hidden=!on;
@@ -318,17 +277,12 @@ function historyMode(on){
 $('activeView').onclick=()=>historyMode(false);
 $('pastView').onclick=()=>historyMode(true);
 $('homeHistory').onclick=()=>{details(true);historyMode(true);};
-const sourceNote={
-  S35:'Simulated Free · manually reported Lens 1.11.2 offers. Timing unverified.',
-  P01:'Preliminary · mixed versions. First round reread with 1.11.2. Timing unverified.',
-  Series:'Earlier series · reported labels and rates. Card inputs and version unavailable.',
-  V11:'V11 · archived card inputs and approximate readings where recorded. Timing unverified.'
-};
+const sourceNote={};
 function boardLabel(b){
   const local=b.source==='Local';
   const name=local?b.kind+' '+new Date(b.time).toLocaleString([],{
     month:'short',day:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit'})+' v'+b.revision:
-    b.source+(b.offers[0].label?' · '+b.offers[0].label.replace('Free 1.9.1 build 10, ','').replace(' no-value test',''):b.run===b.source?'':' · '+b.run.replace('live-20261215-','Live ').replace('free-manual-','Free '));
+    b.source+(b.offers[0].label?'':'');
   return name+(b.round?' · R'+b.round:'')+' · >'+b.line;
 }
 function filterBoards(previous){
@@ -430,7 +384,7 @@ function previousPlayer(b,i){
       '<p class="detailmeta">PPG '+precise(o.ppg)+' · Pace '+esc(o.pace||'—')+' · Defense '+esc(o.defense||'—')+' · Minutes '+esc(o.minutes||'—')+'</p>'+
       '<p class="caption">Original filter and calculation details unavailable.</p>';
     const footer='<p class="caption">'+esc(original)+'</p>'+
-      (b.source==='V11'?'<p class="caption">Historical readings marked approximate. H interval unavailable. Est uncertainty and draw odds unavailable.</p>':uncertainty(x,true))+
+      (false?'<p class="caption">Historical readings marked approximate. H interval unavailable. Est uncertainty and draw odds unavailable.</p>':uncertainty(x,true))+
       '<p class="caption">Full-era comparisons may include the target and later games.</p>';
     const player=C.findPlayer(directory,o.name,o.era);
     const eligible=player&&(!o.pid||o.pid===player.id)&&o.minutes&&o.defense&&o.pace;

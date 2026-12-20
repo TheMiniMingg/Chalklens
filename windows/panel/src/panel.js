@@ -471,18 +471,17 @@ function edit(i) {
 }
 function how() {
   startSheet('How it works',
-    (bridge?'<h3>Capture one board</h3><p>Use Capture area or press Control + Shift + Command + 4, drag around the cards and line, then click Paste. Open saved images with ⌘O. Scroll and repeat for the same round. Choose New board before the next round.</p><p>Live overlay follows the shared Chalkboard window. Scroll and pause to collect cards. Each frame needs a line and complete cards. A missing or doubtful average is marked Check PPG. On captured boards, Check PPG withholds Est from the list and comparison until a suitable card PPG is supplied. The printed PPG only checks that the right card was read. H, W and Est do not use it. Live uses regular-season games of 5+ minutes. The sample filter applies only in review. An unreadable round limits the list to this frame. Reset between boards if the line and round repeat. It never clicks, selects players or records video.</p>'+
+    (bridge?'<h3>Capture one board</h3><p>Press Windows + Shift + S, drag around the cards and line, then click Paste, or open saved screenshots with Ctrl+O. Scroll and repeat for the same round. Choose New board before the next round.</p><p>Live overlay follows the window that shows your phone (the mirror window you choose). Scroll and pause to collect cards. Each frame needs a line and complete cards. A missing or doubtful average is marked Check PPG. On captured boards, Check PPG withholds Est from the list and comparison until a suitable card PPG is supplied. The printed PPG only checks that the right card was read. H, W and Est do not use it. Live uses regular-season games of 5+ minutes. The sample filter applies only in review. An unreadable round limits the list to this frame. Reset between boards if the line and round repeat. It never clicks, selects players or records video.</p>'+
       '<h3>The live panel</h3><p>Cards are listed best first, in the order of the ★: Typical in whole percent, then H, then the card read first. The ★ card is the largest, ◆ cards come next, and every other card takes one line. Cards that cannot be ranked (fewer than 5 matched games, Check hints, Rescan) come last. Board order lists the cards as they were read instead.</p>'+
-      '<p>Above the cards, the strip says what you hold and what the chosen mode needs, draws the best pick against that need, and shows the cash-out tip when it fires; the tip also shows on the game, next to the line to beat. On R1 it shows the chance that the two top cards both clear. Until all ten cards are read it says what it is waiting for. The top bar shows the round, the line and a dot that turns green once all ten cards are read and current. Saving is quiet: only what needs you is shown. Stop, Hide controls, Reset and Record picks are under ⋯.</p>'+
-      '<p>The switches add to the base view and are remembered: Needs (both modes against the best pick, and the needs for every round), Stats (era, PPG, hints, raw match rate, games, W and points SD under each card), My picks (how often you picked each player in this era and how those picks did, from the ladder book, Lens 1.14.2 on), Who (the teams he played for in this era, his minutes a game and his points a game season by season, from the card’s own games; also on hover) and Odds (your real odds: how often you cleared each round with your own picks and your chance of reaching it, from your ladder book; a round shows a rate from 30 rounds played). Under ⋯, Board order lists the cards in the game’s order and Compact list puts the ★ and ◆ cards on one line too. Click a card, or press Enter on it, and its badge blinks on the game. Est compares the experimental estimate and moves the ★ to it, as before, so it starts off with every overlay. Text size is under ⋯, or press ⌘+, ⌘− and ⌘0. No switch changes a number, a badge or the ★.</p><p>On the game, the ★ badge is filled yellow with a ★ before the number when it fits, the ◆ badge is tinted teal with a teal ring, and every other badge has white text and no ring. Orange text means fewer than 10 games or all or no clears; on the ★ badge an orange ring says it.</p>':'')+
-    '<h3>Board history</h3><p>Choose History to revisit earlier rounds and player evaluations without changing the board. Local saving keeps committed boards and changed live lists on this device, including matched rows. Turn it off or delete a local snapshot in History. Examples are excluded. A saved time does not establish pre-reveal timing. Archived card reports keep their original values separate from any reconstruction. Choose Show calculation and inputs for the math. Show games and scores can expose the target and later games.</p>'+
+      '<p>Above the cards, the strip says what you hold and what the chosen mode needs, draws the best pick against that need, and shows the cash-out tip when it fires; the tip also shows on the game, next to the line to beat. On R1 it shows the chance that the two top cards both clear. Until all ten cards are read it says what it is waiting for. The top bar shows the round, the line and a dot that turns green once all ten cards are read and current. Stop, Hide controls and Reset are under ⋯. Lens for Windows keeps no record: it saves no boards, picks, results or history.</p>'+
+      '<p>The switches add to the base view and are remembered: Needs (both modes against the best pick, and the needs for every round), Stats (era, PPG, hints, raw match rate, games, W and points SD under each card) and Who (the teams he played for in this era, his minutes a game and his points a game season by season, from the card’s own games; also on hover). Under ⋯, Board order lists the cards in the game’s order and Compact list puts the ★ and ◆ cards on one line too. Click a card, or press Enter on it, and its badge blinks on the game. Est compares the experimental estimate and moves the ★ to it, as before, so it starts off with every overlay. Text size is under ⋯, or press Ctrl+plus, Ctrl+minus and Ctrl+0. No switch changes a number, a badge or the ★.</p><p>On the game, the ★ badge is filled yellow with a ★ before the number when it fits, the ◆ badge is tinted teal with a teal ring, and every other badge has white text and no ring. Orange text means fewer than 10 games or all or no clears; on the ★ badge an orange ring says it.</p>':'')+
     '<h3>Matched rate</h3><p>Count games strictly over the line and divide by all games matching the player, era, pace, opponent defense and minutes. Ties stay in the denominator. Regular-season games of 5+ minutes are included by default, the same games the cards average. Overall ignores the three hints. Orange flags fewer than 10 matches or all or no clears. A dash means no rate. The median counts each rated card once, including zero clears. Unrated cards are excluded and sorted last. Omit one season at a time to see how much the sample changes. These ranges measure sensitivity only. Choose Est in Sort to display the experimental comparison.</p>'+
     '<h3>Weighted rate · W</h3><p>The pace and defense figures behind the cards differ a little from ours, so a game close to a cutoff may have printed the other hint. W counts every game in the card’s minutes band by how likely it is to have printed both hints. “23.5 g” says how many full matches those weights are worth. Under 10 is orange. W never sets the star or the order.</p>'+
     '<h3>Typical this round</h3><p>Once a round is known, a card with 5+ matched games shows Typical, in whole percent, on its badge and as its headline. It is the matched rate adjusted for this round: the hints can differ from ours by a band, and the game seems to deal cards near a target for each round. The raw match rate (H, with one decimal) sits below it. The ★ and the yellow badge on the game go to the best Typical, ties broken by H; ◆ and teal mark cards within 2 points. Without a round, the star follows H as before. Fewer than 5 games show the count and are never starred. On round 1 the panel also shows the chance that the two top cards both clear. The live list is sorted best first by the same rule as the ★ (Board order under ⋯ shows the game’s order). Provisional.</p>'+
-    '<h3>Close calls</h3><p>When two or more cards share the ★ and ◆ band, a note above the list says so, and each of those cards gets one more line, such as “+4.5 over line · 22 games”. It takes the same matching games as the over/n count and gives the middle game’s points minus the line: half of the games scored more. Inside 2 points the cards are near coin flips. The line and the game count are context, not proven to pick better: on past cards, more room over the line did no better at the same Typical, so the ★ stays on the best Typical. It changes no badge, mark or odds. The ladder book keeps it with the odds, and Runs › Picks by player counts how often you took the card with more room.</p>'+
+    '<h3>Close calls</h3><p>When two or more cards share the ★ and ◆ band, a note above the list says so, and each of those cards gets one more line, such as “+4.5 over line · 22 games”. It takes the same matching games as the over/n count and gives the middle game’s points minus the line: half of the games scored more. Inside 2 points the cards are near coin flips. The line and the game count are context, not proven to pick better: on past cards, more room over the line did no better at the same Typical, so the ★ stays on the best Typical. It changes no badge, mark or odds.</p>'+
     '<h3>Small samples</h3><p>Players with fewer than 20 games of 5+ minutes in the era are flagged. Under 5, Est and W are withheld and H shows only its fraction.</p>'+
     '<h3>What the hints mean</h3><p>We interpret 2015–2020 as the 2015–16 through 2019–20 seasons. Pace uses estimated possessions per 48 minutes. Defense uses the opponent’s regular-season defensive rating, NBA.com’s own for 2020–25 and our estimate before that. Med defense maps to Avg. Minutes are actual playing time. The experimental estimate (Est) combines the player’s average in the same minutes band with shooting and clears from the exact matches. These retrospective comparisons may include the hidden game and later games. A unique revealed date limits the detail view to completed seasons before the target season and drops card PPG. The board keeps its full-era history.</p>'+
-    '<div class="warning">The app’s eligible games and draw weights are unknown. Of 279 revealed cards, minutes agreed on 279, pace on 203, defense on 263 and all three on 191. Historical frequencies can differ from draw odds.</div>'+
+    '<div class="warning">The app’s eligible games and draw weights are unknown. Historical frequencies can differ from draw odds.</div>'+
     '<p>'+new Set(roster.map(p=>p.id)).size+' loaded players across '+roster.length+' eras. Select a card to see cutoffs, counts, games and scores. Details changes the sample. The research sample removes known exits and zero clocks.</p>');
 }
 function readOffer(text,list){
@@ -596,7 +595,7 @@ window.areaSelected=()=>{
 };
 function request(action,value=null) {
   if(!bridge || historyOpen() || sheet.open || $('scan').disabled || document.body.classList.contains('launching'))return;
-  busy(true);message(action==='scan'?'Finding Chalkboard…':'Reading on this Mac…');
+  busy(true);message(action==='scan'?'Finding Chalkboard…':'Reading the screenshot…');
   bridge.postMessage({action,value});
 }
 let dropped=null;
@@ -672,7 +671,7 @@ window.addEventListener('drop',e=>{
   if(historyOpen() || sheet.open || $('scan').disabled || document.body.classList.contains('launching'))return;
   const files=Array.from(e.dataTransfer.files);
   if(!bridge || !files.length || files.some(f=>!f.type.startsWith('image/'))){
-    message('Drop screenshots in the Mac app, or paste text.',true);return;
+    message('Drop screenshots in the app, or paste text.',true);return;
   }
   if(files.length>10 || files.some(f=>f.size>25*1024*1024)){
     message('Choose up to 10 screenshots, each under 25 MB.',true);return;
@@ -683,7 +682,7 @@ window.addEventListener('drop',e=>{
 function openSettings(){bridge.postMessage({action:'settings'});}
 $('access').onclick=openSettings;
 const idleSummary=$('summary').textContent;
-const shortcutHint='Press Control + Shift + Command + 4, drag around the line and cards, then click Paste.';
+const shortcutHint='Press Windows + Shift + S, drag around the line and cards, then click Paste.';
 let mode='idle', canChoose=false, canCapture=false;
 window.configureLens=(version,available,granted)=>{
   $('version').textContent='Lens '+version+' · OCR starting';
@@ -1265,6 +1264,7 @@ function whoText(c){
 // it still starts off with every overlay.
 const viewKey='chalk.lens.view',view={needs:false,stats:false,mine:false,who:false,order:false,compact:false,real:false};
 try{const saved=JSON.parse(window.localStorage.getItem(viewKey)||'{}');for(const k in view)view[k]=saved?.[k]===true;}catch{}
+view.mine=false;view.real=false; // Windows: no ladder book
 const viewButtons={needs:'viewNeeds',stats:'viewStats',mine:'viewMine',who:'viewWho',order:'viewOrder',compact:'viewCompact',real:'viewReal'};
 function showView(){
   for(const [k,id] of Object.entries(viewButtons)){
@@ -1433,7 +1433,7 @@ function textSize(step){
 $('textSmaller').onclick=()=>textSize(-1);
 $('textBigger').onclick=()=>textSize(1);
 window.addEventListener('keydown',e=>{
-  if(!e.metaKey||e.altKey||e.ctrlKey)return;
+  if(!e.ctrlKey||e.altKey||e.metaKey)return;
   const step={'=':1,'+':1,'-':-1,'_':-1,'0':0}[e.key];
   if(step===undefined)return;
   e.preventDefault?.();
@@ -1454,13 +1454,13 @@ window.overlayEnded=(notice='',needsAccess=false,choose=false)=>{
   const manual=canChoose && !canCapture;
   mode=manual?'choose':'idle';
   $('choose').hidden=!canChoose || manual;
-  $('area').textContent=canCapture?'Capture area  ⌘R':'Area shortcut';
-  $('scan').title=canCapture?'Capture another area of this round (⌘R)':shortcutHint;
+  $('area').textContent=canCapture?'Capture area':'Area shortcut';
+  $('scan').title=canCapture?'Capture another area of this round':shortcutHint;
   $('scan').lastChild.textContent=canCapture?'Capture area':'Area shortcut';
-  $('summary').textContent=canCapture?idleSummary:manual?'One snapshot · ⌃⇧⌘4, drag, then Paste. Live overlay follows a window you choose.':'Use ⌃⇧⌘4, drag, then Paste. Automatic window access is unavailable.';
+  $('summary').textContent=canCapture?idleSummary:manual?'One snapshot · Windows+Shift+S, drag, then Paste. Live overlay follows a window you choose.':'Use Windows+Shift+S, drag, then Paste. Automatic window access is unavailable.';
   $('summary').classList.remove('active');
   $('attach').textContent=manual?'Live overlay · Choose window…':'Live overlay';
-  $('preview').textContent='Preview';
+  $('preview').hidden=true;$('preview').textContent='Preview';
   $('notice').textContent=notice || ($('sample').value==='rs'?'':'Review only · '+C.samples[$('sample').value]);
   $('access').hidden=!needsAccess;
   $('autoHint').hidden=needsAccess || !!$('notice').textContent;
@@ -1473,7 +1473,6 @@ window.overlayEnded=(notice='',needsAccess=false,choose=false)=>{
   }
 };
 function sessionControls(text,choosing){
-  if(!choosing&&mode!=='live'){loadPicks();loadReal();}
   $('captureTools').hidden=true;
   mode=choosing?'picking':'live';
   $('liveList').hidden=choosing;placeRuns(!choosing);
@@ -1496,11 +1495,11 @@ function sessionControls(text,choosing){
   $('autoHint').hidden=false;
   $('attach').disabled=false;
   $('attach').textContent=choosing?'Cancel':'Stop overlay';
-  $('preview').textContent=choosing?'Preview':'Hide controls';
+  $('preview').hidden=choosing;$('preview').textContent=choosing?'Preview':'Hide controls';
   $('preview').disabled=choosing;
   $('dashboard').disabled=true;$('homeHistory').disabled=true;
 }
-window.choosingWindow=()=>sessionControls('Waiting for macOS to share the Chalkboard window…',true);
+window.choosingWindow=()=>sessionControls('Choose the window that shows your phone…',true);
 window.overlayStatus=text=>sessionControls(text,false);
 for(const action of ['attach','preview','choose'])$(action).onclick=()=>{
   if(mode==='live' || mode==='picking'){
