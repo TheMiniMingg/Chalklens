@@ -4,7 +4,9 @@ Chalk Lens for Windows (for friends)
 What it does
   Lens reads Chalkboard on your phone's mirror window and puts the odds on top
   of it: a badge on every card, a yellow star on the best pick, and a cash-out
-  tip when climbing is clearly worse. The panel beside it lists the cards.
+  tip when the best pick falls short of what the round needs. No tip doesn't
+  mean keep climbing: when the best pick is only a little under the need, a
+  grey "Under the need" note shows instead. The panel beside it lists the cards.
   Lens saves nothing: no history, no logs, nothing about your games.
 
 1. Mirror your phone to this PC
@@ -22,5 +24,8 @@ What it does
 
 3. Click Live overlay, then pick the mirror window.
    Scroll through the board on your phone so Lens sees all 10 cards.
+
+Also: Ctrl+O reads screenshots of a board you saved, Ctrl+D opens the player
+database.
 
 Lens only reads the window you pick, and only while Live overlay is on.
