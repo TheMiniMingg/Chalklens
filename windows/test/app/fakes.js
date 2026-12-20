@@ -65,7 +65,7 @@ function capture() {
 
 function world() {
   const native = createFake().add(42, { rect: { x: 100, y: 100, w: 400, h: 890 }, title: 'Pixel 8', process: 'scrcpy.exe' });
-  return { native, rules: rules(), LiveBoard, engine: engine(), overlay: overlay(), host: host(), capture: capture(), tipSpotOf: () => ({ x: 0.03, y: 0.28, w: 0.3, h: 0.04 }) };
+  return { native, rules: rules(), LiveBoard, engine: engine(), overlay: overlay(), host: host(), capture: capture(), tipSpotOf: () => ({ area: { x: 0.03, y: 0.28, w: 0.3, h: 0.04 }, cover: { x: 0.03, y: 0.28, w: 0.3, h: 0.04 } }) };
 }
 
 const tick = ms => new Promise(r => setTimeout(r, ms));
