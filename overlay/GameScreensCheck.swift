@@ -62,9 +62,16 @@ import Foundation
         expect(runs.lastEnd==SessionRuns.End(screen:1,won:2,cashed:false,payout:0,serial:1),"loss: \(String(describing:runs.lastEnd))")
         runs.observe(tiles("GAME OVER","20F8","$O"),offer:false)
         expect(runs.lastEnd?.serial==1,"the same reading again counts once")
-        // The payout counts up on that same screen.
-        runs.observe(tiles("GAME OVER","20F8","$10"),offer:false)
+        // A GAME OVER pays nothing: a paid amount read once on it is a misread
+        // (Vision on the last still frame), and the loss stands.
+        runs.observe(tiles("GAME OVER","20F8","$6"),offer:false)
+        expect(!runs.unsettled,"a lone paid reading waits for nothing")
+        runs.settle(after:runs.readingsSeen)
         runs.settle()
+        expect(runs.lastEnd?.serial==1 && runs.lastEnd?.cashed==false,"misread $6: \(String(describing:runs.lastEnd))")
+        // Read on two frames in a row, a payout on that same screen keeps its number.
+        runs.observe(tiles("GAME OVER","20F8","$10"),offer:false)
+        runs.observe(tiles("GAME OVER","20F8","$10"),offer:false)
         expect(runs.lastEnd==SessionRuns.End(screen:1,won:2,cashed:true,payout:10,serial:2),"count up: \(String(describing:runs.lastEnd))")
         // The next game, a cash-out read once and settled after the quiet second.
         runs.observe(board,offer:true)
@@ -77,15 +84,28 @@ import Foundation
         runs.observe(tiles("GAME OVER","00F8","$8"),offer:false)
         runs.settle(after:runs.readingsSeen)
         expect(runs.lastEnd?.serial==3,"lone $8")
+        // $0 read once, then the last still frame misread as $6: the $0 counts
+        // after the quiet second, as a loss.
+        runs.observe(board,offer:true)
+        runs.observe(tiles("GAME OVER","30F8","$O"),offer:false)
+        runs.observe(tiles("GAME OVER","30F8","$6"),offer:false)
+        expect(runs.unsettled,"the $0 before the misread waits to count")
+        runs.settle(after:runs.readingsSeen)
+        expect(runs.lastEnd==SessionRuns.End(screen:3,won:3,cashed:false,payout:0,serial:4),"held $0: \(String(describing:runs.lastEnd))")
+        // All eight won pays under any title, read once.
+        runs.observe(board,offer:true)
+        runs.observe(tiles("GAME OVER","8 OF 8","$500"),offer:false)
+        runs.settle(after:runs.readingsSeen)
+        expect(runs.lastEnd==SessionRuns.End(screen:4,won:8,cashed:true,payout:500,serial:5),"8 of 8: \(String(describing:runs.lastEnd))")
         // A reconnect on the same Game Over reads a new screen; the book then ignores it.
         runs.observe(board,offer:true)
         runs.observe(tiles("GAME OVER","10F 8","$O"),offer:false)
         runs.observe(tiles("GAME OVER","10F8","$O"),offer:false)
-        expect(runs.lastEnd?.screen==3 && runs.lastEnd?.won==1,"third screen")
+        expect(runs.lastEnd?.screen==5 && runs.lastEnd?.won==1,"fifth screen")
         runs.interrupt()
         runs.observe(tiles("GAME OVER","10F8","$O"),offer:false)
         runs.observe(tiles("GAME OVER","10F 8","$O"),offer:false)
-        expect(runs.lastEnd?.screen==4,"after a reconnect: \(String(describing:runs.lastEnd))")
+        expect(runs.lastEnd?.screen==6,"after a reconnect: \(String(describing:runs.lastEnd))")
 
         // The end-screen log keeps result screens, one line per changed frame, never a board.
         let dir=FileManager.default.temporaryDirectory.appendingPathComponent("end-log-check-\(UUID().uuidString)",isDirectory:true)
@@ -107,6 +127,16 @@ import Foundation
             expect((row["read"] as? [String:Any])?["mode"] as? String=="ended","what Lens made of it")
         } else {expect(false,"log line is JSON")}
         try? FileManager.default.removeItem(at:dir)
+
+        // History: a board replaced by its fuller copy goes only once that copy is written.
+        let folder=FileManager.default.temporaryDirectory.appendingPathComponent("history-check-\(UUID().uuidString)",isDirectory:true)
+        let store=HistoryStore(folder:folder)
+        for key in ["r-1","r-2","x-1"] {store.set(key,"{\"id\":\"\(key)\"}") { _ in }}
+        store.remove("r-1",after:"r-2")
+        store.remove("x-1",after:"x-2") // x-2 was never written: x-1 stays
+        store.remove("../r-2")
+        expect(store.load().items.keys.sorted()==["r-2","x-1"],"replaced only once written: \(store.load().items.keys.sorted())")
+        try? FileManager.default.removeItem(at:folder)
 
         print(failures==0 ? "PASS \(assertions) checks":"FAIL \(failures) of \(assertions) checks")
         if failures>0 {exit(1)}

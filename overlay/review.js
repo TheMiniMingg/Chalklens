@@ -256,12 +256,12 @@ function recordBoard(group,kind,items,line,sample,round=null,live=null){
   });
   const revision=group.revision+1;
   const saved=journal.add({id:group.run+'-'+revision,run:group.run,revision,kind,source:'Local',
-    line,sample,round,time:Date.now(),offers,version:'1.14.0',data:archive.data,model:archive.model,
+    line,sample,round,time:Date.now(),offers,version:'1.14.2',data:archive.data,model:archive.model,
     archive:archive.archive});
   if(saved){
     group.signature=signature;group.revision=revision;selectedBoard=null;
     const prior=journal.records.find(b=>b.run===group.run&&b.revision===revision-1);
-    if(Journal.supersedes(saved,prior))journal.remove(prior);
+    if(!saved.temporary&&Journal.supersedes(saved,prior))journal.remove(prior,saved);
   }
   storageStatus();
 }

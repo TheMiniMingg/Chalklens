@@ -5,6 +5,8 @@
 * **Every board is kept.** History is saved as files on the Mac, one per board, with no size limit. WebKit storage stopped at 5 MB, about 30 boards, and kept the rest for the session only. The boards already saved are copied over at the first launch. A board read again with more cards replaces its partial copy instead of adding one more version.
 * **The game's own screens fill in the ladder book.** The pick card (WINNER! or MISSED, points, game date, matchup, box line), See who won (every winner, and the rest marked missed once the whole list is read), and Game Over or Cashed Out (rounds won, payout and the ladder of picks). See the [ladder book guide](overlay/README.md#ladder-book).
 * **How each run ended is saved in the book:** lost in round N, or cashed out after N rounds with the payout.
+* **A misread payout never turns a loss into a cash-out.** A GAME OVER pays nothing, so a paid amount read once under it (Vision misreading the $0) counts only if a second frame agrees, and the $0 before it counts instead. The book also refuses a cash-out when the next round was already played (a pick card, See who won or a typed result).
+* **Both R1 picks from the ladder.** When only one R1 pick card was read, the Game Over ladder fills in the other.
 * **The odds shown are saved with each board:** Typical, H, W, Est, matched games, the star and the R1 both-clear chance.
 * **End-screen log.** Every result and end screen Lens reads goes to a daily log beside the book, to check a missed end screen afterwards.
 * **Database window.** It could stay on "Opening local database…". It now opens the packaged page by its real file address, and tries again on the next click after a failure.

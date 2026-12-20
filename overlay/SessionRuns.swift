@@ -49,9 +49,12 @@ struct SessionRuns {
     // A reading counts when the next one agrees, or when it is still the
     // latest after a quiet second, on leaving the screen, on a break or when
     // Lens quits. One misread frame between others changes nothing. Vision
-    // can read $0 as $8, so a lone "$8" only counts once a second frame agrees,
-    // unless the title says CASHED OUT.
+    // can read $0 as $8, and a GAME OVER pays nothing, so a lone paid reading
+    // only counts once a second frame agrees, unless the title says CASHED OUT
+    // or all eight rounds were won. Until then the reading before it (the $0)
+    // is what settles, if it had not counted yet.
     private var latest:(key:[Int],row:Row,doubtful:Bool,payout:Double)?
+    private var held:(key:[Int],row:Row,payout:Double)?
     private var counted:[Int]?
     // The latest Game Over reading that counted, for the ladder book, whatever
     // the list made of it: rounds won, cashed out or not, the payout, and which
@@ -66,7 +69,8 @@ struct SessionRuns {
     // The latest Game Over reading has not counted yet and can count on its own.
     var unsettled:Bool {
         guard let latest=latest else {return false}
-        return latest.key != counted && !latest.doubtful
+        if latest.doubtful {return held.map { $0.key != counted } ?? false}
+        return latest.key != counted
     }
 
     // Match whole messages, including adjacent split boxes. Reader.hint's broad
@@ -205,6 +209,7 @@ struct SessionRuns {
             // The Game Over on show (if any) is left.
             settle()
             latest=nil
+            held=nil
             counted=nil
             onSummary=false
             resumed=false
@@ -215,8 +220,13 @@ struct SessionRuns {
             let agreed=latest?.key==key
             readingsSeen+=1
             let end=Self.summary(boxes)
-            latest=(key,event,!agreed && end?.payout==8 && end?.cashedOut != true,end?.payout ?? 0)
-            if agreed {count(event,key,end?.payout ?? 0)}
+            let paid=end?.payout ?? 0
+            let doubtful=!agreed && end?.cashedOut != true && (paid==8 || paid>0 && won<8)
+            if doubtful {
+                if let prior=latest,!prior.doubtful {held=(prior.key,prior.row,prior.payout)}
+            } else {held=nil}
+            latest=(key,event,doubtful,paid)
+            if agreed {count(event,key,paid)}
             return
         }
         let before=state
@@ -226,10 +236,12 @@ struct SessionRuns {
 
     // No new Game Over reading came since `mark` (Lens waits about a second),
     // or the screen is left, Live breaks or Lens quits (no mark): the latest
-    // reading is what the still screen shows, so it counts. A lone $8 does not.
+    // reading is what the still screen shows, so it counts. A lone paid reading
+    // under GAME OVER does not: the reading before it does, if there was one.
     mutating func settle(after mark:Int?=nil) {
-        guard mark == nil || mark==readingsSeen,let latest=latest,!latest.doubtful else {return}
-        count(latest.row,latest.key,latest.payout)
+        guard mark == nil || mark==readingsSeen,let latest=latest else {return}
+        if !latest.doubtful {count(latest.row,latest.key,latest.payout)}
+        else if let held {count(held.row,held.key,held.payout)}
     }
 
     // A reading of the Game Over on show counts. The first one settles the run;
@@ -261,6 +273,7 @@ struct SessionRuns {
     mutating func interrupt() {
         settle()
         latest=nil
+        held=nil
         counted=nil
         onSummary=false
         resumed=false
@@ -668,9 +681,14 @@ final class HistoryStore {
         }
     }
 
-    func remove(_ key:String) {
-        guard Self.valid(key) else {return}
-        queue.async {try? FileManager.default.removeItem(at:self.file(key))}
+    // after: the record that replaces this one. Its write was queued first, so
+    // when its file is not there the write failed and this one is kept.
+    func remove(_ key:String,after:String?=nil) {
+        guard Self.valid(key),after.map(Self.valid) != false else {return}
+        queue.async {
+            if let after,!FileManager.default.fileExists(atPath:self.file(after).path) {return}
+            try? FileManager.default.removeItem(at:self.file(key))
+        }
     }
 
     // The page has copied the WebKit records. Only marked when every write worked,

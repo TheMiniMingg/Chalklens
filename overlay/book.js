@@ -701,6 +701,8 @@ window.Book=(()=>{
   const frame=window.liveFrame;
   window.liveFrame=(rows,round,reset,...rest)=>{
     blanks=!rows.length&&!Ladder.board(round)?blanks+1:0;
+    // The next game's board: a later end screen is no longer this one's.
+    if(ending&&!reset&&rows.length>=3&&Ladder.board(round))ending.left=true;
     if(reset||blanks>1)over=true;
     if(reset)ended=true;
     if(reset||!Ladder.board(round))lapse=true;
@@ -734,12 +736,18 @@ window.Book=(()=>{
       strange=n&&n===total?strange+n:0;
       if(strange>1)broken=restarted=true;
     },
-    interrupted(){broken=cut=true;},
+    // An end screen not yet counted when Live breaks stays this run's only if
+    // it counts now (Lens settles it on the break); after that a Game Over read
+    // again is another screen, which never settles this run.
+    interrupted(){broken=cut=true;if(ending&&!ending.result)ending.left=true;},
     // The game's Game Over summary (Lens reads "N OF 8" and the payout). That
     // game is over: the next board starts a new run, never joined onto this
     // one, so an unlogged R1 loss is never marked passed. Nothing is inferred.
     gameOver(){
-      if(run)ending={run,ladder:{},screen:null,result:null,sent:''};
+      // With no run open, an end screen after the next game's boards belongs to
+      // a game the book never followed: it never settles the run before.
+      if(run)ending={run,ladder:{},screen:null,result:null,sent:'',left:false};
+      else if(ending?.left)ending=null;
       over=ended=lapse=restarted=true;run=null;
     },
     screen,

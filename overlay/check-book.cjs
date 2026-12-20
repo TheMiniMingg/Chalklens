@@ -1657,6 +1657,34 @@ test('a later game\'s end screen never settles an earlier run',async()=>{
   await pump(p);
   assert.deepEqual(sql(p,'SELECT outcome,won FROM runs'),[{outcome:'cashed',won:1}]);
 });
+test('an end screen never counted never takes a later game\'s result',async()=>{
+  // Game A's Game Over is read but never counts; game B's boards are only
+  // partly read, or Live breaks; then B's end screen counts.
+  for(const between of [
+    p=>{live(p);p.window.liveFrame(rows(cards(200).slice(0,4),16.5),1,false);},
+    p=>p.book.interrupted()]){
+    const p=panel();
+    await ready(p);
+    await played(p,2);
+    p.book.gameOver();
+    await pump(p);
+    between(p);
+    await pump(p);
+    p.book.gameOver();
+    p.book.ended({screen:1,won:3,cashed:true,payout:16.25});
+    await pump(p);
+    assert.deepEqual(sql(p,'SELECT outcome,won FROM runs'),[{outcome:'unknown',won:null}]);
+  }
+  // A's own reading, counted as Lens leaves the screen for B's first board, still settles A.
+  const p=panel();
+  await ready(p);
+  await played(p,2);
+  p.book.gameOver();
+  live(p);p.window.liveFrame(rows(cards(200).slice(0,4),16.5),1,false);
+  p.book.ended({screen:1,won:1,cashed:false,payout:0});
+  await pump(p);
+  assert.deepEqual(sql(p,'SELECT outcome,won FROM runs'),[{outcome:'lost',won:1}]);
+});
 test('a result screen that does not fit the board changes nothing',async()=>{
   const p=panel();
   await ready(p);

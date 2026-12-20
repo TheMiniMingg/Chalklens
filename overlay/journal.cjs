@@ -173,9 +173,11 @@ const Journal = (() => {
       if(record)record.temporary=true;
       warning='Could not save all boards. Session-only entries will be lost on close.';
     }
-    function remove(record){
+    // by: the record that replaces this one. The app then removes this file only
+    // once that record's file is written, so a failed write never loses both.
+    function remove(record,by=null){
       if(!records.includes(record))return false;
-      try{if(!record.temporary)storage.removeItem(prefix+record.id);}
+      try{if(!record.temporary)storage.removeItem(prefix+record.id,by&&prefix+by.id);}
       catch{warning='Could not remove this local board.';return false;}
       records.splice(records.indexOf(record),1);
       return true;
@@ -199,7 +201,7 @@ const Journal = (() => {
         if(!values.has(key))keys=null;
         values.set(key,value);
       },
-      removeItem(key){if(values.delete(key)){keys=null;send({op:'remove',key});}},
+      removeItem(key,after=null){if(values.delete(key)){keys=null;send(after?{op:'remove',key,after}:{op:'remove',key});}},
     };
   }
   // One copy per board: a live reading saved again with more cards replaces

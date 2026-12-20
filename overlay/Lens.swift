@@ -363,7 +363,7 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
             guard let op=body["op"] as? String else {return}
             if op == "imported" {historyStore.markImported();return}
             guard let key=body["key"] as? String else {return}
-            if op == "remove" {historyStore.remove(key);return}
+            if op == "remove" {historyStore.remove(key,after:body["after"] as? String);return}
             guard op == "set",let value=body["value"] as? String else {return}
             historyStore.set(key,value) { [weak self, weak view=web] ok in
                 guard !ok,let self,let view,view === self.web else {return}
@@ -821,7 +821,7 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
                 self.sendEnd()
                 self.logScreen(boxes)
                 // Lens reads a still screen once. The latest Game Over reading
-                // counts after a second with no new one (not a lone $8).
+                // counts after a second with no new one (not a lone paid reading under GAME OVER).
                 if self.runs.unsettled {
                     let mark=self.runs.readingsSeen
                     DispatchQueue.main.asyncAfter(deadline:.now()+1.2) { [weak self] in

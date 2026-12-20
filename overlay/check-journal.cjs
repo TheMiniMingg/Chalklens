@@ -166,6 +166,11 @@ test('file History: records load from the app copy, every change is sent, a fail
   sent.length=0;k.remove(k.records[0]);
   assert.deepEqual(sent.map(m=>[m.op,m.key]),[['remove',J.prefix+'first']]);
   j.remove(j.records[0]);assert.equal(sent.length,1);
+  // A board replaced by its fuller copy names that copy, so the app removes the
+  // old file only once the new one is written.
+  const m=J.open(()=>J.fileStorage({},x=>sent.push(x))),old=m.add({...b,id:'r-1',revision:1}),full=m.add({...b,id:'r-2',revision:2});
+  sent.length=0;m.remove(old,full);
+  assert.deepEqual(sent,[{op:'remove',key:J.prefix+'r-1',after:J.prefix+'r-2'}]);
 });
 test('file History has no size limit that WebKit storage had',()=>{
   const store=J.fileStorage({},()=>{}),j=J.open(()=>store),b=snapshot();

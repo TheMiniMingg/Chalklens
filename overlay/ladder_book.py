@@ -650,9 +650,10 @@ def screen(db, raw, now):
 def ended(db, raw, now):
     """The game's end screen for this run: GAME OVER with "N OF 8" and $0, or
     CASHED OUT with the payout. N rounds were won, so those rungs were passed. A
-    loss was in the next round. A cash-out left the next board unplayed. The
-    ladder on that screen names the pick of every rung played; they fill in any
-    rung with none logged.
+    loss was in the next round. A cash-out left the next board unplayed, so it
+    is refused when the book has that round played. The ladder on that screen
+    names the pick of every rung played; they fill in a rung with fewer logged
+    than it needs, when the logged ones are among them.
 
     The same screen can count up from $0 to the payout: a cash-out then replaces
     the loss it was first read as. Any other second result is refused."""
@@ -677,17 +678,28 @@ def ended(db, raw, now):
     for n, r in rungs.items():
         if n <= won and r['outcome'] == 'lost' or n == won + 1 and outcome == 'lost' and r['outcome'] == 'passed':
             raise BookError('The end screen does not match R%d in the book.' % n)
-    # The ladder's picks, for rungs with none logged.
+    # A cash-out leaves the next board unplayed. When the book has that round
+    # played (a pick card, See who won or a typed result, or lost other than by
+    # an end screen), a paid reading was a misread of a loss.
+    nxt = rungs.get(won + 1)
+    if outcome == 'cashed' and nxt and (
+            nxt['outcome'] == 'passed' or nxt['outcome'] == 'lost' and nxt['lost_by'] != 'end' or
+            db.execute('SELECT 1 FROM card_results WHERE run=? AND key=? AND source IN (%s) LIMIT 1' %
+                       ','.join('?' * len(SAID)), (run, nxt['key']) + SAID).fetchone()):
+        raise BookError('R%d was played, so this run was not cashed out.' % (won + 1))
+    # The ladder's picks, for rungs with fewer logged than they need, when the
+    # ones logged are on the ladder too (R1's second pick card is often unread).
     picks = raw.get('picks') or {}
     for n, r in rungs.items():
         named = picks.get(str(n)) or picks.get(n) if isinstance(picks, dict) else None
         need = r['need'] or pick_rule(n)
-        if not named or json.loads(r['picks']):
+        logged = json.loads(r['picks'])
+        if not named or len(logged) >= need:
             continue
         tokens = {c['token'] for c in db.execute('SELECT token FROM rung_cards WHERE key=?', (r['key'],))}
         named = list(dict.fromkeys(named))
-        if len(named) == need and all(t in tokens for t in named):
-            db.execute('UPDATE run_rungs SET picks=? WHERE run=? AND round=?', (json.dumps(named), run, n))
+        if len(named) == need and all(t in tokens for t in named) and set(logged) <= set(named):
+            db.execute('UPDATE run_rungs SET picks=? WHERE run=? AND round=?', (json.dumps(logged + [t for t in named if t not in logged]), run, n))
     if again and row['outcome'] == 'lost' and outcome == 'cashed':
         # Read as a loss while the payout was still counting up.
         db.execute("UPDATE run_rungs SET outcome='unknown', lost_by=NULL WHERE run=? AND round=? AND lost_by='end'", (run, won + 1))

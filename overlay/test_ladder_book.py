@@ -829,6 +829,42 @@ class GameScreensTest(unittest.TestCase):
         self.assertEqual([json.loads(r['picks']) for r in self.rows('SELECT picks FROM run_rungs ORDER BY round')],
                          [[], [token(1, 100)]])  # R1 needs two picks; R2 keeps the logged one
 
+    def test_a_cash_out_is_refused_when_the_next_round_was_played(self):
+        # Audit 1142: GAME OVER read as $0, then its last still frame misread as $6.
+        self.play('A', 3)
+        r3 = board(3, 19.5, 200)
+        self.call(op='screen', board=r3, run=dict(id='A'), picks=[token(0, 200)],
+                  results={token(0, 200): dict(result='missed', points=12)})
+        self.assertNotIn('error', self.call(op='ended', run=dict(id='A'), won=2, outcome='lost', payout=0))
+        self.assertIn('error', self.call(op='ended', run=dict(id='A'), won=2, outcome='cashed', payout=6))
+        run = self.rows('SELECT * FROM runs')[0]
+        self.assertEqual((run['outcome'], run['won'], run['payout']), ('lost', 2, 0.0))
+        self.assertEqual(self.outcomes('A'), {1: 'passed', 2: 'passed', 3: 'lost'})
+        # The same with only See who won read for R3, and with R3 typed in as lost.
+        self.play('B', 3, 1000)
+        self.call(op='screen', board=board(3, 19.5, 2000), run=dict(id='B'),
+                  results={token(4, 2000): dict(result='cleared', points=30)})
+        self.assertIn('error', self.call(op='ended', run=dict(id='B'), won=2, outcome='cashed', payout=10))
+        self.play('C', 3, 3000)
+        self.call(op='record', board=board(3, 19.5, 6000), run=dict(id='C'), picks=[token(1, 6000)], outcome='lost')
+        self.assertIn('error', self.call(op='ended', run=dict(id='C'), won=2, outcome='cashed', payout=10))
+        # A board only seen, never played, can still be cashed out from.
+        self.play('D', 3, 4000)
+        self.assertNotIn('error', self.call(op='ended', run=dict(id='D'), won=2, outcome='cashed', payout=10))
+
+    def test_the_ladder_completes_r1_when_one_pick_card_was_read(self):
+        self.play('A', 1)
+        self.call(op='screen', board=board(1, 17.5), run=dict(id='A'), picks=[token(3)],
+                  results={token(3): dict(result='missed', points=11)})
+        self.call(op='ended', run=dict(id='A'), won=0, outcome='lost', payout=0, picks={'1': [token(2), token(3)]})
+        self.assertEqual(json.loads(self.rows('SELECT picks FROM run_rungs')[0]['picks']), [token(3), token(2)])
+        # A ladder that does not name the logged pick changes nothing.
+        self.play('B', 1)
+        self.call(op='screen', board=board(1, 17.5), run=dict(id='B'), picks=[token(3)],
+                  results={token(3): dict(result='missed', points=11)})
+        self.call(op='ended', run=dict(id='B'), won=0, outcome='lost', payout=0, picks={'1': [token(2), token(4)]})
+        self.assertEqual(json.loads(self.rows("SELECT picks FROM run_rungs WHERE run='B'")[0]['picks']), [token(3)])
+
     def test_doubted_rounds_are_not_passed_by_the_end_screen(self):
         self.play('A', 2)
         self.call(op='doubt', run=dict(id='A'), round=2, on=True)
