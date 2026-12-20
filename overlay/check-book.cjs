@@ -635,7 +635,7 @@ test('after a reconnect the player decides whether the run goes on',async()=>{
     if(next){p.window.liveFrame(rows(next[0],next[1]),next[2],false);await pump(p);}
     return p;
   };
-  const asks=p=>/Continue previous run\?<\/b> · R1 · >16\.5 · you picked Player 3 \+ Player 4/.test(p.live());
+  const asks=p=>/Continue previous run\?<\/b> · R1 · Line 16\.5 · you picked Player 3 \+ Player 4/.test(p.live());
   // The next round: nothing is marked until the player says yes.
   const p=await start();
   assert.deepEqual([asks(p),stats(p).runs,r1Now(p).answer],[true,2,[]]);
@@ -1435,7 +1435,7 @@ test('after Lens was closed the next round asks to continue, and only yes passes
   const start=async(picks=[2,3])=>{const p=await connected(panel);await saw(p,1);if(picks)await save(p,'liveRecord',{picks});return p;};
   const p=await relaunch(await start());
   await saw(p,2);
-  assert.match(p.live(),/Continue previous run\?<\/b> · R1 · >16\.5 · you picked Player 3 \+ Player 4/);
+  assert.match(p.live(),/Continue previous run\?<\/b> · R1 · Line 16\.5 · you picked Player 3 \+ Player 4/);
   assert.deepEqual([lastRun(p),stats(p).runs,r1Now(p).answer],['',2,[]]);
   p.el('liveJoin').onclick();await pump(p);
   assert.deepEqual([asksR(p,1),lastRun(p),stats(p).runs,r1Now(p).answer,r1Now(p).history.map(h=>h.outcome)],[false,'',1,['Player 3','Player 4'],['passed']]);
@@ -1452,7 +1452,7 @@ test('after Lens was closed the next round asks to continue, and only yes passes
   // Picks that were never logged can still be added after the join.
   const none=await relaunch(await start(null));
   await saw(none,2);
-  assert.match(none.live(),/R1 · >16\.5 · picks not logged/);
+  assert.match(none.live(),/R1 · Line 16\.5 · picks not logged/);
   none.el('liveJoin').onclick();await pump(none);
   assert.deepEqual(r1Now(none).answer,[]);
   await save(none,'liveLog1',{picks:[2,3]});

@@ -304,11 +304,11 @@ function closeNote(close){
   if(!close)return '';
   const at=pointsText(close.top)+'%'+(close.metric==='Typical'?'':' '+close.metric),within=(close.metric==='Typical'?2:5)+'%';
   // One line (1.14.3). The full caveat stays in the tooltip and How it works.
-  const text=close.tied>1?'Tie at '+at+(close.tied<close.band?', '+(close.band-close.tied)+' more within '+within:''):
+  const text=close.tied>1?'Tie at '+at+(close.tied<close.band?' (+'+(close.band-close.tied)+' within '+within+')':''):
     close.band+' within '+within+' of the top';
   return '<div class="closeCall" title="'+esc((close.tied>1?close.tied+' cards tied at '+at:'Close call: '+close.band+' cards within '+within+' of the top')+
     '. Near coin flips. The line under each card is context, not proven to pick better. It does not change the badges, the star or the odds.')+'">'+
-    '<b>'+esc(text)+'</b> · lines below aren’t proven</div>';
+    '<b>'+esc(text)+'</b> · tie-breaks unproven</div>';
 }
 function cushionNote(cu,line,mark,close){
   if(!close||!marked(mark)||!cu)return '';
@@ -474,11 +474,11 @@ function how() {
     (bridge?'<h3>Capture one board</h3><p>Use Capture area or press Control + Shift + Command + 4, drag around the cards and line, then click Paste. Open saved images with ⌘O. Scroll and repeat for the same round. Choose New board before the next round.</p><p>Live overlay follows the shared Chalkboard window. Scroll and pause to collect cards. Each frame needs a line and complete cards. A missing or doubtful average is marked Check PPG. On captured boards, Check PPG withholds Est from the list and comparison until a suitable card PPG is supplied. The printed PPG only checks that the right card was read. H, W and Est do not use it. Live uses regular-season games of 5+ minutes. The sample filter applies only in review. An unreadable round limits the list to this frame. Reset between boards if the line and round repeat. It never clicks, selects players or records video.</p>'+
       '<h3>The live panel</h3><p>Cards are listed best first, in the order of the ★: Typical in whole percent, then H, then the card read first. The ★ card is the largest, ◆ cards come next, and every other card takes one line. Cards that cannot be ranked (fewer than 5 matched games, Check hints, Rescan) come last. Board order lists the cards as they were read instead.</p>'+
       '<p>Above the cards, the strip says what you hold and what the chosen mode needs, draws the best pick against that need, and shows the cash-out tip when it fires. On R1 it shows the chance that the two top cards both clear. Until all ten cards are read it says what it is waiting for. The top bar shows the round, the line and a dot that turns green once all ten cards are read and current. Saving is quiet: only what needs you is shown. Stop, Hide controls, Reset and Record picks are under ⋯.</p>'+
-      '<p>The switches add to the base view and are remembered: Needs (both modes against the best pick, and the needs for every round), Stats (era, PPG, hints, raw match rate, games, W and points SD under each card), My picks (how often you picked each player in this era and how those picks did, from the ladder book, Lens 1.14.2 on) and Who (the teams he played for in this era, his minutes a game and his points a game season by season, from the card’s own games; also on hover). Under ⋯, Board order lists the cards in the game’s order and Compact list puts the ★ and ◆ cards on one line too. Click a card, or press Enter on it, and its badge blinks on the game. Est compares the experimental estimate and moves the ★ to it, as before, so it starts off with every overlay. Text size is under ⋯, or press ⌘+, ⌘− and ⌘0. No switch changes a number, a badge or the ★.</p><p>On the game, the ★ badge is filled yellow with a ★ before the number when it fits, the ◆ badge is tinted teal with a teal ring, and every other badge has white text and no ring. Orange text means fewer than 10 games or all or no clears.</p>':'')+
+      '<p>The switches add to the base view and are remembered: Needs (both modes against the best pick, and the needs for every round), Stats (era, PPG, hints, raw match rate, games, W and points SD under each card), My picks (how often you picked each player in this era and how those picks did, from the ladder book, Lens 1.14.2 on) and Who (the teams he played for in this era, his minutes a game and his points a game season by season, from the card’s own games; also on hover). Under ⋯, Board order lists the cards in the game’s order and Compact list puts the ★ and ◆ cards on one line too. Click a card, or press Enter on it, and its badge blinks on the game. Est compares the experimental estimate and moves the ★ to it, as before, so it starts off with every overlay. Text size is under ⋯, or press ⌘+, ⌘− and ⌘0. No switch changes a number, a badge or the ★.</p><p>On the game, the ★ badge is filled yellow with a ★ before the number when it fits, the ◆ badge is tinted teal with a teal ring, and every other badge has white text and no ring. Orange text means fewer than 10 games or all or no clears; on the ★ badge an orange ring says it.</p>':'')+
     '<h3>Board history</h3><p>Choose History to revisit earlier rounds and player evaluations without changing the board. Local saving keeps committed boards and changed live lists on this device, including matched rows. Turn it off or delete a local snapshot in History. Examples are excluded. A saved time does not establish pre-reveal timing. Archived card reports keep their original values separate from any reconstruction. Choose Show calculation and inputs for the math. Show games and scores can expose the target and later games.</p>'+
     '<h3>Matched rate</h3><p>Count games strictly over the line and divide by all games matching the player, era, pace, opponent defense and minutes. Ties stay in the denominator. Regular-season games of 5+ minutes are included by default, the same games the cards average. Overall ignores the three hints. Orange flags fewer than 10 matches or all or no clears. A dash means no rate. The median counts each rated card once, including zero clears. Unrated cards are excluded and sorted last. Omit one season at a time to see how much the sample changes. These ranges measure sensitivity only. Choose Est in Sort to display the experimental comparison.</p>'+
     '<h3>Weighted rate · W</h3><p>The pace and defense figures behind the cards differ a little from ours, so a game close to a cutoff may have printed the other hint. W counts every game in the card’s minutes band by how likely it is to have printed both hints. “23.5 g” says how many full matches those weights are worth. Under 10 is orange. W never sets the star or the order.</p>'+
-    '<h3>Typical this round</h3><p>Once a round is known, a card with 5+ matched games shows Typical, in whole percent, on its badge and as its headline. It is the matched rate adjusted for this round: the hints can differ from ours by a band, and the game seems to deal cards near a target for each round. The raw match rate (H, with one decimal) sits below it. The ★ and the yellow badge on the game go to the best Typical, ties broken by H; ◆ and teal mark cards within 2 points. Without a round, the star follows H as before. Fewer than 5 games show the count and are never starred. On round 1 the panel also shows the chance that the two top cards both clear. The order and the one-step comparison still use H. Provisional.</p>'+
+    '<h3>Typical this round</h3><p>Once a round is known, a card with 5+ matched games shows Typical, in whole percent, on its badge and as its headline. It is the matched rate adjusted for this round: the hints can differ from ours by a band, and the game seems to deal cards near a target for each round. The raw match rate (H, with one decimal) sits below it. The ★ and the yellow badge on the game go to the best Typical, ties broken by H; ◆ and teal mark cards within 2 points. Without a round, the star follows H as before. Fewer than 5 games show the count and are never starred. On round 1 the panel also shows the chance that the two top cards both clear. The live list is sorted best first by the same rule as the ★ (Board order under ⋯ shows the game’s order). Provisional.</p>'+
     '<h3>Close calls</h3><p>When two or more cards share the ★ and ◆ band, a note above the list says so, and each of those cards gets one more line, such as “+4.5 over line · 22 games”. It takes the same matching games as the over/n count and gives the middle game’s points minus the line: half of the games scored more. Inside 2 points the cards are near coin flips. The line and the game count are context, not proven to pick better: on past cards, more room over the line did no better at the same Typical, so the ★ stays on the best Typical. It changes no badge, mark or odds. The ladder book keeps it with the odds, and Runs › Picks by player counts how often you took the card with more room.</p>'+
     '<h3>Small samples</h3><p>Players with fewer than 20 games of 5+ minutes in the era are flagged. Under 5, Est and W are withheld and H shows only its fraction.</p>'+
     '<h3>What the hints mean</h3><p>We interpret 2015–2020 as the 2015–16 through 2019–20 seasons. Pace uses estimated possessions per 48 minutes. Defense uses the opponent’s regular-season defensive rating, NBA.com’s own for 2020–25 and our estimate before that. Med defense maps to Avg. Minutes are actual playing time. The experimental estimate (Est) combines the player’s average in the same minutes band with shooting and clears from the exact matches. These retrospective comparisons may include the hidden game and later games. A unique revealed date limits the detail view to completed seasons before the target season and drops card PPG. The board keeps its full-era history.</p>'+
@@ -940,7 +940,7 @@ function redrawLive(){
   if(mode!=='live')return;
   if(paused)showTitle(titleText);else renderLive(true,true);
 }
-let liveCards=[], livePicks=[], liveLine=null, liveRound=0, reviewing=false, liveBlocked='', paused=true, liveTitle='', reviewedGroup=null;
+let liveCards=[], livePicks=[], liveLine=null, liveRound=0, reviewing=false, liveBlocked='', paused=true, liveTitle='', reviewedGroup=null, rowsHTML='';
 function pauseLive(){
   $('liveMath').onclick=null;
   if(sheet.open&&$('liveCalculation'))sheet.close();
@@ -966,7 +966,7 @@ function clearLive(keepGroup=false){
   $('livePlan').value='guide';
   $('livePlan').disabled=false;
   pauseLive();
-  $('liveRows').innerHTML='';
+  setRows('');
   $('liveCoverage').textContent='';
   showTitle(()=>'0 / 10 · Show the line and cards');
 }
@@ -1049,7 +1049,7 @@ window.liveFrame=(rows,round,reset,terms={},generation=liveGeneration,top=false)
     holdCash('');
     showTitle(()=>{
       const note=unreadNote();
-      return liveCards.length?'Last read · '+liveCards.length+' / 10 · >'+liveLine+' · '+(note||'paused'):
+      return liveCards.length?'Last read · '+liveCards.length+' / 10 · Line '+liveLine+' · '+(note||'paused'):
         note?'Check name or years · '+note:idlePrompt;
     });
     return;
@@ -1061,7 +1061,7 @@ window.liveFrame=(rows,round,reset,terms={},generation=liveGeneration,top=false)
     recent.clear();
     settleFrame(skipped);
     holdCash('');
-    showTitle(()=>'Line changed · last read >'+liveLine+' · check or reset');
+    showTitle(()=>'Line changed · last read at Line '+liveLine+' · check or reset');
     return;
   }
   const key=liveID;
@@ -1158,7 +1158,14 @@ function renderLive(confirmation=false,marksOnly=false){
   const close=closeCall(stars,items.map(item=>item.rates));
   // Best first (1.14.3), in the star's own order, unless Board order is on.
   const order=view.order?liveCards.map((r,i)=>i):starOrder(stars,items.map(item=>item.rates));
-  $('liveRows').innerHTML=closeNote(close)+order.map(i=>liveRow(i,stars.marks[i],close,compare,items[i].rates)).join('');
+  setRows(closeNote(close)+order.map(i=>liveRow(i,stars.marks[i],close,compare,items[i].rates)).join(''));
+}
+// An unchanged list is not written again, so a row being clicked or focused
+// with Tab stays the same element from one frame to the next.
+function setRows(html){
+  if(html===rowsHTML)return;
+  rowsHTML=html;
+  $('liveRows').innerHTML=html;
 }
 // The cards as the star ranks them: Typical in whole percent, then H in tenths
 // (or the one rate that ranks without a round, or with Est compared), then the
@@ -1188,7 +1195,6 @@ function liveRow(i,mark,close,compare,rates){
   const ppg=!current?'Prior read':noPPG?'Check PPG'+(kept==null?'':' ('+num(kept)+' read)'):num(c.ppg)+' PPG';
   const hints=[c.pace,c.defense,c.minutes].map(esc).join('/');
   const value=typical||(n?historical({n,over,rate},count):esc(reason||'Check card'));
-  // The bar under a one-line card is its Typical, drawn to scale. Only to read faster.
   const who=whoText(c);
   const stats=view.stats?'<small class="meta">'+C.eraLabel(c.era)+' · '+ppg+' · <span class="hints">'+hints+'</span></small>'+
     (n?'<small class="statLine">'+(typical?esc(rawLine({n,over,rate},false))+' · ':'')+(n>=Ladder.leastMatches&&!few?over+'/'+n:'')+'</small>':'')+
@@ -1284,8 +1290,10 @@ function findOnGame(row){
   bridge?.postMessage({action:'flashCard',card:{name:c.name,pace:c.pace,defense:c.defense,minutes:c.minutes,era:c.era,pid:c.pid??null,ppg:c.ppg??null}});
   row.classList.remove('found');void row.offsetWidth;row.classList.add('found');
 }
-$('liveRows').addEventListener?.('click',e=>{
-  if(e.target.closest('button,a,input,select,summary,details'))return;
+// On press, not click: a frame that changes the list between press and
+// release would otherwise lose the click.
+$('liveRows').addEventListener?.('pointerdown',e=>{
+  if(e.button>0||e.target.closest('button,a,input,select,summary,details'))return;
   findOnGame(e.target.closest('.liveRow'));
 });
 $('liveRows').addEventListener?.('keydown',e=>{
@@ -1317,6 +1325,7 @@ function showMenu(open){
 }
 $('liveMore').onclick=()=>{menuState();showMenu($('liveMenu').hidden);};
 $('liveHow').onclick=()=>{showMenu(false);how();};
+$('liveDatabase').onclick=()=>{showMenu(false);bridge?.postMessage({action:'database'});};
 // Stop overlay and Hide controls keep their buttons (and ids) for Home; in Live
 // they are menu items (1.14.3). Record opens the ladder book's own sheet.
 $('liveStop').onclick=()=>{showMenu(false);$('attach').onclick();};
@@ -1411,6 +1420,8 @@ function sessionControls(text,choosing){
   $('summary').classList.toggle('active',text.startsWith('Connected'));
   // The live list says the same as "Connected · 10 rates over 22.5", so that line steps aside.
   $('summary').classList.toggle('routine',/^Connected · \d+ rates? over /.test(text));
+  // Waiting and reading are normal states: dim, not the warning orange.
+  $('summary').classList.toggle('calm',/^Connected · (Waiting for |Reading Chalkboard|Results · waiting)/.test(text));
   $('notice').textContent='Live · '+C.samples.rs;
   $('access').hidden=true;
   $('autoHint').hidden=false;

@@ -153,6 +153,15 @@ import AppKit
         rings.best=ordered.best
         precondition(ordered.best==Mark.Rank(typical:66,h:700) && rings.outline(shown[0])==nil && rings.outline(shown[1]) == .top)
         precondition(shown.map {BadgeLayout.make($0,space:88,size:13,color:.white)!.text.string}==["60%","66%"])
+        // The ★ keeps the panel's few-games / all-none warning as an orange ring.
+        precondition(rings.ring(shown[1])==nil && rings.ring(shown[0])==nil)
+        for (over,n) in [(4,6),(9,9),(0,12)] {
+            var few=shown[1]
+            few.over=over;few.n=n;few.rate=Double(over)/Double(n)
+            rings.best=few.rank
+            precondition(rings.outline(few) == .top && rings.ring(few) == .systemOrange,"\(over)/\(n)")
+        }
+        rings.best=ordered.best
         // The same Typical boards go through Ladder.rank 'Typical' in check-ladder.cjs.
         for board in cases["typical"] as! [[String:Any]] {
             let values=board["typical"] as! [Any]

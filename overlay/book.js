@@ -397,7 +397,7 @@ window.Book=(()=>{
     const a=s.run===run?.id?run.offer:null;
     if(!a)return s.run===run?.id&&run.refused?'<br><small><b class="gold">Kept as a new run</b> · '+esc(run.refused)+'</small>':'';
     const prior=states.get(a.id+'/'+a.round),picks=names(pickNames(prior));
-    return '<br><b class="gold">Continue previous run?</b> · R'+a.round+(prior?' · >'+prior.board.line:'')+(picks?' · you picked '+picks:' · picks not logged')+
+    return '<br><b class="gold">Continue previous run?</b> · R'+a.round+(prior?' · Line '+prior.board.line:'')+(picks?' · you picked '+picks:' · picks not logged')+
       '<br><button class="link" id="liveJoin">Yes, continue</button> · <button class="link" id="liveSplit">No, new run</button>';
   }
   function summary(s){
@@ -506,7 +506,7 @@ window.Book=(()=>{
     // filled in only when the player says it is the same game.
     const earlier=mine.picks.length?null:(runOf(s.run)?.from||[]).map(id=>s.reply?.history?.find(h=>h.run===id&&h.picks.length&&h.outcome==='unknown')).find(Boolean);
     const named=earlier?s.board.cards.filter(c=>earlier.picks.includes(token(c))).map(c=>c.name):[];
-    startSheet((s.run===past?.id?'Last run':'Ladder book')+' · R'+s.board.round+' · >'+s.board.line,
+    startSheet((s.run===past?.id?'Last run':'Ladder book')+' · R'+s.board.round+' · Line '+s.board.line,
       '<p>Mark your pick'+(s.need>1?'s ('+s.need+')':'')+' and the result. If you lost, mark who would have cleared from the reveal. '+
       (s.board.round<8&&s.run!==past?.id&&!doubtOf(s.run).includes(s.board.round)?'If you leave the result at Unknown, Lens marks this round passed only once it sees the next round.':'Lens will not mark this round passed by itself, so choose the result.')+'</p>'+
       (named.length?'<p class="gold">Same game? You already picked '+names(named)+' on this board. <button class="link" id="bookUsePicks">Use these picks</button></p>':'')+

@@ -248,7 +248,7 @@ test('a close call at the top gives each card in the band its tie-break line, sa
     const html=p.html(),rows=html.split('<div class="liveRow"').slice(1);
     const band=rows.filter(r=>/^ data-rank="(top|near)"/.test(r));
     assert.ok(band.length>=2,'board '+b+' has a close call');
-    assert.match(html,new RegExp('^<div class="closeCall" title="[^"]*Near coin flips\\. The line under each card is context, not proven to pick better[^"]*"><b>('+band.length+' within 2% of the top|Tie at [0-9]+%[^<]*)</b> · lines below aren’t proven</div>'));
+    assert.match(html,new RegExp('^<div class="closeCall" title="[^"]*Near coin flips\\. The line under each card is context, not proven to pick better[^"]*"><b>('+band.length+' within 2% of the top|Tie at [0-9]+%[^<]*)</b> · tie-breaks unproven</div>'));
     assert.equal(html.match(/class="closeCall"/g).length,1);
     for(const row of rows){
       const r=p.rows.find(r=>row.includes(r.card.name));
@@ -270,9 +270,9 @@ test('a close call at the top gives each card in the band its tie-break line, sa
   }
   // The note's words for a tie.
   const p=panel(false);
-  assert.match(p.run("closeNote({band:2,tied:2,top:67,metric:'Typical'})"),/<b>Tie at 67%<\/b> · lines below aren’t proven/);
-  assert.match(p.run("closeNote({band:3,tied:2,top:67,metric:'Typical'})"),/<b>Tie at 67%, 1 more within 2%<\/b>/);
-  assert.match(p.run("closeNote({band:2,tied:1,top:71.2,metric:'H'})"),/<b>2 within 5% of the top<\/b> · lines below aren’t proven/);
+  assert.match(p.run("closeNote({band:2,tied:2,top:67,metric:'Typical'})"),/<b>Tie at 67%<\/b> · tie-breaks unproven/);
+  assert.match(p.run("closeNote({band:3,tied:2,top:67,metric:'Typical'})"),/<b>Tie at 67% \(\+1 within 2%\)<\/b>/);
+  assert.match(p.run("closeNote({band:2,tied:1,top:71.2,metric:'H'})"),/<b>2 within 5% of the top<\/b> · tie-breaks unproven/);
   assert.equal(p.run('closeNote(null)'),'');
   assert.equal(p.run("cushion([{points:20},{points:16}],17.5)").margin,0.5);
   assert.equal(p.run("cushion([{points:12},{points:16},{points:30}],17.5)").margin,-1.5);
@@ -347,7 +347,7 @@ test('a known card with a field missing keeps its last reading and is the only o
   // Nothing readable at all on screen: the list is kept, with the same note.
   const r=connected();
   times(3,()=>r.window.liveFrame([r.unnamed],1,false));
-  assert.equal(r.title(),'Last read · 10 / 10 · >15.5 · 1 card unreadable · rescanning');
+  assert.equal(r.title(),'Last read · 10 / 10 · Line 15.5 · 1 card unreadable · rescanning');
   r.frame();
   assert.doesNotMatch(r.html(),/Rescan</);
   // After a break a missing PPG still withholds Est.
@@ -934,7 +934,7 @@ test('click a live card to find it on the game: one message, nothing else change
   const before=p.html();
   const row=slot=>{const r={dataset:{slot:String(slot)},offsetWidth:0,added:[],
     classList:{remove(){},add:c=>r.added.push(c),contains:c=>c==='liveRow'}};return r;};
-  const click=(r,inButton=false)=>p.el('liveRows').on.click({target:{closest:sel=>sel.startsWith('button')?(inButton?{}:null):r}});
+  const click=(r,inButton=false)=>p.el('liveRows').on.pointerdown({target:{closest:sel=>sel.startsWith('button')?(inButton?{}:null):r}});
   p.messages.length=0;
   const four=row(4);click(four);
   assert.deepEqual(p.messages.map(m=>m.action),['flashCard']);
@@ -950,6 +950,11 @@ test('click a live card to find it on the game: one message, nothing else change
   assert.equal(p.messages.at(-1).card.name,p.rows[2].card.name);
   assert.equal(p.html(),before,'the list itself does not change');
   assert.match(before,/data-slot="4" tabindex="0" title="[^"]+\nClick to find it on the game"/);
+  // An identical frame leaves the rows as they are, so a press or a Tab focus survives it.
+  const list=p.el('liveRows');let shown=list.innerHTML,writes=0;
+  Object.defineProperty(list,'innerHTML',{configurable:true,get:()=>shown,set:v=>{writes++;shown=v;}});
+  p.show();
+  assert.equal(writes,0,'the same frame writes nothing');
   p.window.invalidateLive(p.run('liveGeneration')+1);
   click(row(4));
   assert.equal(p.messages.filter(m=>m.action==='flashCard').length,2,'a paused list finds nothing');

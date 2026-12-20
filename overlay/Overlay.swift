@@ -240,6 +240,7 @@ final class BadgeView: NSView {
     // badge is filled yellow with near-black text and a "★" when it fits, the
     // ◆ badge is tinted teal with a 2 pt teal ring, and every other badge has
     // white text and no ring, so the eye goes straight to the two that matter.
+    // A ★ on fewer than 10 games or all/none cleared gets a 2 pt orange ring.
     static let starFill=NSColor.systemYellow
     static let nearFill=NSColor(srgbRed:0x17/255.0,green:0x30/255.0,blue:0x34/255.0,alpha:0.98)
     static let plainFill=NSColor(srgbRed:0.057,green:0.106,blue:0.088,alpha:0.98)
@@ -252,6 +253,20 @@ final class BadgeView: NSView {
         }
         guard key.typical==nil,best.h-key.h<=50,key.h<=best.h else {return nil}
         return .near
+    }
+    // Fewer than 10 games, or all or none of them cleared: orange in the panel.
+    static func lessSure(_ mark:Mark) -> Bool {
+        mark.n<10 || mark.n>0 && (mark.over==mark.n || mark.over==0)
+    }
+    // The 2 pt ring inside a badge: teal on ◆, and orange on a ★ that is less
+    // sure (its text stays near-black on yellow, so the ring carries the
+    // panel's warning onto the game). A SOLVED ★ needs none.
+    func ring(_ mark:Mark) -> NSColor? {
+        switch outline(mark) {
+        case .near?: return .systemTeal
+        case .top?: return mark.rate != nil && Self.lessSure(mark) && !isSolved(mark) ? .systemOrange : nil
+        case nil: return nil
+        }
     }
     // A solved answer belongs to one set of marks. Every clear or new frame
     // replaces the marks, so it can never outlive the cards it was read from.
@@ -328,7 +343,7 @@ final class BadgeView: NSView {
         }
         for mark in marks {
             guard let (rect,layout,_)=badge(mark) else {continue}
-            let outline=outline(mark), line:CGFloat=outline == .near ? 2:0
+            let outline=outline(mark), ring=self.ring(mark), line:CGFloat=ring == nil ? 0:2
             // The ring stays inside the badge, clear of the name and the hints.
             let bubble = NSBezierPath(roundedRect:rect.insetBy(dx:line/2,dy:line/2),
                                       xRadius:min(8,rect.height/2),yRadius:min(8,rect.height/2))
@@ -336,8 +351,8 @@ final class BadgeView: NSView {
             (isSolved(mark) && layout.tag==nil ? BadgeLayout.green :
                 outline == .top ? Self.starFill : outline == .near ? Self.nearFill : Self.plainFill).setFill()
             bubble.fill()
-            if outline == .near {
-                NSColor.systemTeal.setStroke()
+            if let ring {
+                ring.setStroke()
                 bubble.lineWidth=line
                 bubble.stroke()
             }
@@ -354,11 +369,11 @@ final class BadgeView: NSView {
     // Beside the years, inside the gap from the name to the first hint row. On
     // the line of the years when the frame does not give that gap.
     func badge(_ mark:Mark) -> (rect:NSRect,layout:BadgeLayout,color:NSColor)? {
-        let edge = mark.n>0 && (mark.over==mark.n || mark.over==0)
         let top = outline(mark) == .top
-        // Near-black on the yellow ★; orange for few games or all/none cleared, as in the panel.
+        // Near-black on the yellow ★ (an orange ring warns, see ring); orange
+        // for few games or all/none cleared, as in the panel.
         let color = mark.rate == nil ? NSColor.lightGray : top ? BadgeLayout.dark :
-            (mark.n < 10 || edge ? NSColor.systemOrange : NSColor.white)
+            (Self.lessSure(mark) ? NSColor.systemOrange : NSColor.white)
         let space = mark.right*bounds.width - mark.left*bounds.width
         let size = min(18, max(10, mark.height * bounds.height * 1.08))
         var middle=mark.y*bounds.height, room=CGFloat.infinity

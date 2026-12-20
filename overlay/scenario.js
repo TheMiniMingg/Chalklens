@@ -108,7 +108,7 @@ function explainStep(round,guide,metric,items,live,summary){
     '<p>Offer timing and actual terms must be checked against the current board.</p>'+
     '<p>Gross guide payouts for a $5 entry. A separate pool can award points even on a miss. Pool prizes and points are excluded. Total contest value is unknown.</p>'+
     '<h3>Entry → board R1</h3><p>No cash before R1. Both players must clear and be on different teams. Team eligibility is unknown. Once all ten are read, the panel shows the chance that the two top cards both clear, from their Typical.</p>'+
-    '<h3>Reading the marks</h3><p>★ marks the best Typical in whole percent, ties broken by H, and ◆ every other card within 2 points of it. Without a round, or with another sample, ★ follows H and ◆ is within 5 percentage points. With Compare experimental Est on, both follow Est. Only cards with '+Ladder.leastMatches+' or more matched games are marked. The others keep their rate but get no mark.</p>'+
+    '<h3>Reading the marks</h3><p>★ marks the best Typical in whole percent, ties broken by H, and ◆ every other card within 2 points of it. Without a round, or with another sample, ★ follows H and ◆ is within 5 percentage points. With the Est switch on, both follow Est. Only cards with '+Ladder.leastMatches+' or more matched games are marked. The others keep their rate but get no mark.</p>'+
     '<p>Board order, Games and History use H. Neither H nor Est is validated hidden-draw odds.</p>'+
     '<h3>Check the gross schedule</h3><p>'+Ladder.cash.slice(1).map((c,i)=>'R'+(i+1)+' '+money(c)).join(' · ')+
     '. One pick after R1. “Game guide” assumes this schedule. Choose “Unknown” to turn the need line and the tip off. Reset between boards, even when the line repeats.</p>');
