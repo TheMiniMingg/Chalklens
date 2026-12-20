@@ -266,10 +266,25 @@ test('a window resized by the system is put back, a few tries per placement (aud
   r.host.setBounds = b => { r.host.bounds = { ...b }; r.host.log.push(['bounds']); };
   r.host.real = { x: 0, y: 0, width: 10, height: 10 };
   for (let i = 0; i < 20; i++) await r.tick();
-  assert.equal(sets(), 2 + 4); // one try was spent above
+  assert.equal(sets(), 2 + 5); // the right-again ticks above started the tries over
   r.fake.update(MIRROR, { rect: { x: 310, y: 120, w: 600, h: 1135 } });
   await r.tick();
-  assert.equal(sets(), 7);
+  assert.equal(sets(), 8);
+});
+
+test('put-backs start over once the window is right again (audit recheck low)', async () => {
+  const r = rig();
+  r.o.follow({ hwnd: MIRROR, ...FRAME });
+  await settle();
+  const sets = () => r.host.log.filter(l => l[0] === 'bounds').length;
+  // Six separate system resizes with the mirror standing still: each is put back.
+  for (let i = 0; i < 6; i++) {
+    r.host.real = { x: 300, y: 155, width: 900, height: 1650 };
+    await r.tick();
+    await r.tick(); // right again: the tries start over
+  }
+  assert.equal(sets(), 1 + 6);
+  assert.deepEqual(r.host.real, { x: 300, y: 155, width: 600, height: 1100 });
 });
 
 test('a changed frame clears; the tip needs marks on its line and keeps the pinned spot', async () => {

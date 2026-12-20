@@ -245,11 +245,13 @@ function create({ native, ownWindows = null, host, drawHints = false, interval =
       bounds = b;
       fixes = 0;
       h.setBounds(b);
-    } else if (b && h.getBounds && fixes < MAX_FIXES) {
-      // The system moved or resized the window itself: put it back (a few
-      // tries per placement, so a window that refuses is not hammered).
+    } else if (b && h.getBounds) {
+      // The system moved or resized the window itself: put it back. A window
+      // that keeps refusing gets a few tries, until it is right again or the
+      // mirror moves, so it is not hammered.
       const real = h.getBounds();
-      if (real && !near(real, b)) { fixes++; h.setBounds(b); }
+      if (real && near(real, b)) fixes = 0;
+      else if (real && fixes < MAX_FIXES) { fixes++; h.setBounds(b); }
     }
     // A mirror window that is itself always on top would cover the badges
     // when clicked: lift the overlay each time the mirror comes to the front.
