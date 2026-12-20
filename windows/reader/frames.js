@@ -89,6 +89,35 @@
     return { x: rect.x * WIDTH - 2, y: rect.y * HEIGHT - 2, w: rect.w * WIDTH + 4, h: rect.h * HEIGHT + 4 };
   }
 
+  // The thumbnails of the last few frames sent for reading, by token, so a
+  // read that a newer frame superseded can still count: when every frame
+  // after it differs from it only inside the clock that read found (and the
+  // button band), the board it read is still the one on screen. The Mac
+  // reads faster than the 1 s clock tick and never needs this; a Windows
+  // read can take longer than a second.
+  const KEEP = 16;
+  class History {
+    constructor(keep = KEEP) { this.keep = keep; this.items = new Map(); }
+    // epoch: the crop the thumbnail was taken from (Detector.forget starts a new one).
+    add(token, thumb, size, epoch) {
+      this.items.set(token, thumb && size ? { thumb, w: size.w, h: size.h, epoch } : null);
+      while (this.items.size > this.keep) this.items.delete(this.items.keys().next().value);
+    }
+    clear() { this.items.clear(); }
+    // True when the frame `newest` equals the frame `token` outside `rect`
+    // (Reader.clock fractions; null means no clock) and the button band.
+    clockOnly(token, newest, rect) {
+      if (token === newest) return true;
+      if (!rect || !(newest > token)) return false;
+      const a = this.items.get(token), b = this.items.get(newest);
+      const like = m => !!m && m.w === a.w && m.h === a.h && m.epoch === a.epoch;
+      if (!like(a) || !like(b)) return false;
+      // A blank or a crop change in between means the screen changed.
+      for (let t = token + 1; t < newest; t++) if (!like(this.items.get(t))) return false;
+      return sameBoard(b.thumb, a.thumb, clockRect(rect));
+    }
+  }
+
   // One capture's change detector. offer() takes each frame's thumbnail and
   // says whether it is new; tokens count up for every new or unusable frame,
   // like Frames.serial, and a read is current only while its token is.
@@ -99,6 +128,8 @@
       this.previousSize = null;
       this.previousPixel = null;
       this.clock = null;
+      this.history = new History();
+      this.epoch = 0;
     }
     get stamp() { return this.serial; }
     advance() { return ++this.serial; }
@@ -106,7 +137,9 @@
     // A frame too small to read (window creation, a transition).
     blank() {
       this.previous = null;
-      return { kind: 'blank', token: this.advance() };
+      const token = this.advance();
+      this.history.add(token, null);
+      return { kind: 'blank', token };
     }
 
     // thumb: Uint8Array(216*360) gray; size: {w, h} of the phone screen in
@@ -120,17 +153,22 @@
       const token = this.advance();
       this.previous = thumb;
       this.previousSize = { w: size.w, h: size.h };
+      this.history.add(token, thumb, size, this.epoch);
       return { kind: 'changed', token };
     }
 
-    // Frames.setClock: only for the frame that is still current.
+    // Frames.setClock: only for the frame that is still current, or one whose
+    // later frames changed only inside this clock (History.clockOnly).
+    // Returns whether the clock was taken.
     setClock(rect, token) {
-      if (token === this.serial) this.clock = clockRect(rect);
+      if (token !== this.serial && !this.history.clockOnly(token, this.serial, rect)) return false;
+      this.clock = clockRect(rect);
+      return true;
     }
 
     // A crop change or a restart: the next frame is always read.
-    forget() { this.previous = null; this.previousSize = null; }
+    forget() { this.previous = null; this.previousSize = null; this.epoch++; }
   }
 
-  return { WIDTH, HEIGHT, BUTTONS, MAX_GAP_MS, gray, thumbnail, grayOf, sameBoard, clockRect, Detector };
+  return { WIDTH, HEIGHT, BUTTONS, MAX_GAP_MS, gray, thumbnail, grayOf, sameBoard, clockRect, History, Detector };
 }));

@@ -16,7 +16,7 @@
 //     content          a fixed crop {x, y, w, h} instead of the search
 //     end: true        call onEnded(null) when the frames run out
 //   }
-//   cap.stamp, cap.setClock(boxes, token), cap.stop() as for capture();
+//   cap.stamp, cap.current(boxes, token), cap.setClock(boxes, token), cap.stop() as for capture();
 //   cap.done -> Promise<{frames, changed, blanks}>
 const fs = require('node:fs');
 const path = require('node:path');
@@ -118,10 +118,16 @@ function replay(source, callbacks = {}, opts = {}) {
 
   return {
     get stamp() { return pipeline.stamp; },
-    setClock(boxes, token) {
-      if (stopped || token !== pipeline.stamp) return;
+    current(boxes, token) {
+      if (stopped) return false;
+      if (token === pipeline.stamp) return true;
       const match = rules.clock(boxes);
-      pipeline.setClock(match ? match.rect : null, token);
+      return !!match && pipeline.detector.history.clockOnly(token, pipeline.stamp, match.rect);
+    },
+    setClock(boxes, token) {
+      if (stopped) return false;
+      const match = rules.clock(boxes);
+      return pipeline.setClock(match ? match.rect : null, token);
     },
     stop() { stopped = true; },
     done,

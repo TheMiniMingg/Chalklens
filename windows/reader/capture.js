@@ -10,14 +10,19 @@
 // frames back over a MessagePort.
 //
 //   const cap = capture({ sourceId, hwnd }, { onFrame, onBlank, onActivity, onEnded });
-//   cap.stamp                 newest token (a read is current only while its token is)
+//   cap.stamp                 newest token
+//   cap.current(boxes, token)  is a read of frame `token` still current: its
+//                              token is the newest, or every later frame changed
+//                              only inside the clock this read found
 //   cap.setClock(boxes, token) mask the OCR-confirmed clock in the change check
+//                              (for a current read; returns whether it was sent)
 //   cap.stop()
 //
 // Nothing is written to disk: the session is in memory and frames stay in
 // memory until the read that asked for them is done.
 const path = require('node:path');
 const rules = require('./rules');
+const frames = require('./frames');
 
 const PARTITION = 'lens-capture'; // no "persist:" prefix: in memory only
 const PLACE_MS = 250;             // how often the window's place is checked
@@ -57,6 +62,7 @@ function capture(source, callbacks = {}, opts = {}) {
   const hwnd = source.hwnd;
   let stamp = 0, stopped = false, started = false, port = null, placeTimer = null, startTimer = null;
   let lastPlace = '', goneSince = null;
+  const history = new frames.History(); // copy of the page's, from the frames it sends
 
   const win = new BrowserWindow({
     show: false, width: 320, height: 240, skipTaskbar: true, focusable: false, title: 'Chalk Lens capture',
@@ -116,6 +122,7 @@ function capture(source, callbacks = {}, opts = {}) {
       case 'blank':
         if (!Number.isInteger(m.token)) return;
         stamp = m.token;
+        history.add(m.token, null);
         if (callbacks.onBlank) callbacks.onBlank(m.token);
         break;
       case 'frame': {
@@ -123,11 +130,15 @@ function capture(source, callbacks = {}, opts = {}) {
         stamp = m.token;
         const d = m.image.data;
         const data = d instanceof Uint8Array ? d : new Uint8Array(d.buffer, d.byteOffset, d.byteLength);
+        const t = m.thumb;
+        const thumb = !t ? null : t instanceof Uint8Array ? t : new Uint8Array(t.buffer, t.byteOffset, t.byteLength);
+        history.add(m.token, thumb && thumb.length === frames.WIDTH * frames.HEIGHT ? thumb : null,
+          m.content ? { w: m.content.w, h: m.content.h } : null, m.epoch);
         if (callbacks.onFrame) {
           callbacks.onFrame({
             token: m.token, at,
             image: { width: m.image.width, height: m.image.height, data, format: 'rgba' },
-            content: m.content, frameSize: m.frameSize,
+            content: m.content, frameSize: m.frameSize, thumb,
           });
         }
         break;
@@ -169,10 +180,20 @@ function capture(source, callbacks = {}, opts = {}) {
 
   return {
     get stamp() { return stamp; },
-    setClock(boxes, token) {
-      if (stopped || token !== stamp) return;
+    current(boxes, token) {
+      if (stopped) return false;
+      if (token === stamp) return true;
       const match = rules.clock(boxes);
-      post({ type: 'clock', rect: match ? match.rect : null, token });
+      return !!match && history.clockOnly(token, stamp, match.rect);
+    },
+    setClock(boxes, token) {
+      if (stopped) return false;
+      const match = rules.clock(boxes);
+      const rect = match ? match.rect : null;
+      if (token !== stamp && !history.clockOnly(token, stamp, rect)) return false;
+      // The page checks again against its own newest frame.
+      post({ type: 'clock', rect, token: stamp });
+      return true;
     },
     stop() { if (!stopped) cleanup(); },
   };
