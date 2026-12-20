@@ -221,7 +221,7 @@ struct SessionRuns {
             readingsSeen+=1
             let end=Self.summary(boxes)
             let paid=end?.payout ?? 0
-            let doubtful=!agreed && end?.cashedOut != true && (paid==8 || paid>0 && won<8)
+            let doubtful = !agreed && end?.cashedOut != true && (paid==8 || paid>0 && won<8)
             if doubtful {
                 if let prior=latest,!prior.doubtful {held=(prior.key,prior.row,prior.payout)}
             } else {held=nil}
