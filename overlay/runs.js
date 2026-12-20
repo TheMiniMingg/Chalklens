@@ -89,7 +89,7 @@
       (mode==='review'?'<button class="link" id="skipReading">Skip and wait for R1</button>'+
         '<p>Skip leaves this reading'+(rows.at(-1)?.outcome==='unknown'?' and the open run':'')+' out of the count. Add a run by hand if you played it.</p>':'')+
       '<ol aria-label="Runs this launch">'+items+'</ol>'+
-      '<p>Live tracks visible rounds. Offered means the board was shown. On the game\'s summary, Cashed Out is a cash-out and Game Over is a loss, whatever payout is read. Use Edit for missed results.</p>';
+      '<p>Live tracks visible rounds. Offered means the board was shown. On the game\'s summary, Cashed Out is a cash-out and Game Over is a loss, whatever payout is read. A MISSED pick card is a loss in that round, also when no Game Over is read. Use Edit for missed results.</p>';
     $('addRun').onclick=()=>edit(-1);
     $('playerLog').onclick=players;
     $('resetRecord').onclick=()=>{

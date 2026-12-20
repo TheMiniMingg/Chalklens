@@ -216,6 +216,22 @@ struct SessionRuns {
     }
 
     mutating func observe(_ boxes:[[String:Any]], offer:Bool) {
+        // The pick card's MISSED (or JUST MISSED) ends the run in that round. The
+        // Game Over after it can be too brief to read (48 of 56 losses after the
+        // 1.14.2 install went from the pick card to the next R1 board), so the
+        // miss is kept and counts once the run is surely over (see settleMiss). A
+        // Game Over read first counts as before. A retried read never counts.
+        if boxes.last?["priorTerms"] == nil {
+            if let pick=GameScreens.pick(boxes) {
+                if pick["verdict"] as? String == "missed" {
+                    missedCard(pick)
+                    return
+                }
+            } else if missed==1,GameScreens.winners(boxes)?["round"] as? Int == 1 {
+                // See who won comes after both R1 pick cards: that run is over.
+                settleMiss(consume:true)
+            }
+        }
         let event=Self.event(boxes,offer:offer)
         if event?.won == nil && (offer || Reader.round(in:boxes) != .missing) {
             // The Game Over on show (if any) is left.
@@ -250,9 +266,87 @@ struct SessionRuns {
             if agreed {count(event,key,paid)}
             return
         }
+        // After any Game Over on show has counted: a board ends a run that missed.
+        if event.basis == .offer,let n=event.round {
+            if n==1 && (missed ?? 0)>=2 {
+                // The next run's R1 board: the run that missed is over.
+                settleMiss(consume:false)
+            } else if n>=2 {
+                // An R1 miss followed by an R2 board: a new run won its R1.
+                // A later round after any other miss means the run went on.
+                if missed==1 {settleMiss(consume:false)}
+                else if let m=missed,n>m {missed=nil}
+                missedKeys=[]
+                merge=false
+            }
+        }
         let before=state
         accept(event,sameScreen:false)
         if state != before {state.revision+=1}
+    }
+
+    // A MISSED pick card for the open run: the R1 just offered (the R1 offer
+    // waits for evidence of play, and this is it) or the round being tracked
+    // (one more if that board was not read). The same card read again, the
+    // other R1 card, review or a run Lens did not see start add nothing.
+    private var missed:Int?
+    private var missedKeys=Set<String>()
+    // The last row is a loss counted from a pick card, before its Game Over.
+    private var merge=false
+    var missPending:Bool {missed != nil}
+    private mutating func missedCard(_ pick:[String:Any]) {
+        guard let name=pick["name"] as? String,let points=pick["points"] as? Int else {return}
+        let key=name.lowercased().filter(\.isLetter)+"|\(points)"
+        guard !missedKeys.contains(key) else {return}
+        let shown=pick["round"] as? Int
+        switch state.mode {
+        case .ready:
+            guard let start=state.pending,start.basis == .offer,start.round==1,shown ?? 1==1 else {return}
+            if missed==1 {missedKeys.insert(key);return}
+            missed=1
+        case .tracking:
+            guard let open=state.rows.last,open.outcome == .unknown,let prior=open.round else {return}
+            let n=shown ?? prior
+            guard n==prior || n==prior+1 else {return}
+            if missed==n {missedKeys.insert(key);return}
+            missed=n
+        default: return
+        }
+        missedKeys=[key]
+        merge=false
+    }
+
+    // The run that missed is over: it is lost in that round. consume: the R1
+    // offer staged is that run's own (See who won, Lens quits or Live breaks),
+    // not the next run's.
+    private mutating func settleMiss(consume:Bool) {
+        guard let n=missed else {return}
+        missed=nil
+        // Only an R1 card can be read again after its run is over (its board
+        // can come back); a later round's card cannot.
+        if n>=2 {missedKeys=[]}
+        let before=state
+        switch state.mode {
+        case .ready:
+            guard n==1 else {return}
+            state.rows.append(Row(round:1,basis:.result,outcome:.lost))
+            if consume {
+                state.pending=nil
+                state.mode = .ended
+            }
+        case .tracking:
+            guard state.rows.last?.outcome == .unknown else {return}
+            accept(Row(round:n,basis:.result,outcome:.lost),sameScreen:false)
+        default: return
+        }
+        merge=state.rows.last.map { $0.outcome == .lost && $0.won==nil && $0.basis == .result } ?? false
+        if state != before {state.revision+=1}
+    }
+
+    // Lens quits: a Game Over read once counts, and so does a miss.
+    mutating func quit() {
+        settle()
+        settleMiss(consume:true)
     }
 
     // No new Game Over reading came since `mark` (Lens waits about a second),
@@ -279,6 +373,18 @@ struct SessionRuns {
             lastEnd=End(screen:screens,won:won,cashed:row.outcome == .cashed,payout:payout,serial:(lastEnd?.serial ?? 0)+1)
         }
         let before=state
+        // A Game Over read after a MISSED card settles the run as before. One
+        // read after the miss already counted (its R1 board seen again since)
+        // only fills in rounds won.
+        if missed != nil {missed=nil}
+        else if merge,let won=row.won,row.outcome == .lost,let old=state.rows.last,old.outcome == .lost,
+                old.won==nil,old.round==row.round,state.mode != .tracking {
+            merge=false
+            state.rows[last].won=won
+            if state != before {state.revision+=1}
+            return
+        }
+        merge=false
         accept(row,sameScreen:same,resumed:again)
         if state != before {state.revision+=1}
     }
@@ -293,6 +399,9 @@ struct SessionRuns {
 
     mutating func interrupt() {
         settle()
+        // A later round's miss is a known loss, so Live breaking needs no review.
+        // An R1 miss stays kept: the other R1 card or the board can still follow.
+        if (missed ?? 0)>=2 {settleMiss(consume:true)}
         latest=nil
         held=nil
         counted=nil
@@ -510,6 +619,9 @@ struct SessionRuns {
             }
         default: return false
         }
+        // What the user set wins over a miss not counted yet.
+        missed=nil
+        merge=false
         state.revision+=1
         return true
     }

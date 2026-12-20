@@ -899,10 +899,10 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
         return true
     }
     func applicationWillTerminate(_ notification:Notification) {
-        // A Game Over read only once still counts when Lens quits on it.
-        if runs.unsettled {
+        // A Game Over read only once, or a MISSED card, still counts when Lens quits on it.
+        if runs.unsettled || runs.missPending {
             let revision=runs.state.revision
-            runs.settle()
+            runs.quit()
             if runs.state.revision != revision {sendRuns()}
         }
         area.cancel()

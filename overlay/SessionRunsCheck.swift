@@ -586,6 +586,113 @@ import Foundation
         expect(log.state.rows[0].outcome == .cashed && log.state.rows[0].won==1 && log.state.mode == .ended)
         print("PASS a second Game Over after another screen, no start, cash before the offer and manual rows")
 
+        // The pick card: MISSED (or JUST MISSED) over "<name> scored N points on …".
+        func pickCard(_ verdict:String,_ name:String,_ points:Int,round:Int?=nil,retry:Bool=false) {
+            var b:[[String:Any]]=[["t":verdict,"x":0.30,"y":0.30,"w":0.40,"h":0.05],
+                                  ["t":"\(name) scored \(points) points on Dec 26, 2005","x":0.10,"y":0.50,"w":0.80,"h":0.03]]
+            if let round {b.append(["t":"Round \(round)","x":0.40,"y":0.10,"w":0.20,"h":0.03])}
+            if retry {b.append(["t":"","priorTerms":[String]()])}
+            log.observe(b,offer:false)
+        }
+        func seeWhoWon(_ n:Int) {
+            log.observe([["t":"ROUND \(n) WINNERS","x":0.25,"y":0.10,"w":0.50,"h":0.04],
+                         ["t":"3 players cleared 15.5 this round","x":0.20,"y":0.16,"w":0.60,"h":0.03]],offer:false)
+        }
+        // A MISSED card, then the Game Over: one loss, as before.
+        log=SessionRuns()
+        board(1);board(2);board(3)
+        pickCard("MISSED","Paul Pierce",12,round:3)
+        expect(log.state.rows.count==1 && log.state.rows[0].outcome == .unknown && log.missPending)
+        end("2OF8","$O")
+        expect(log.state.rows.count==1 && log.state.rows[0].outcome == .lost && log.state.rows[0].round==3 &&
+               log.state.rows[0].won==2 && !log.missPending)
+        // No Game Over read: the next R1 board ends the run lost in R3, with no review.
+        board(1);board(2);board(3)
+        pickCard("JUST MISSED","Paul Pierce",15,round:3)
+        board(3);seeWhoWon(3);pickCard("JUST MISSED","Paul Pierce",15,round:3)
+        expect(log.state.rows.count==2 && log.state.rows[1].outcome == .unknown && log.state.mode == .tracking)
+        board(1)
+        expect(log.state.rows.count==2 && log.state.rows[1].outcome == .lost && log.state.rows[1].round==3 &&
+               log.state.rows[1].won==nil && log.state.mode == .ready && log.state.pending?.round==1)
+        // A Game Over seen late (R1 board in between) fills in rounds won only.
+        end("2OF8","$O")
+        expect(log.state.rows.count==2 && log.state.rows[1].won==2 && log.state.mode == .ready)
+        // The round header unread: the round being tracked. A retried read never counts.
+        board(1);board(2);board(3);board(4)
+        pickCard("MISSED","Ray Allen",9,retry:true)
+        expect(!log.missPending)
+        pickCard("MISSED","Ray Allen",9)
+        board(1)
+        expect(log.state.rows.count==3 && log.state.rows[2].outcome == .lost && log.state.rows[2].round==4)
+        print("PASS a MISSED card ends the run in that round when no Game Over is read")
+
+        // R1: two pick cards. The other card, the same card again and the R1 board
+        // seen again add nothing; See who won ends the run, a later Game Over fills it in.
+        log=SessionRuns()
+        board(1)
+        pickCard("WINNER!","Kobe Bryant",31,round:1)
+        expect(!log.missPending)
+        pickCard("MISSED","Kenyon Martin",8,round:1)
+        board(1)
+        pickCard("MISSED","Kenyon Martin",8,round:1)
+        expect(log.state.rows.isEmpty && log.missPending && log.state.mode == .ready)
+        seeWhoWon(1)
+        expect(log.state.rows.count==1 && log.state.rows[0].outcome == .lost && log.state.rows[0].round==1 &&
+               log.state.mode == .ended && log.state.pending==nil)
+        board(1)
+        pickCard("MISSED","Kenyon Martin",8,round:1)
+        end("0OF8","$O")
+        expect(log.state.rows.count==1 && log.state.rows[0].won==0)
+        // The next run: a new R1 miss with its own Game Over is a second loss.
+        board(1)
+        pickCard("MISSED","Ben Wallace",3,round:1)
+        pickCard("MISSED","Tim Duncan",14,round:1)
+        end("0OF8","$O")
+        expect(log.state.rows.count==2 && log.state.rows[1].outcome == .lost && log.state.rows[1].round==1 &&
+               log.state.rows[1].won==0)
+        // An R1 miss with nothing after it: an R2 board means the next run won its R1.
+        board(1)
+        pickCard("MISSED","Ben Wallace",11,round:1)
+        board(1)
+        pickCard("WINNER!","Steve Nash",22,round:1);pickCard("WINNER!","Shawn Marion",25,round:1)
+        board(2)
+        expect(log.state.rows.count==4 && log.state.rows[2].outcome == .lost && log.state.rows[2].round==1 &&
+               log.state.rows[3].outcome == .unknown && log.state.rows[3].round==2 && log.state.mode == .tracking)
+        print("PASS R1: the other card, repeats and the board again add nothing; See who won and an R2 board settle it")
+
+        // A miss on a round other than the one open, before any start, or with the
+        // run going on changes nothing. Lens quitting or Live breaking counts it.
+        log=SessionRuns()
+        pickCard("MISSED","Ray Allen",9,round:3)
+        expect(log.state==SessionRuns().state && !log.missPending)
+        board(1);board(2);board(3)
+        pickCard("MISSED","Ray Allen",9,round:6)
+        expect(!log.missPending)
+        pickCard("MISSED","Ray Allen",9,round:3)
+        board(4)
+        expect(!log.missPending && log.state.rows.count==1 && log.state.rows[0].outcome == .unknown && log.state.rows[0].round==4)
+        pickCard("MISSED","Ray Allen",13,round:4)
+        log.quit()
+        expect(log.state.rows.count==1 && log.state.rows[0].outcome == .lost && log.state.rows[0].round==4 && !log.missPending)
+        board(1);board(2)
+        pickCard("MISSED","Dirk Nowitzki",20,round:2)
+        log.interrupt()
+        expect(log.state.rows.count==2 && log.state.rows[1].outcome == .lost && log.state.rows[1].round==2 &&
+               log.state.mode == .ended && log.state.reason=="")
+        board(1)
+        pickCard("MISSED","Dirk Nowitzki",20,round:1)
+        log.interrupt()
+        expect(log.state.rows.count==2 && log.missPending && log.state.mode == .ready && log.state.reason=="")
+        board(1);pickCard("MISSED","Jason Kidd",6,round:1);seeWhoWon(1)
+        expect(log.state.rows.count==3 && log.state.rows[2].round==1 && log.state.mode == .ended && log.state.pending==nil)
+        // What the user sets wins over a miss not counted yet.
+        board(1);board(2)
+        pickCard("MISSED","Dirk Nowitzki",7,round:2)
+        expect(act("edit",3,2,"cashed") && !log.missPending)
+        board(1)
+        expect(log.state.rows[3].outcome == .cashed)
+        print("PASS a miss elsewhere, before a start or with the run going on adds nothing; quit, Live breaks and edits")
+
         log=SessionRuns()
         board(1);end("0OF8","$O");board(1);board(2)
         expect(act("reset"))
