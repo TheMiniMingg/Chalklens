@@ -36,13 +36,16 @@ app.whenReady().then(async () => {
     busy = true;
     while (latest) {
       const f = latest; latest = null;
+      const t1 = Date.now();
       const boxes = await ocr.read(f.image);
       summary.reads++;
-      if (f.token !== cap.stamp) { summary.superseded++; continue; }
+      (summary.readMs = summary.readMs || []).push(Date.now() - t1);
       const clock = reader.rules.clock(boxes);
       if (clock) summary.clockFound++;
-      cap.setClock(boxes, f.token);
-      summary.clockSet++;
+      if (cap.setClock(boxes, f.token)) summary.clockSet++;
+      if (!cap.current(boxes, f.token)) { summary.superseded++; continue; }
+      summary.current = (summary.current || 0) + 1;
+      if (f.token !== cap.stamp) summary.currentAfterTicks = (summary.currentAfterTicks || 0) + 1;
       if (summary.texts.length < 8) summary.texts.push({ t: Date.now() - t0, token: f.token, round: reader.rules.round(boxes), hint: reader.rules.hint(boxes), n: boxes.length });
     }
     busy = false;
@@ -67,8 +70,10 @@ app.whenReady().then(async () => {
     onEnded(error) { summary.ended = error ? error.message : 'ended (no error)'; },
   }, { onStarted: info => { summary.started = { ...info, after: Date.now() - t0 }; }, onFirstFrame: info => { summary.first = info; } });
   if (ocr) ocr.ready.then(() => { if (latest && !busy) work(); }, e => summary.errors.push(e.message));
-  setTimeout(() => { cap.stop(); if (ocr) ocr.close(); finish(); }, SECONDS * 1000);
+  // Wait for the reader to close: ending its worker mid-read aborts the process.
+  setTimeout(async () => { cap.stop(); if (ocr) await ocr.close(); finish(); }, SECONDS * 1000);
   function finish() {
+    if (summary.readMs) { const r = summary.readMs.slice().sort((a, b) => a - b); summary.readMs = { n: r.length, median: r[r.length >> 1], max: r[r.length - 1] }; }
     summary.monotonic = summary.tokens.every((t, i) => i === 0 || t > summary.tokens[i - 1]);
     summary.tokens = summary.tokens.length > 40 ? [...summary.tokens.slice(0, 20), '...', ...summary.tokens.slice(-20)] : summary.tokens;
     const out = JSON.stringify(summary, null, 1);

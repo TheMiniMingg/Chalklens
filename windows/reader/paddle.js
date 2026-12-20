@@ -138,6 +138,11 @@ class PaddleReader {
   }
 
   // RapidOCR.__call__ with use_cls=False. img: BGR Mat (not freed here).
+  // Free both models' sessions (the worker does this before it ends).
+  async release() {
+    await Promise.all([this.det.release(), this.rec.release()]);
+  }
+
   async ocr(input, maxSideLen = this.o.maxSideLen) {
     const cv = this.cv, o = this.o;
     const rawH = input.rows, rawW = input.cols;

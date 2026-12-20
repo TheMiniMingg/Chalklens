@@ -8,7 +8,8 @@
 //   ocr.isReady;              // true once ready resolved
 //   await ocr.read(image);    // the reader's own zoom (see fitZoom)
 //   await ocr.read(image, { scale: 2 }); // Mac magnifiedRead: twice that zoom, size cap raised with it
-//   ocr.close();
+//   await ocr.close();        // waits for a read in progress (ending a worker in
+//                             // mid-read aborts the process), then frees the models
 //
 // image: {width, height, data: Uint8Array, format: 'rgba'|'bgra'}. The data
 // is copied to the worker, so the caller keeps its image (the retry reads
@@ -26,6 +27,7 @@ const TARGET_HEIGHT = 2052;
 const ZOOM = 2;          // the zoom of a phone screen of 1,026 px (the Mac window's)
 const MIN_ZOOM = 1, MAX_ZOOM = 4;
 const MAX_SIDE = 2000;   // RapidOCR's long-side cap for the detector
+const CLOSE_MS = 10000;  // a read that never finishes: end the worker anyway
 const fitZoom = height => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, TARGET_HEIGHT / height));
 const MODEL_FILES = ['ch_PP-OCRv4_det_infer.onnx', 'latin_pp-ocrv5_mobile_rec.onnx', 'ppocrv5_latin_dict.txt'];
 
@@ -42,7 +44,7 @@ function checkImage(image) {
 }
 
 function createOcr({ modelsDir, threads, zoom = null } = {}) {
-  let worker = null, closed = false, nextId = 1;
+  let worker = null, closed = false, exited = false, nextId = 1;
   const pending = new Map();
   const api = { isReady: false };
   const fail = (error) => {
@@ -75,6 +77,7 @@ function createOcr({ modelsDir, threads, zoom = null } = {}) {
       fail(e);
     });
     worker.on('exit', (code) => {
+      exited = true;
       api.isReady = false;
       const e = new Error(closed ? 'The text reader was closed.' : `The text reader stopped (code ${code}).`);
       reject(e);
@@ -98,11 +101,18 @@ function createOcr({ modelsDir, threads, zoom = null } = {}) {
     });
   };
 
+  let closing = null;
   api.close = () => {
-    if (closed) return;
+    if (closing) return closing;
     closed = true;
     api.isReady = false;
-    if (worker) worker.terminate();
+    if (!worker || exited) return (closing = Promise.resolve());
+    closing = new Promise((resolve) => {
+      const timer = setTimeout(() => worker.terminate(), CLOSE_MS);
+      worker.once('exit', () => { clearTimeout(timer); resolve(); });
+      worker.postMessage({ type: 'close' });
+    });
+    return closing;
   };
   return api;
 }
