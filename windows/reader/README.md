@@ -19,6 +19,7 @@ logs, no run record, no glimpses, no LiveTrace. Interface: `CONTRACTS.md`
 | `replay.js` | saved frames or a video through the same path | |
 | `ocr.js`, `ocr-worker.js`, `paddle.js` | PaddleOCR on onnxruntime-node in a worker | `Reader.read` (Vision) |
 | `rules.js` | `round`, `hint`, `terms`, `top`, `clock`, `clockRegion`, `clockEvidence`, `retryEvidence` | `Reader` |
+| `tidy.js` | header and pick-instruction text in Vision's shape: a payout label followed by its multiplier, dropped spaces put back (applied to every `ocr.read`) | (Windows only) |
 | `liveboard.js` | one board's round, line and card hints across frames | `LiveBoard` |
 | `png.js` | PNG decoder for replays and tests | |
 | `fetch-models.cjs` | downloads the models, checks SHA-256 | |

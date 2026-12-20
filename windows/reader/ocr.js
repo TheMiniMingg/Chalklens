@@ -17,6 +17,7 @@
 const path = require('node:path');
 const fs = require('node:fs');
 const { Worker } = require('node:worker_threads');
+const { tidy } = require('./tidy');
 
 // The reading test passed with the Mac recordings zoomed 2x: a phone screen
 // of 1,026 px read at 2,052 px. Every phone screen is zoomed to that height,
@@ -69,7 +70,7 @@ function createOcr({ modelsDir, threads, zoom = null } = {}) {
       if (!job) return;
       pending.delete(msg.id);
       if (msg.error) job.reject(new Error(msg.error));
-      else job.resolve(msg.boxes);
+      else job.resolve(tidy(msg.boxes)); // the header text as Vision gives it (tidy.js)
     });
     worker.on('error', (e) => {
       api.isReady = false;
