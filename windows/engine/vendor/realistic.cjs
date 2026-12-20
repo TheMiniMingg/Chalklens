@@ -16,9 +16,18 @@ const Realistic=(()=>{
     reserve:20, // Play safe: what else the player has, in entries. Less is more careful
     margin:.05, // the tip waits until the best card is this far short. The fair set has about
                 // 115 cards that Realistic put at 35% to 65%, good to 5 points either way
+    sharpFrom:5, // 1.14.4: from R5 no margin. The top badge runs 6-9 points high there
+                 // (Dec 19-20), so a badge under the need is already short (both math checks)
     // The usual Realistic of the best card in each round, for the rounds above. From
-    // overlay/round_odds.py and the recorded boards. Tests compare the two.
-    usualBest:Object.freeze([null,null,0.681,0.6499,0.6348,0.5862,0.4706,0.4706,0.4706])
+    // overlay/round_odds.py and the recorded boards. Tests compare the two. The
+    // shown best, so it runs high as a chance of passing: not used for the needs.
+    usualBest:Object.freeze([null,null,0.681,0.6499,0.6348,0.5862,0.4706,0.4706,0.4706]),
+    // How often the top pick really passed each round, R2 to R8, on the Dec 19-20
+    // night (254 games, top badge every game): 129/200, 81/125, 51/82, 27/51 and
+    // R6-R8 pooled 13/36. The look-ahead behind every need (1.14.4: math check and
+    // the every-number audit; usualBest put Max EV 5-10 points too low). Refit
+    // after the 1,000-run test.
+    pickPass:Object.freeze([null,null,129/200,81/125,51/82,27/51,13/36,13/36,13/36])
   });
   const {probability,leastMatches}=L,logit=p=>Math.log(p/(1-p));
 
@@ -105,7 +114,7 @@ const Realistic=(()=>{
   // Max EV: the average. Play safe: the sure payout that feels the same to a player
   // who minds losing it, by the logarithm of everything they would have then.
   const pays=L.cash.map(v=>v/500),feels=x=>Math.log(tuning.reserve+x);
-  function worth(mode,usual=tuning.usualBest){
+  function worth(mode,usual=tuning.pickPass){
     const value=pays.slice(),safe=mode==='safe';
     value[0]=null;
     for(let r=7;r>0;r--){
@@ -131,8 +140,10 @@ const Realistic=(()=>{
     const rated=cards.filter(c=>Number.isSafeInteger(c.n)&&c.n>=leastMatches&&probability(c.chance));
     if(!rated.length)return null;
     const chance=Math.max(...rated.map(c=>c.chance)),least=needs(mode,round,usual);
-    return chance<=least-tuning.margin?{mode,round,hold:pays[round-1],chance,needs:least}:null;
+    return chance<=least-margin(round)&&chance<least?{mode,round,hold:pays[round-1],chance,needs:least}:null;
   }
-  return {tuning,simulate,rate,whole,worth,needs,cashOut};
+  // How far short the best card must be before the tip speaks: 5 points in R2-R4, none from R5.
+  const margin=round=>round>=tuning.sharpFrom?0:tuning.margin;
+  return {tuning,simulate,rate,whole,worth,needs,margin,cashOut};
 })();
 if(typeof module!=='undefined')module.exports=Realistic;

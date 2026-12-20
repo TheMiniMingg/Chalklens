@@ -127,7 +127,7 @@ test('the live panel in Chrome: cards, no recording controls, Windows keys', { s
       await win.board(b.frames, b.round);
       const shown = await win.shown();
       assert.equal(shown.round, 'R' + b.round);
-      const cards = shown.rows.filter(r => !/within 2% of the top|^Tie at /.test(r)); // the close-call note
+      const cards = shown.rows.filter(r => !/within \d+(%| pts) of the top|^Tie at /.test(r)); // the close-call note
       assert.equal(cards.length, 10, JSON.stringify(shown.rows));
       // The example board's cards all have games to rank; the made-up R4 hints may match none.
       if (b.round === 1) assert.equal(shown.rows.filter(r => r.startsWith('★')).length, 1, JSON.stringify(shown.rows));

@@ -1,5 +1,5 @@
 {
-  "commit": "f76c129ec2bd4246f7a774172da1c97390baebc9",
+  "commit": "fada535e5a42476cd4749e5187cdc0fd8bf43b50",
   "files": {
     "panel.html": {
       "from": "overlay/panel.html",
@@ -8,18 +8,18 @@
     },
     "panel.css": {
       "from": "overlay/panel.css",
-      "sha256": "cac5ecc273b5770e5f51e30ba0dd3378416469e2187cf2135d425ecf5200abef",
-      "bytes": 49342
+      "sha256": "12624ddf380148a9aa7b26a0cdb3225db116a94a7a4774be6d2e1775af205aa4",
+      "bytes": 50290
     },
     "panel.js": {
       "from": "overlay/panel.js",
-      "sha256": "dddd9327b76320c993e0f04ac8e93294d97ece09deebbc0e800a35306a0e9a21",
-      "bytes": 98165
+      "sha256": "98e4477f16f19a4433db13b2b07e1cad2c6793f280bb906906bacd660f36033c",
+      "bytes": 102355
     },
     "scenario.js": {
       "from": "overlay/scenario.js",
-      "sha256": "bb86545671dc04c84755b9614eec2ba3a5a1a65f88a9d169733c93b33d4706aa",
-      "bytes": 8333
+      "sha256": "f9eef6c2d1936eefc5c9def74927c3c76a1294658bb57be60b52dd194d2922ed",
+      "bytes": 8758
     },
     "review.js": {
       "from": "overlay/review.js",
