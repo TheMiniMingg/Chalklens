@@ -35,6 +35,16 @@ test('the engine runs the Mac files unchanged', () => {
   }
 });
 
+// The page inlines these files beside the panel copies (panel/build.js), so the
+// tip math and the words around it must come from one Mac commit. Re-sync both
+// (scripts/sync-mac.cjs --ref <commit>) together.
+test('the engine and the panel copy the Mac files at the same commit', () => {
+  const panel = JSON.parse(fs.readFileSync(path.join(WINDOWS, 'panel', 'src', 'SOURCE.json'), 'utf8'));
+  assert.equal(source.commit, panel.commit, 'engine/vendor and panel/src are synced at different Mac commits');
+  assert.deepEqual(Object.keys(source.files).sort(), ['ladder.cjs', 'model.cjs', 'realistic.cjs']);
+  for (const name of Object.keys(source.files)) assert.ok(!(name in panel.files), name + ' is copied twice');
+});
+
 test('zip reader: stored and deflated entries', () => {
   // A two-entry archive written here: one stored, one deflated.
   const entries = [['a.txt', Buffer.from('stored text'), 0], ['b.json.gz', zlib.gzipSync('{"year":2001}'), 8]];
