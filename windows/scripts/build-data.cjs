@@ -17,7 +17,8 @@
 //    (scripts/strip_data.py: one made-up example board), and checks the result
 //    against the Mac 1.14.4 share copy's SHA-256.
 // 5. Writes engine/data/ (overlay-data.json, history-index.json, league.zip,
-//    era-points.json, SOURCE.json) and builds panel/build/ChalkLens.html.
+//    era-points.json, SOURCE.json) and builds panel/build/ChalkLens.html, and the
+//    Database page panel/build/Chalkboard.html (research.py + strip_database.py).
 // 6. Scans everything it wrote for the owner's traces (scripts/check-private.cjs).
 // engine/data/ and panel/build/ are gitignored: nothing here is ever committed.
 const { execFileSync, spawnSync } = require('node:child_process');
@@ -40,6 +41,9 @@ const MAC = {
   'era-points.json': '1170f7b1465566c160696ea74a4b4d4749dddd6c41a9e4eae98c3d66859d44aa',
   'league.zip': 'eeb2dd30b7cd2d4129b27037dd8d7524d1061a9c85fdd65d807c5267bd926d41',
   shareOverlayData: '2444567db759793ba76d6c932e8b5cf9ee20a9bafdeda7c71c5e15a1913d0e3d',
+  // The Database page: research.py's Chalkboard.html after scripts/strip_database.py. The
+  // same recipe on the v1.14.2 personal page gives the v1.14.2 share page byte for byte.
+  shareDatabase: 'b1bf34b690d28a263087865ca7693751535d5ec2f0f62e4811beca5236f86382',
 };
 const RELEASE = { owner: 'TheMiniMingg', repo: 'Chalkboard', tag: 'v1.14.0', asset: 'league.zip' };
 
@@ -195,6 +199,15 @@ async function main() {
     const panel = require(path.join(WINDOWS, 'panel', 'build.js'));
     const page = panel.build({ dataDir: ENGINE_DATA });
     say('wrote', path.relative(WINDOWS, page));
+
+    // The Database window's page, as the Mac builds it (research.py imports its
+    // neighbours, so the repo copy is on the path; -E -s keep the environment out).
+    say('running the Mac database export (research.py)');
+    execFileSync(py, ['-E', '-s', 'research.py'], { cwd: tmp, stdio: ['ignore', 'ignore', 'inherit'] });
+    const database = path.join(path.dirname(page), 'Chalkboard.html');
+    execFileSync(py, ['-I', path.join(__dirname, 'strip_database.py'), path.join(built, 'Chalkboard.html'), database], { stdio: 'inherit' });
+    if (shaFile(database) !== MAC.shareDatabase) fail('the friends\' Database page differs from the expected build (' + shaFile(database).slice(0, 8) + ')');
+    say('wrote', path.relative(WINDOWS, database), '(Saved rounds and source labels removed)');
 
     const check = require(path.join(__dirname, 'check-private.cjs'));
     const problems = check.scan([ENGINE_DATA, path.dirname(page)], { traces: check.traces(tmp) });
