@@ -375,7 +375,8 @@ import AppKit
                     let font=layout.title.attribute(.font,at:0,effectiveRange:nil) as! NSFont
                     precondition(font.pointSize>=9 && layout.title.string.hasPrefix(title) && view.bounds.contains(layout.rect))
                     let area=NSRect(x:spot.minX*size.width,y:spot.minY*size.height,width:spot.width*size.width,height:spot.height*size.height)
-                    let inSpot=layout.rect.minX>=area.minX-0.5 && layout.rect.maxX<=area.maxX+0.5 &&
+                    // The tip's box is rounded out to whole points, so an edge can pass the spot by under 1 pt.
+                    let inSpot=layout.rect.minX>=area.minX-1 && layout.rect.maxX<=area.maxX+1 &&
                         layout.rect.minY>=area.minY-3 && layout.rect.maxY<=area.maxY+3
                     if inSpot {
                         for box in boxes {precondition(!rect(box,size).intersects(layout.rect),"\(frame["name"]!) \(size) tip covers \(box["t"]!)")}
@@ -389,7 +390,7 @@ import AppKit
                 }
             }
         }
-        print("Cash-out tip on \(frames.count) recorded boards at 5 window sizes covers no text or badge: "+
+        print("Cash-out tip on \(frames.count) recorded boards at 5 window sizes covers no text or badge: " +
               forms.sorted{$0.key.localizedStandardCompare($1.key) == .orderedAscending}.map{"\($0.key) \($0.value)"}.joined(separator:", "))
         // The picture: one board's header at each size, its text boxes outlined.
         let frame=frames[1], boxes=frame["boxes"] as! [[String:Any]], marks=try scorer.score(boxes:boxes,extra:[],sample:"rs").marks

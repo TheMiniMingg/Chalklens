@@ -149,7 +149,7 @@ To fit the numbers again, train only on cards that were read on the board before
 
 ## Cash-out tip
 
-The live panel can suggest taking the cash. It is only a suggestion, it appears only in this panel and never on the game window, and Lens cannot cash out for you. No tip does not mean that you should stay in.
+The live panel can suggest taking the cash. It is only a suggestion, and Lens cannot cash out for you. Since 1.14.4 the same tip also shows on the game window, next to the line to beat (see above). No tip does not mean that you should stay in.
 
 The tip compares the highest **Typical this round** on the board, among cards with 5 or more matched games, with the chance you need to go on. Passing a round also wins the choice to go on, so that need counts the rounds above too. Lens remembers which way you want it judged:
 
