@@ -1,0 +1,134 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { LiveSession } = require('../../app/live');
+const { world, ocr, tick } = require('./fakes');
+
+const board = (round, cards) => [{ t: `Round ${round} for 2x`, x: 0.03, y: 0.2, w: 0.3, h: 0.02 }, { t: 'Make 1 pick', x: 0.03, y: 0.25, w: 0.2, h: 0.02 },
+  ...cards.map(c => ({ t: c, card: c, x: 0.3, y: 0.5, w: 0.2, h: 0.03 }))];
+
+function session(script) {
+  const w = world();
+  w.ocr = ocr(script);
+  const s = new LiveSession({ ...w, capture: w.capture.start });
+  return { w, s };
+}
+
+test('a changed frame is read, scored and published with the current generation', async () => {
+  const { w, s } = session(img => board(3, ['A', 'B']));
+  assert.equal(s.start({ sourceId: 'window:42:0' }), true);
+  assert.equal(w.capture.source.hwnd, 42);
+  w.capture.frame('f1');
+  await tick(150);
+  const frame = w.host.last('liveFrame');
+  assert.ok(frame, 'liveFrame sent');
+  const [, rows, round, reset, terms, generation, top] = frame;
+  assert.equal(rows.length, 2);
+  assert.equal(round, 3);
+  assert.equal(reset, false);
+  assert.deepEqual(terms, { picks: [1] });
+  assert.equal(generation, 0);
+  assert.equal(top, true);
+  assert.equal(w.overlay.last('marks')[1].length, 2);
+  assert.deepEqual(w.overlay.last('follow')[1].content, { x: 0, y: 30, w: 400, h: 860 });
+  assert.ok(w.overlay.last('tipSpot'));
+  assert.equal(w.host.last('overlayStatus')[1], 'Connected · 2 rates over 18.5');
+  // the next changed frame clears the exposed verdict first: generation 1
+  w.capture.frame('f2');
+  assert.deepEqual(w.host.last('invalidateLive'), ['invalidateLive', 1]);
+  await tick(150);
+  assert.equal(w.host.last('liveFrame')[5], 1);
+  s.stop();
+});
+
+test('only the newest frame is read while one read is running', async () => {
+  const { w, s } = session(img => board(2, [img.id]));
+  s.start({ hwnd: 42, sourceId: 'window:42:0' });
+  w.capture.frame('a');
+  w.capture.frame('b');
+  w.capture.frame('c');
+  await tick(250);
+  assert.deepEqual(w.ocr.reads.map(r => r.id), ['c']);
+  assert.equal(w.host.last('liveFrame')[1][0].card.name, 'c');
+  s.stop();
+});
+
+test('a read finished after a newer frame arrived is dropped', async () => {
+  let release;
+  const gate = new Promise(r => { release = r; });
+  const w0 = world();
+  w0.ocr = { isReady: true, ready: Promise.resolve(), reads: [], async read(img) { this.reads.push(img.id); if (img.id === 'slow') await gate; return board(4, [img.id]); } };
+  const s = new LiveSession({ ...w0, capture: w0.capture.start });
+  s.start({ hwnd: 42, sourceId: 'window:42:0' });
+  w0.capture.frame('slow');
+  await tick(100);
+  w0.capture.frame('fresh');
+  release();
+  await tick(200);
+  const names = w0.host.calls.filter(c => c[0] === 'liveFrame' && c[1].length).map(c => c[1][0].card.name);
+  assert.deepEqual(names, ['fresh']);
+  s.stop();
+});
+
+test('a board with no marks and the full-hint prompt is re-read at twice the scale', async () => {
+  const { w, s } = session((img, opts) => (opts && opts.scale === 2 ? board(1, ['Z']) : board(1, [])));
+  s.start({ hwnd: 42, sourceId: 'window:42:0' });
+  w.capture.frame('x');
+  await tick(150);
+  assert.deepEqual(w.ocr.reads.map(r => r.opts && r.opts.scale), [undefined, 2]);
+  assert.equal(w.host.last('liveFrame')[1][0].card.name, 'Z');
+  s.stop();
+});
+
+test('cash-out tip and blink only for the frame on screen', async () => {
+  const { w, s } = session(() => board(4, ['A']));
+  s.start({ hwnd: 42, sourceId: 'window:42:0' });
+  w.capture.frame('f');
+  await tick(150);
+  const ok = { title: 'Cash out $27.50', detail: 'Best 54% · needs 60%+', round: 4, line: 18.5, generation: 0 };
+  s.cashTip(ok);
+  assert.deepEqual(w.overlay.last('cashTip')[1], { title: ok.title, detail: ok.detail, round: 4, line: 18.5 });
+  s.cashTip({ ...ok, generation: 5 });
+  assert.equal(w.overlay.last('cashTip')[1], null);
+  s.cashTip({ ...ok, round: 3 });
+  assert.equal(w.overlay.last('cashTip')[1], null);
+  s.cashTip({ ...ok, title: 'x'.repeat(41) });
+  assert.equal(w.overlay.last('cashTip')[1], null);
+  s.flashCard({ card: w.host.last('liveFrame')[1][0].card });
+  assert.ok(w.overlay.last('flash'));
+  s.stop();
+});
+
+test('a blank frame clears the board and the panel', async () => {
+  const { w, s } = session(() => board(2, ['A']));
+  s.start({ hwnd: 42, sourceId: 'window:42:0' });
+  w.capture.frame('f');
+  await tick(150);
+  w.capture.stamp++;
+  w.capture.cb.onBlank(w.capture.stamp);
+  assert.equal(w.overlay.log.at(-1)[0] === 'clear' || w.overlay.log.some(e => e[0] === 'clear'), true);
+  const last = w.host.last('liveFrame');
+  assert.deepEqual(last.slice(1, 4), [[], 0, false]);
+  assert.equal(w.host.last('overlayStatus')[1], 'Waiting for a readable frame from the mirror window.');
+  s.stop();
+});
+
+test('closing the mirror window ends the session with a message', async () => {
+  const { w, s } = session(() => board(2, ['A']));
+  let ended;
+  s.on('ended', r => { ended = r; });
+  s.start({ hwnd: 42, sourceId: 'window:42:0' });
+  w.native.remove(42);
+  await tick(150);
+  assert.equal(ended, 'The mirror window closed. Pick it again to reconnect.');
+  assert.equal(w.capture.stopped, true);
+  assert.ok(w.overlay.last('stop'));
+});
+
+test('a window that is already gone is refused', () => {
+  const { s } = session(() => []);
+  let ended;
+  s.on('ended', r => { ended = r; });
+  assert.equal(s.start({ sourceId: 'window:999:0' }), false);
+  assert.match(ended, /gone/);
+});

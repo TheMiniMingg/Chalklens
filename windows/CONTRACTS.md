@@ -77,8 +77,9 @@ normalized to the content image. Ranking, ★ (`'top'`), ◆ (`'near'`) and ring
 const reader = require('../reader');
 const ocr = reader.createOcr({ modelsDir });     // ONNX in a worker or utilityProcess, never blocks main
 await ocr.ready;                                  // rejects with an Error the panel can show
-const boxes = await ocr.read(image, { scale: 1 }); // image = {width, height, data: Uint8Array, format: 'rgba'|'bgra'}
-const big = await ocr.read(image, { scale: 2 });   // Mac magnifiedRead equivalent
+ocr.isReady;                                      // true once ready resolved (sync check in the live loop)
+const boxes = await ocr.read(image);               // image = {width, height, data: Uint8Array, format: 'rgba'|'bgra'}; the reader picks its own zoom (2x per the reading test)
+const big = await ocr.read(image, { scale: 2 });   // Mac magnifiedRead: twice the reader's normal zoom
 ocr.close();
 
 reader.rules.round(boxes)        // {state:'known', number} | {state:'missing'} | {state:'ambiguous'}
@@ -116,8 +117,9 @@ panel with `lensArchive`; the host forwards it. `engine.lookup(keys)` answers th
 ## Overlay (`windows/overlay/index.js`)
 
 ```js
-const overlay = require('../overlay').create({ native });  // native = require('../app/native')
-overlay.follow({ hwnd, content, frameSize });  // place over the mirror window; track moves/resizes (>=10 Hz), hide when it is minimized or covered
+const overlay = require('../overlay').create({ native, ownWindows });  // native = require('../app/native'); ownWindows() -> Lens's own hwnds
+overlay.follow({ hwnd, content, frameSize });  // place over the mirror window; track moves/resizes (>=10 Hz); show only while the mirror is visible and
+                               // the foreground window is the mirror or one of ownWindows() (Mac: only while Chalkboard is in front)
 overlay.marks(marks, best);    // draw badges; best = LiveBoard.best (null in Open board)
 overlay.clear();               // on every changed or blank frame, before reading (Mac hides badges at once)
 overlay.hint(text | null);     // small status pill ('Waiting for cards', warnings)

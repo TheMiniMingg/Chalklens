@@ -1,19 +1,26 @@
-# Chalk Lens for Windows only. Runs when windows/ changes; never builds or
-# releases the Mac app.
+# Chalk Lens for Windows only. Runs when windows/ changes or a windows-v* tag
+# is pushed; it never builds or releases the Mac app.
 name: Windows Lens
 on:
   push:
     branches: [windows-dev, 'win-*']
+    tags: ['windows-v*']
     paths: ['windows/**', '.github/workflows/windows-lens.yml']
   pull_request:
     branches: [windows-dev]
     paths: ['windows/**', '.github/workflows/windows-lens.yml']
   workflow_dispatch:
+    inputs:
+      package:
+        description: Build the Windows zip too
+        type: boolean
+        default: true
 permissions:
   contents: read
 jobs:
   test:
     strategy:
+      fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
@@ -25,7 +32,46 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-audit --no-fund
-        env:
-          ELECTRON_SKIP_BINARY_DOWNLOAD: ${{ matrix.os == 'ubuntu-latest' && '1' || '' }}
+      - run: npm ci --no-audit --no-fund
       - run: npm test
+
+  package:
+    # The zip friends download: built on Windows, scanned for personal data.
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/windows-v') || (github.event_name == 'workflow_dispatch' && inputs.package)
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: windows
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci --no-audit --no-fund
+      - name: OCR models (pinned URLs and SHA-256)
+        run: npm run fetch-models
+      - name: Odds data from the v1.14.0 league.zip (build time only)
+        run: npm run build-data
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: npx electron-builder --win zip --x64 --publish never --dir
+      - name: Check the app holds no personal data
+        run: npm run scan
+      - run: npx electron-builder --win zip --x64 --publish never --prepackaged dist/win-unpacked
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ChalkLens-Windows
+          path: windows/dist/*.zip
+          if-no-files-found: error
+      - name: Draft a release for a windows-v* tag
+        if: startsWith(github.ref, 'refs/tags/windows-v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/*.zip --draft --prerelease --title "Chalk Lens for Windows ${GITHUB_REF_NAME#windows-v}" --notes-file READ-FIRST.txt

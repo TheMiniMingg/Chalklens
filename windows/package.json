@@ -6,11 +6,17 @@
   "description": "Chalk Lens for Windows: reads a phone mirror window of Chalkboard and shows the odds. For friends; separate from the Mac app.",
   "main": "app/main.js",
   "license": "UNLICENSED",
-  "engines": { "node": ">=22.12.0" },
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "scripts": {
+    "setup": "install-electron",
     "start": "electron .",
     "test": "node --test \"test/**/*.test.js\"",
     "sync-mac": "node scripts/sync-mac.cjs",
+    "fetch-models": "node reader/fetch-models.cjs",
+    "build-data": "node scripts/build-data.cjs",
+    "scan": "node scripts/scan-build.cjs dist/win-unpacked",
     "dist": "electron-builder --win zip --x64 --publish never"
   },
   "dependencies": {
@@ -18,7 +24,65 @@
     "onnxruntime-node": "1.31.1"
   },
   "devDependencies": {
+    "@electron/asar": "3.4.1",
     "electron": "45.8.2",
     "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "design.minime.chalklens.windows",
+    "productName": "Chalk Lens",
+    "artifactName": "ChalkLens-Windows-${version}.${ext}",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "app/**",
+      "shared/**",
+      "reader/**",
+      "overlay/**",
+      "engine/**",
+      "panel/build/**",
+      "package.json",
+      "!**/*.md",
+      "!test/**",
+      "!scripts/**",
+      "!reader/models/**",
+      "!engine/data/**",
+      "!**/*.map"
+    ],
+    "extraResources": [
+      {
+        "from": "reader/models",
+        "to": "models"
+      },
+      {
+        "from": "engine/data",
+        "to": "data"
+      }
+    ],
+    "extraFiles": [
+      {
+        "from": "READ-FIRST.txt",
+        "to": "READ-FIRST.txt"
+      }
+    ],
+    "asarUnpack": [
+      "node_modules/onnxruntime-node/**",
+      "node_modules/koffi/**"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "signAndEditExecutable": true
+    },
+    "electronLanguages": [
+      "en-US"
+    ]
   }
 }

@@ -1,0 +1,26 @@
+Chalk Lens for Windows (for friends)
+====================================
+
+What it does
+  Lens reads Chalkboard on your phone's mirror window and puts the odds on top
+  of it: a badge on every card, a yellow star on the best pick, and a cash-out
+  tip when climbing is clearly worse. The panel beside it lists the cards.
+  Lens saves nothing: no history, no logs, nothing about your games.
+
+1. Mirror your phone to this PC
+   Android: scrcpy (free, https://github.com/Genymobile/scrcpy). Turn on USB
+            debugging on the phone, plug it in, run scrcpy.
+   iPhone:  an AirPlay receiver app for Windows, then Screen Mirroring on the
+            iPhone (Control Center).
+   Open Chalkboard on the phone. Keep the mirror window big enough to read the
+   cards (at least about 400 x 850).
+
+2. Start Lens
+   Unzip this folder anywhere and run "Chalk Lens.exe".
+   Windows may say "Windows protected your PC" because the app is not signed:
+   click "More info", then "Run anyway".
+
+3. Click Live overlay, then pick the mirror window.
+   Scroll through the board on your phone so Lens sees all 10 cards.
+
+Lens only reads the window you pick, and only while Live overlay is on.
