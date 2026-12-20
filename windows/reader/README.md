@@ -14,7 +14,8 @@ logs, no run record, no glimpses, no LiveTrace. Interface: `CONTRACTS.md`
 | `capture.js` | live capture, main process: hidden window, grant, port, window place | `Overlay.start`, `Frames` |
 | `capture.html`, `capture-page.js`, `capture-preload.js` | the hidden capture page | `Frames.stream` |
 | `pipeline.js` | one frame's path: activity, blank, crop, change check, copy (page and replay share it) | `Frames.acceptImage` |
-| `frames.js` | 216 x 360 gray thumbnail, `sameBoard`, tokens, clock mask | `Frames` |
+| `frames.js` | 216 x 360 gray thumbnail, `sameBoard`, tokens, clock mask, button band, frame history | `Frames` |
+| `checks.js` | does a finished read still count (`cap.current`, `cap.clockOnly`, `cap.setClock`), shared by capture and replay | (Windows only) |
 | `crop.js` | phone screen inside the mirror window | (Windows only) |
 | `replay.js` | saved frames or a video through the same path | |
 | `ocr.js`, `ocr-worker.js`, `paddle.js` | PaddleOCR on onnxruntime-node in a worker | `Reader.read` (Vision) |
@@ -110,6 +111,58 @@ token)` answers that for the live loop. On the two recordings' change events,
 simulated with reads of 0.95 to 1.6 s, the Mac rule shows 14 to 29 of 31-35
 boards per recording and this rule shows every board.
 
+## Button band from the read (Android nav bar)
+
+A mirrored Android phone can show its nav or gesture bar under the app. That
+pushes the button bar, and its looping SUBMIT / CASH OUT shine, up out of the
+fixed rows 320..<360 (PC reader audit S2: a 24 px bar under a 1,026 px screen
+gave a changed frame every 1.6-2.7 s). So once a read finds a bar label
+(`SUBMIT`, `CASH OUT`, `SELECT`, `PICK n`, `CONTINUE`, `PLAY AGAIN`, `SKIP`,
+in the bottom fifth), the band runs from 14 rows above the topmost label to
+the bottom of the screen (`frames.buttonBand`), in change detection and in the
+frame history. Until then, and after a new crop, the fixed band holds. On the
+Dec 15 recordings the labels' tops are at rows 333.5-336, so the band starts at
+row 320 (473 crop reads), 321 (554) or 322 (1), never above the Mac's 320: no
+more card text falls inside it than on the Mac. The audit's nav-bar test (a
+board's frames with 0, 16, 24 and 48 px of bar drawn under the screen, every
+changed frame read as the app does) now gives the same changed frames at every
+bar height and 0 that differ only by the shine: board 29 (604032) 89 at each,
+band from row 321, 316, 313, 306; board 86 (DD965B) 148 at each (it was 148,
+148, 168 and 169, with 16 and 17 shine-only, at 24 and 48 px).
+
+## A tap while a read runs
+
+A tap highlights a card or changes a button, which is a changed frame outside
+the clock, and under the clock rule above it threw away the read in flight
+(whole-app audit 2 S2). On a board (the read found "Line to beat"), a read
+also counts when every newer frame differs from the read's frame only outside
+the text boxes that read found (one thumbnail pixel of margin, without the
+clock and the button band): the text it saw is still on screen, unchanged
+(`History.textSame`). A scroll, a new board, a result screen or a dimmed screen
+changes that text and still drops the read. After such a read the newest frame
+is still read (`cap.clockOnly` is false), so a card dealt into an empty spot is
+picked up by the next read.
+
+Checked on the Dec 15 recordings with the first reader audit's live
+simulation (every changed frame through this capture code and `app/live.js`,
+reads padded to 2.0, 2.5 or 3.5 s), against the hand-checked boards. Saved
+reads stand in for OCR in the full runs (the read of the nearest earlier saved
+frame, up to about 1 s older); one segment ran the real reader on each exact
+frame. Wrong names or line: 0 in every run.
+
+| Run | Boards with badges, clock rule only | With the tap rule |
+|---|---|---|
+| 604032, 2.0 s | 31/31 | 31/31 (first badge sooner on 15, later on 1) |
+| 604032, 2.5 s | 20/31 | 27/31 |
+| 604032, 3.5 s | 14/31 | 20/31 |
+| DD965B, 2.0 s | 35/35 | 35/35 (sooner on 20, median 1.9 s) |
+| DD965B, 2.5 s | 32/35 | 30/35, 34/35 on a re-run (timing races) |
+| DD965B, 3.5 s | 19/35 | 24/35 |
+| DD965B boards 57-70, real reads, 2.5 s | 11/14 | 12/14 (sooner on 9, median 2.4 s; the R6 board at 12.7 s, was 15.1 s) |
+
+A 64-frame history instead of 16 changed nothing at 3.5 s (20/31, 24/35):
+the frames a slow read misses change its text anyway.
+
 ## Positions on a crop (thresholds)
 
 The Mac reads the Chalkboard window with its title bar (64 of 1,090 rows on
@@ -118,8 +171,8 @@ about 6%. Rules re-checked on title-bar-free crops of the recordings:
 
 - **Buttons band** (rows 320..<360 of 360 skipped by the change check): the
   SUBMIT shine fills rows 327..<352 with the title bar and 325..<351 on the
-  crop. Still inside: **unchanged**. A phone taller than the Mac window puts
-  the button bar lower; this needs one real mirror recording to confirm.
+  crop. Still inside: **unchanged** until a read finds the buttons (see
+  "Button band from the read" above).
 - **Clock** (`x >= 0.68`, `maxY <= 0.18`): on crops the corner covers a little
   more of the header (to the top of the scoreboard row), which holds no
   `m:ss` text: **unchanged**, same answers on all frames.
