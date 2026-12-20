@@ -43,6 +43,7 @@ function traced(name, target) {
 }
 
 let panel = null, host = null, ocr = null, engine = null, session = null, choosing = false, pinned = false, openBoard = null, database = null;
+let showingDetails = false;
 
 function panelPage() {
   const built = path.join(root, 'panel', 'build', 'ChalkLens.html');
@@ -80,10 +81,13 @@ function createPanel() {
     return { action: 'deny' };
   });
   panel.webContents.on('will-navigate', event => event.preventDefault());
+  shortcuts(panel.webContents);
+  panel.on('focus', () => { if (pinned && !choosing) panel.setAlwaysOnTop(true); });
   panel.once('ready-to-show', () => panel.show());
   panel.webContents.on('did-finish-load', async () => {
     const missing = [readerPart, enginePart, overlayPart].filter(p => !p.ok).map(p => p.error);
     await host.call('configureLens', app.getVersion(), true, true);
+    showingDetails = false; // a loaded page starts with its details hidden
     await host.call('restorePanel', null, pinned);
     host.ready = true;
     if (missing.length) return host.call('overlayEnded', 'This build is missing a part: ' + missing.join('; '), false, false);
@@ -100,6 +104,34 @@ function createPanel() {
   panel.on('closed', () => { panel = null; host = null; stopSession(); app.quit(); });
   panel.loadFile(panelPage());
   routeActions();
+}
+
+// Mac Lens.browseDatabase (menu Browse Database, Cmd+D): any time but while the
+// window picker is open. The pinned panel stops floating while the Database
+// window is up, and floats again when it is focused (windowDidBecomeKey).
+function browseDatabase() {
+  if (choosing) return;
+  if (!database) database = createDatabase({ electron: require('electron'), file: path.join(root, 'panel', 'build', 'Chalkboard.html'), parent: () => panel });
+  if (database.open() && panel && !panel.isDestroyed()) panel.setAlwaysOnTop(false);
+}
+
+// Mac Lens.openScreenshots (Cmd+O): only with the panel ready, no live
+// overlay, no picker and no read in progress; shows the details first.
+function openScreenshots() {
+  if (!host || !host.ready || session || choosing || (openBoard && openBoard.pending)) return;
+  if (!showingDetails) host.call('details', true);
+  host.call('request', 'open');
+}
+
+// The Mac menu's shortcuts (main.js has no menu): Ctrl+D and Ctrl+O. Text
+// size keys (Ctrl+plus, minus, 0) are the page's own.
+function shortcuts(wc) {
+  wc.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown' || !input.control || input.alt || input.shift || input.meta) return;
+    const key = String(input.key || '').toLowerCase();
+    if (key === 'd') { event.preventDefault(); browseDatabase(); }
+    else if (key === 'o') { event.preventDefault(); openScreenshots(); }
+  });
 }
 
 function ownSources() {
@@ -168,12 +200,8 @@ function routeActions() {
     .on('flashCard', body => session && session.flashCard(body))
     .on('badgeEmphasis', body => session && session.emphasize(body.value === true))
     .on('pin', body => { pinned = body.value === true; if (panel) panel.setAlwaysOnTop(pinned); })
-    .on('details', body => setDetails(body.value === true, !!session))
-    // Mac DatabaseWindow: the friends' research page (no saved rounds), own window.
-    .on('database', () => {
-      if (!database) database = createDatabase({ electron: require('electron'), file: path.join(root, 'panel', 'build', 'Chalkboard.html'), parent: () => panel });
-      database.open();
-    })
+    .on('details', body => { showingDetails = body.value === true; setDetails(showingDetails, !!session); })
+    .on('database', () => browseDatabase())
     .on('cancelRead', () => openBoard && openBoard.cancel())
     .on('paste', () => {
       if (!openBoard) return;
