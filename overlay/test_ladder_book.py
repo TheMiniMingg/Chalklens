@@ -880,6 +880,9 @@ class GameScreensTest(unittest.TestCase):
             self.play('B', 3, 2000)
             self.assertNotIn('error', self.call(op='ended', run=dict(id='B'), won=2, outcome='cashed', payout=10))
             self.play('C', 2, 3000)
+            live = self.call(op='rounds')
+            # Then D starts: C was left at R2 with no result.
+            self.play('D', 1, 4000)
             out = self.call(op='rounds')
         finally:
             book.REAL_ODDS_MIN = minimum
@@ -887,8 +890,11 @@ class GameScreensTest(unittest.TestCase):
         self.assertEqual([(rounds[n]['passed'], rounds[n]['lost']) for n in (1, 2, 3)], [(3, 0), (2, 0), (0, 1)])
         self.assertEqual((rounds[1]['rate'], rounds[2]['rate'], rounds[3]['rate']), (1.0, 1.0, None))
         self.assertEqual((rounds[1]['reach'], rounds[3]['reach'], rounds[4]['reach']), (1.0, 1.0, None))
-        # C's open R2 has no result; B's unplayed R3 is not counted as one; the old run is before.
-        self.assertEqual(out['left_out'], 1)
+        self.assertEqual(live['rounds'], out['rounds'])
+        # While C's R2 is on screen it is not done, so not left out (UI audit 1.14.4);
+        # once D starts it has no result. D's R1 on screen is not left out; B's unplayed
+        # R3 never is; the old run is before.
+        self.assertEqual((live['left_out'], out['left_out']), (0, 1))
         self.assertIsNone(out['all8'])
 
     def test_a_payout_counting_up_turns_the_loss_into_a_cash_out(self):

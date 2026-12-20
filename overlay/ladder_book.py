@@ -939,17 +939,22 @@ def real_odds(db):
     1.14.2 no loss was ever saved, so earlier passes would stand alone. A loss
     that was never read leaves its round out, so a rate can run a little high
     (left_out says how many rounds have no result; the board after a cash-out
-    was never played and is not one). A rate needs REAL_ODDS_MIN rounds, and a
+    was never played and the board being played is not done, so neither is
+    one). A rate needs REAL_ODDS_MIN rounds, and a
     round's reach every rate before it. On Dec 19 (1.14.4 replay) this matched
     the audited rates within 1 point on R1-R5. Display only."""
     since = db.execute("SELECT MIN(started) FROM runs WHERE outcome IN ('lost', 'cashed')").fetchone()[0]
+    # The board being played has no result yet either: the last round of the
+    # newest run while that run has no end. It is not left out, only not done.
+    newest = db.execute('SELECT id, last_round, outcome FROM runs ORDER BY started DESC, updated DESC LIMIT 1').fetchone()
+    live = (newest['id'], newest['last_round']) if newest and newest['outcome'] == 'unknown' else None
     counts, left = {}, 0
     if since is not None:
-        for r in db.execute("""SELECT rr.round, rr.outcome, runs.outcome run_outcome, runs.won FROM run_rungs rr
+        for r in db.execute("""SELECT rr.run, rr.round, rr.outcome, runs.outcome run_outcome, runs.won FROM run_rungs rr
                                JOIN runs ON runs.id=rr.run WHERE runs.started>=?""", (since,)):
             if r['outcome'] in ('passed', 'lost'):
                 counts[r['round'], r['outcome']] = counts.get((r['round'], r['outcome']), 0) + 1
-            elif not (r['run_outcome'] == 'cashed' and r['round'] == (r['won'] or 0) + 1):
+            elif (r['run'], r['round']) != live and not (r['run_outcome'] == 'cashed' and r['round'] == (r['won'] or 0) + 1):
                 left += 1
     rounds, reach = [], 1.0
     for n in range(1, 9):

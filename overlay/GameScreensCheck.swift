@@ -20,9 +20,8 @@ import Foundation
         if let s=SessionRuns.summary(boxes) {
             summary=["won":s.won,"payout":s.payout,"cashedOut":s.cashedOut,"gameOver":s.gameOver,"winner":s.winner,"free":s.free]
         }
-        let spot=GameScreens.tipSpot(boxes).map { r in
-            [r.minX,r.minY,r.width,r.height].map {(Double($0)*1000).rounded()/1000}
-        }
+        func round(_ r:CGRect) -> [Double] {[r.minX,r.minY,r.width,r.height].map {(Double($0)*1000).rounded()/1000}}
+        let spot=GameScreens.tipSpot(boxes).map { ["area":round($0.area),"cover":round($0.cover)] }
         return ["pick":GameScreens.pick(boxes) as Any? ?? NSNull(),"winners":GameScreens.winners(boxes) as Any? ?? NSNull(),
                 "ladder":GameScreens.ladder(boxes),"cleared":GameScreens.cleared(boxes) as Any? ?? NSNull(),
                 "result":GameScreens.result(boxes),"summary":summary,"tipSpot":spot as Any? ?? NSNull()]
@@ -58,22 +57,34 @@ import Foundation
         }
         print(failures==0 ? "PASS \(assertions) screen readings":"FAIL \(failures) of \(assertions) screen readings")
 
-        // 1.14.4: the cash-out tip's spot, left of the line's number, level with it.
-        // Real header boxes (Dec 19): Make 1 pick, Line to beat, 19.5 pts, Next payout.
+        // 1.14.4: the cash-out tip's spot, over "Next payout" right of the line's number.
+        // Real header boxes (Dec 19): Make 1 pick, Line to beat, 19.5 pts, Next payout, 2X.
         let header:[[String:Any]]=[["t":"Round 2 for 2x","x":0.043,"y":0.18,"w":0.252,"h":0.019],
             ["t":"Make 1 pick","x":0.043,"y":0.239,"w":0.201,"h":0.023],["t":"Line to beat","x":0.369,"y":0.24,"w":0.209,"h":0.019],
             ["t":"Next payout","x":0.729,"y":0.24,"w":0.212,"h":0.021],["t":"19.5 pts","x":0.369,"y":0.275,"w":0.214,"h":0.047],
-            ["t":"2X","x":0.783,"y":0.275,"w":0.095,"h":0.039]]
-        func spot(_ boxes:[[String:Any]]) -> [Double]? {
-            GameScreens.tipSpot(boxes).map {r in [r.minX,r.minY,r.width,r.height].map {(Double($0)*1000).rounded()/1000}}
+            ["t":"2X","x":0.783,"y":0.275,"w":0.095,"h":0.039],["t":"Weak O","x":0.797,"y":0.35,"w":0.13,"h":0.018]]
+        func spot(_ boxes:[[String:Any]]) -> [[Double]]? {
+            GameScreens.tipSpot(boxes).map {[$0.area,$0.cover].map {r in [r.minX,r.minY,r.width,r.height].map {(Double($0)*1000).rounded()/1000}}}
         }
-        expect(spot(header)==[0.03,0.275,0.327,0.047],"header spot \(spot(header) ?? [])")
-        // The number split from "pts".
+        func edit(_ boxes:[[String:Any]],_ text:String,_ change:[String:Any]) -> [[String:Any]] {
+            boxes.map {($0["t"] as! String)==text ? $0.merging(change){$1}:$0}
+        }
+        let want:[[Double]]=[[0.598,0.23,0.392,0.097],[0.729,0.24,0.212,0.074]]
+        expect(spot(header)==want,"header spot \(spot(header) ?? [])")
+        // The number split from "pts"; "pts" past the label moves the area right of it.
         var split=header.filter {($0["t"] as! String) != "19.5 pts"}
         split+=[["t":"19.5","x":0.369,"y":0.275,"w":0.14,"h":0.047],["t":"pts","x":0.52,"y":0.29,"w":0.06,"h":0.03]]
-        expect(spot(split)==[0.03,0.275,0.327,0.047],"split \(spot(split) ?? [])")
+        expect(spot(split)==[[0.595,0.23,0.395,0.097],want[1]],"split \(spot(split) ?? [])")
+        split=edit(split,"pts",["w":0.1])
+        expect(spot(split)?.first==[0.635,0.23,0.355,0.097],"pts past the label \(spot(split) ?? [])")
+        // Whatever sits in the pick slot's column, or a card fading over it, does not matter.
+        expect(spot(header+[["t":"Select 1 more","x":0.05,"y":0.28,"w":0.2,"h":0.02]])==want,"text in the pick slot's column")
+        expect(spot(header+[["t":"CURRENT PAYOUT: 5.5X","x":0.092,"y":0.317,"w":0.425,"h":0.028]])==want,"a card left of the line")
+        // The multiplier as Vision sometimes reads it.
+        for x in ["3.25ХX","1.25X","100X","2 X","5.5x"] {expect(spot(edit(header,"2X",["t":x]))==want,"multiplier \(x)")}
         // No spot: no label, two labels, no number under it, a number that is not a line,
-        // the label low on the screen, anything read inside the spot, or too little room.
+        // the label low on the screen, no Next payout or none right of the line or on its row,
+        // no multiplier or two, anything else read in the area, or the payout too close to the line.
         func none(_ boxes:[[String:Any]],_ why:String,_ line:Int = #line) {expect(GameScreens.tipSpot(boxes)==nil,why,line)}
         none(header.filter {($0["t"] as! String) != "Line to beat"},"no label")
         var one=header.filter {!["Line to beat","19.5 pts"].contains($0["t"] as! String)}
@@ -81,11 +92,19 @@ import Foundation
         none(one,"label and number in one box (never seen)")
         none(header+[["t":"Line to beat","x":0.369,"y":0.6,"w":0.209,"h":0.019]],"two labels")
         none(header.filter {($0["t"] as! String) != "19.5 pts"},"no number")
-        none(header.map {($0["t"] as! String)=="19.5 pts" ? $0.merging(["t":"Weak"]){$1}:$0},"not a number")
+        none(edit(header,"19.5 pts",["t":"Weak"]),"not a number")
         none(header.map {var b=$0;if ["Line to beat","19.5 pts"].contains(b["t"] as! String) {b["y"]=(b["y"] as! Double)+0.3};return b},"low")
-        none(header+[["t":"Select 1 more","x":0.05,"y":0.28,"w":0.2,"h":0.02]],"text in the spot")
-        none(header+[["t":"CURRENT PAYOUT: 5.5X","x":0.092,"y":0.317,"w":0.425,"h":0.028]],"a card over the header")
-        none(header.map {var b=$0;if ["Line to beat","19.5 pts"].contains(b["t"] as! String) {b["x"]=0.2};return b},"no room")
+        none(header.filter {($0["t"] as! String) != "Next payout"},"no Next payout")
+        none(edit(header,"Next payout",["x":0.05,"y":0.18]),"Next payout left of the line")
+        none(edit(header,"Next payout",["y":0.3]),"Next payout off the row")
+        expect(spot(header+[["t":"Next payout","x":0.729,"y":0.6,"w":0.212,"h":0.021]])==want,"a second Next payout off the row")
+        none(header+[["t":"Next payout","x":0.6,"y":0.24,"w":0.1,"h":0.021]],"two Next payouts on the row")
+        none(header.filter {($0["t"] as! String) != "2X"},"no multiplier")
+        none(edit(header,"2X",["t":"Weak"]),"not a multiplier")
+        none(header+[["t":"2X","x":0.783,"y":0.28,"w":0.095,"h":0.039]],"two multipliers")
+        none(header+[["t":"Cash out","x":0.62,"y":0.29,"w":0.08,"h":0.02]],"text in the area")
+        none(header+[["t":"CURRENT PAYOUT: 5.5X","x":0.5,"y":0.317,"w":0.425,"h":0.028]],"a card over the area")
+        none(header.map {var b=$0;if ["Line to beat","19.5 pts"].contains(b["t"] as! String) {b["x"]=0.51};return b},"payout too close to the line")
         print(failures==0 ? "PASS \(assertions) with the tip spot":"FAIL \(failures) of \(assertions) with the tip spot")
 
         // 1.14.4: how many cleared, from the pick card. "+N" left of See who won on a

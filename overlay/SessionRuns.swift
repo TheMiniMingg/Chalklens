@@ -1093,29 +1093,47 @@ enum GameScreens {
     }
 
     // 1.14.4: where the cash-out tip goes on the game. The board's pinned
-    // header has three columns: the round and "Make 1 pick", the line to beat
-    // with its number ("19.5 pts") under it, and the next payout. Left of that
-    // number the header is empty. The spot fills it, level with the number, and
-    // touches no box read on this frame, so it can never cover a card or a hint.
+    // header has three columns: "Make 1 pick" over the pick slot (the picture
+    // of the player just tapped, which Vision does not read, so the tip stays
+    // out of that column), the line to beat with its number ("19.5 pts") under
+    // it, and "Next payout" with the multiplier ("2X") under it. The tip goes
+    // over the next payout, right of the line: cover is that label and
+    // multiplier, which the tip hides whole ("Round 2 for 2x" above still
+    // shows the multiplier); area is where it may grow, from the line's number
+    // to the right edge, as tall as the header row, and touches no other box
+    // read on this frame, so it can never cover a card, a hint or the line.
     // Normalized, top-left origin, as the boxes are. nil without a clear spot.
-    static func tipSpot(_ raw:[[String:Any]]) -> CGRect? {
+    static func tipSpot(_ raw:[[String:Any]]) -> (area:CGRect,cover:CGRect)? {
         let read=boxes(raw)
         let number=#/[0-9]{1,2}(?:[.,][0-9])? ?(?:pts?)?/#
-        // Vision reads the label and the number apart (5,866 of 5,867 boards on
-        // Dec 19 gave a spot this way); anything else gets no spot.
+        // Vision reads each label and the number or multiplier under it apart
+        // (a spot on 5,867 of 5,867 boards on Dec 19); anything else gets none.
         let labels=read.filter {$0.text.lowercased().hasPrefix("line to beat")}
         guard labels.count==1,let label=labels.first,label.text.lowercased()=="line to beat",label.rect.maxY<0.4 else {return nil}
-        let under=read.filter { b in
-            let gap=b.rect.minY-label.rect.maxY
-            return gap > -0.005 && gap < 0.03 && b.rect.minX<label.rect.maxX && b.rect.maxX>label.rect.minX &&
-                b.text.lowercased().wholeMatch(of:number) != nil
+        func under(_ top:CGRect,_ fits:(String) -> Bool) -> [Box] {
+            read.filter { b in
+                let gap=b.rect.minY-top.maxY
+                return gap > -0.005 && gap < 0.03 && b.rect.minX<top.maxX && b.rect.maxX>top.minX && fits(b.text.lowercased())
+            }
         }
-        guard under.count==1,let value=under.first else {return nil}
-        let left:CGFloat=0.03, right=min(label.rect.minX,value.rect.minX)-0.012
-        guard right-left>=0.2 else {return nil}
-        let spot=CGRect(x:left,y:value.rect.minY,width:right-left,height:value.rect.height)
-        guard !read.contains(where:{$0.rect.intersects(spot)}) else {return nil}
-        return spot
+        let values=under(label.rect) {$0.wholeMatch(of:number) != nil}
+        guard values.count==1,let value=values.first else {return nil}
+        // "pts" read on its own, beside the number.
+        let pts=read.filter { ["pt","pts"].contains($0.text.lowercased()) && $0.rect.minX>value.rect.minX &&
+            $0.rect.midY>value.rect.minY && $0.rect.midY<value.rect.maxY }
+        let line=([label.rect.maxX,value.rect.maxX]+pts.map(\.rect.maxX)).max()!
+        let payouts=read.filter { $0.text.lowercased()=="next payout" && $0.rect.minX>line && abs($0.rect.midY-label.rect.midY)<0.02 }
+        guard payouts.count==1,let payout=payouts.first else {return nil}
+        // "2X", "1.25X", "100X"; Vision sometimes reads the X as Cyrillic or twice.
+        let multipliers=under(payout.rect) {$0.wholeMatch(of:#/[0-9]{1,3}(?:[.,][0-9]{1,2})? ?[xх×]{1,2}/#) != nil}
+        guard multipliers.count==1,let multiplier=multipliers.first else {return nil}
+        let cover=payout.rect.union(multiplier.rect)
+        // Hints of a card scrolled up to the header can sit 0.01 under the number.
+        let top=min(label.rect.minY,cover.minY)-0.01, bottom=max(value.rect.maxY,cover.maxY)+0.005
+        let area=CGRect(x:line+0.015,y:top,width:0.99-line-0.015,height:bottom-top)
+        guard area.width>=cover.width+0.02,area.contains(cover) else {return nil}
+        guard !read.contains(where:{ $0.rect.intersects(area) && $0.rect != payout.rect && $0.rect != multiplier.rect }) else {return nil}
+        return (area,cover)
     }
 
     // Game Over, Cashed Out, the WINNER screen or a round cleared: the picks

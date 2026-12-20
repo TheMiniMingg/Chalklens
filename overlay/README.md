@@ -34,9 +34,9 @@ The list survives stopping Live, Reset and reloading the Lens window. Quitting L
 
 **Runs stay whole.** A lost reply for the live round ends the run in the ladder book, and a board two or three rounds on, within 30 seconds a round, continues the open run rather than starting another (a round's board can go unread).
 
-**Real odds** (a switch in the CARDS header, off at first) shows, from your ladder book, how often each round's board was cleared, the chance of reaching it and from how many games, counting every decided round since the book first saved a run's end. A round with fewer than 30 decided boards says **not enough yet**. Display only: no badge, ★, need or tip changes.
+**Odds** (your real odds; a switch in the CARDS header, off at first) shows, from your ladder book, how often each round's board was cleared, the chance of reaching it and from how many games, counting every decided round since the book first saved a run's end. A round with fewer than 30 decided boards says **not enough yet**. Display only: no badge, ★, need or tip changes.
 
-**The cash-out tip shows on the game too**, next to the line to beat: **Cash out $27.50** and, when it fits, **Best 54% · needs 60%+**. It fires on the same rules as in the panel (all ten cards read and steady, cashing beats going on in the chosen mode) and comes down with any other frame. It sits in the empty part of the header left of the line's number and covers no card or hint; in a window too small for that, on the top edge.
+**The cash-out tip shows on the game too**, next to the line to beat: **Cash out $27.50**, as big as the spot allows (up to 20 pt), and, when it fits, **Best 54% · needs 60%+**. The panel's tip is bigger too. It fires on the same rules as in the panel (all ten cards read and steady, cashing beats going on in the chosen mode) and comes down with any other frame. It sits over **Next payout**, right of the line's number, and hides that label and its multiplier ("Round 2 for 2x" above still shows it). It covers no card, hint, the line or the pick slot under "Make 1 pick". In a window too narrow for both lines it shows the title alone, then "Cash out" over the amount; without a readable header, on the top edge.
 
 ## Live panel (1.14.3)
 

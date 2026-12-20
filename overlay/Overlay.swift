@@ -336,50 +336,64 @@ final class BadgeView: NSView {
     // it at the top, next to the line to beat. Display only: the panel decides
     // with the same rules as before (all ten cards read, cashing clearly beats
     // going on in the chosen mode), and Lens passes it on only for the frame
-    // on screen. It sits in the empty header space left of the line's number
-    // (GameScreens.tipSpot, found by Lens), so it never covers a card; without
-    // that spot, on the top edge where the hint goes.
+    // on screen. It sits over "Next payout", right of the line's number
+    // (GameScreens.tipSpot, found by Lens), so it never covers a card or the
+    // pick slot; without that spot, on the top edge where the hint goes.
     struct CashTip: Equatable {let title:String, detail:String, round:Int, line:Double}
     var cashTip:CashTip? { didSet { if cashTip != oldValue {needsDisplay=true} } }
+    // area: where the tip may go; cover: the next payout's label and
+    // multiplier, which it hides whole. Normalized, top-left origin.
+    struct TipSpot: Equatable {let area:CGRect, cover:CGRect}
     // From the last board frame with a clear spot. The header is pinned, so it
     // holds while the cards scroll.
-    var tipSpot:CGRect? { didSet { if tipSpot != oldValue && cashTip != nil {needsDisplay=true} } }
-    // The panel's fired tip: warm brown, the title in its --warn amber.
-    static let tipFill=NSColor(srgbRed:0x30/255.0,green:0x28/255.0,blue:0x1f/255.0,alpha:0.97)
+    var tipSpot:TipSpot? { didSet { if tipSpot != oldValue && cashTip != nil {needsDisplay=true} } }
+    // The panel's fired tip: warm brown, solid so the payout under it does
+    // not show through, the title in its --warn amber.
+    static let tipFill=NSColor(srgbRed:0x30/255.0,green:0x28/255.0,blue:0x1f/255.0,alpha:1)
     static let tipEdge=NSColor(srgbRed:0x60/255.0,green:0x4b/255.0,blue:0x32/255.0,alpha:1)
     static let tipWarn=NSColor(srgbRed:1,green:0xbf/255.0,blue:0x73/255.0,alpha:1)
     static let tipSoft=NSColor(srgbRed:0xe9/255.0,green:0xdc/255.0,blue:0xcb/255.0,alpha:1)
-    struct TipLayout {let rect:NSRect, title:NSAttributedString, detail:NSAttributedString?}
-    // Two lines when they fit the spot, else the title alone; right-aligned
-    // against the line's number and centred on it. 9 pt at the least.
-    static func tipLayout(_ tip:CashTip,spot:CGRect?,in bounds:NSRect) -> TipLayout? {
+    // Lines are drawn centred in rect, top to bottom.
+    struct TipLayout {let rect:NSRect, lines:[NSAttributedString]}
+    // Over the next payout, as big as it fits (the user asked for it bigger):
+    // the title up to 20 pt with the detail under it at about three quarters
+    // of that, else the title alone, else the title on two lines ("Cash out"
+    // over "$6.25"); first at 13 pt or more in that order, then down to 9 pt.
+    // The box always hides the whole label and multiplier, is centred on them
+    // and stays inside the area.
+    static func tipLayout(_ tip:CashTip,spot:TipSpot?,in bounds:NSRect) -> TipLayout? {
         func text(_ words:String,_ size:CGFloat,_ weight:NSFont.Weight,_ color:NSColor) -> NSAttributedString {
             NSAttributedString(string:words,attributes:[.font:NSFont.systemFont(ofSize:size,weight:weight),.foregroundColor:color])
         }
-        let sizes=stride(from:CGFloat(13),through:9,by:-0.5)
+        func points(_ r:CGRect) -> NSRect {
+            NSRect(x:r.minX*bounds.width,y:r.minY*bounds.height,width:r.width*bounds.width,height:r.height*bounds.height)
+        }
         if let spot,bounds.width>0,bounds.height>0 {
-            let area=NSRect(x:spot.minX*bounds.width,y:spot.minY*bounds.height,
-                            width:spot.width*bounds.width,height:spot.height*bounds.height)
-            func place(_ size:NSSize) -> NSRect {
-                NSRect(x:area.maxX-size.width,y:(area.midY-size.height/2).rounded(),width:size.width,height:size.height).integral
+            let area=points(spot.area), cover=points(spot.cover).insetBy(dx:-4,dy:-3)
+            func detail(_ size:CGFloat) -> CGFloat {max(9,min(size-2,(size*1.5).rounded()/2))}
+            var tries:[[NSAttributedString]]=[]
+            for sizes in [Array(stride(from:CGFloat(20),through:13,by:-0.5)),Array(stride(from:CGFloat(12.5),through:9,by:-0.5))] {
+                for size in sizes {tries.append([text(tip.title,size,.bold,tipWarn),text(tip.detail,detail(size),.medium,tipSoft)])}
+                for size in sizes {tries.append([text(tip.title,size,.bold,tipWarn)])}
+                if let cut=tip.title.lastIndex(of:" ") {
+                    let first=String(tip.title[..<cut]), second=String(tip.title[tip.title.index(after:cut)...])
+                    for size in sizes {tries.append([text(first,size,.bold,tipWarn),text(second,size,.bold,tipWarn)])}
+                }
             }
-            for size in sizes {
-                let title=text(tip.title,size,.bold,tipWarn), detail=text(tip.detail,max(9,size-1.5),.medium,tipSoft)
-                let t=title.size(), d=detail.size()
-                let box=NSSize(width:ceil(max(t.width,d.width))+14,height:ceil(t.height)+ceil(d.height)+6)
-                if box.width<=area.width && box.height<=area.height+4 {return TipLayout(rect:place(box),title:title,detail:detail)}
-            }
-            for size in sizes {
-                let title=text(tip.title,size,.bold,tipWarn), t=title.size()
-                let box=NSSize(width:ceil(t.width)+14,height:ceil(t.height)+6)
-                if box.width<=area.width && box.height<=area.height+4 {return TipLayout(rect:place(box),title:title,detail:nil)}
+            for lines in tries {
+                let width=lines.map {ceil($0.size().width)}.max() ?? 0, height=lines.map {ceil($0.size().height)}.reduce(0,+)
+                let box=NSSize(width:max(width+14,cover.width),height:max(height+6,cover.height))
+                guard box.width<=area.width,box.height<=area.height else {continue}
+                let x=min(max(cover.midX-box.width/2,area.minX),area.maxX-box.width)
+                let y=min(max(cover.midY-box.height/2,area.minY),area.maxY-box.height)
+                return TipLayout(rect:NSRect(x:x,y:y,width:box.width,height:box.height).integral,lines:lines)
             }
         }
-        // The top edge, one line, as the hint is drawn.
+        // The top edge, one line, where the hint goes.
         for words in [tip.title+" · "+tip.detail,tip.title] {
-            let title=text(words,11,.bold,tipWarn), t=title.size()
-            let rect=NSRect(x:(bounds.width-t.width-18)/2,y:4,width:ceil(t.width)+18,height:21).integral
-            if bounds.insetBy(dx:4,dy:0).contains(rect) {return TipLayout(rect:rect,title:title,detail:nil)}
+            let title=text(words,13,.bold,tipWarn), t=title.size()
+            let rect=NSRect(x:(bounds.width-t.width-18)/2,y:4,width:ceil(t.width)+18,height:max(24,ceil(t.height)+6)).integral
+            if bounds.insetBy(dx:4,dy:0).contains(rect) {return TipLayout(rect:rect,lines:[title])}
         }
         return nil
     }
@@ -392,11 +406,12 @@ final class BadgeView: NSView {
         Self.tipEdge.setStroke()
         path.lineWidth=1
         path.stroke()
-        let t=layout.title.size(), d=layout.detail?.size() ?? .zero
-        var y=layout.rect.midY-(ceil(t.height)+(layout.detail == nil ? 0:ceil(d.height)))/2
-        layout.title.draw(at:NSPoint(x:layout.rect.maxX-7-t.width,y:y))
-        y+=ceil(t.height)
-        layout.detail?.draw(at:NSPoint(x:layout.rect.maxX-7-d.width,y:y))
+        var y=layout.rect.midY-layout.lines.map {ceil($0.size().height)}.reduce(0,+)/2
+        for line in layout.lines {
+            let size=line.size()
+            line.draw(at:NSPoint(x:(layout.rect.midX-size.width/2).rounded(),y:y))
+            y+=ceil(size.height)
+        }
     }
     var hint:String? { didSet {needsDisplay=true} }
     override func draw(_ dirtyRect: NSRect) {
@@ -1255,7 +1270,7 @@ final class Overlay {
     func cashTip(_ tip:BadgeView.CashTip?) {view.cashTip=stopped ? nil:tip}
     // Lens finds the spot on each accepted board (GameScreens.tipSpot); a frame
     // without one keeps the last, since the header is pinned.
-    func placeTip(_ spot:CGRect?) {if let spot,!stopped {view.tipSpot=spot}}
+    func placeTip(_ spot:BadgeView.TipSpot?) {if let spot,!stopped {view.tipSpot=spot}}
 
     func resetBoard() {
         board=LiveBoard()

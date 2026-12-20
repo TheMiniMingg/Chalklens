@@ -956,6 +956,14 @@ test('Real odds: off at first, a table by round from the ladder book, thin round
   // Asked once, never per frame; again a few seconds after results, at most every 20 s.
   times(10,()=>p.show());assert.equal(asked,1);
   p.run('real.at=0');p.window.liveFrame([],0,true);p.tick(3000);assert.equal(asked,1);p.tick(1000);assert.equal(asked,2);
+  // A result sooner than 20 s after the last ask is not dropped: it asks once the 20 s are up (UI audit 1.14.4).
+  await new Promise(r=>setImmediate(r));
+  p.run('real.at=Date.now()-10000');p.window.liveFrame([],0,true);p.tick(4000);assert.equal(asked,2);
+  assert.notEqual(p.run('real.timer'),null);
+  p.run('real.at-=20000');p.tick(10000);assert.equal(asked,3);
+  // One that comes while the book is still answering asks again after it.
+  p.run('real.at=0;real.asking=true');p.window.liveFrame([],0,true);p.tick(4000);assert.equal(asked,3);
+  p.run('real.asking=false');p.tick(4000);assert.equal(asked,4);
   // Display only: nothing goes to the overlay.
   assert.equal(p.messages.filter(m=>m.action!=='ladder').length,p.messages.slice(0,sent).filter(m=>m.action!=='ladder').length);
   // A book that is off says so.

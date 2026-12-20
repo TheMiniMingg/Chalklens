@@ -349,11 +349,11 @@ import AppKit
         print("\(badges) badges on \(frames.count) recorded frames at 5 window sizes cover no name, hint or other text. Closest \(String(format:"%.1f",closest)) pt")
         try cashTips(frames,scorer)
     }
-    // 1.14.4: the cash-out tip on the game, in the header spot left of the
-    // line to beat on every recorded board: inside the spot, clear of every
-    // text box and every badge, 9 pt or more. A window too small for the spot
-    // puts it on the top edge, over the title bar only. Renders one board's
-    // header at each size to checks/cash-tip.png.
+    // 1.14.4: the cash-out tip on the game, over "Next payout" right of the
+    // line to beat on every recorded board: inside the spot, hiding the whole
+    // label and multiplier, clear of every other text box (the pick slot under
+    // "Make N pick(s)" included) and every badge, 9 pt or more. Renders one
+    // board's header at each size to checks/cash-tip.png.
     @MainActor static func cashTips(_ frames:[[String:Any]],_ scorer:Scoring) throws {
         let sizes=[NSSize(width:200,height:378),NSSize(width:288,height:545),NSSize(width:320,height:606),
                    NSSize(width:390,height:738),NSSize(width:576,height:1090)]
@@ -362,39 +362,52 @@ import AppKit
             NSRect(x:(box["x"] as! Double)*size.width,y:(box["y"] as! Double)*size.height,
                    width:(box["w"] as! Double)*size.width,height:(box["h"] as! Double)*size.height)
         }
+        func points(_ r:CGRect,_ size:NSSize) -> NSRect {
+            NSRect(x:r.minX*size.width,y:r.minY*size.height,width:r.width*size.width,height:r.height*size.height)
+        }
         for frame in frames {
             let boxes=frame["boxes"] as! [[String:Any]]
             let marks=try scorer.score(boxes:boxes,extra:[],sample:"rs").marks
-            guard let spot=GameScreens.tipSpot(boxes) else {preconditionFailure("no tip spot on \(frame["name"]!)")}
+            guard let found=GameScreens.tipSpot(boxes) else {preconditionFailure("no tip spot on \(frame["name"]!)")}
+            let spot=BadgeView.TipSpot(area:found.area,cover:found.cover)
+            // The pick slot: the picture centred under "Make N pick(s)", as tall as the line's number.
+            let make=boxes.first {($0["t"] as! String).lowercased().hasPrefix("make ")}!
+            let number=boxes.first {($0["t"] as! String).wholeMatch(of:#/[0-9]{1,2}(?:[.,][0-9])?(?: ?pts?)?/#) != nil &&
+                abs(($0["y"] as! Double)-(make["y"] as! Double)-0.035)<0.02}!
             for size in sizes {
                 let view=BadgeView(frame:NSRect(origin:.zero,size:size))
                 view.marks=marks
+                let area=points(spot.area,size), cover=points(spot.cover,size)
+                let slot=NSRect(x:rect(make,size).midX-rect(number,size).height/2,y:rect(number,size).minY,
+                                width:rect(number,size).height,height:rect(number,size).height)
                 for (title,detail) in [("Cash out $6.25","Best 47% · needs 61%+"),("Cash out $250","Best 22% · needs 70%+")] {
                     let tip=BadgeView.CashTip(title:title,detail:detail,round:8,line:marks[0].line)
                     guard let layout=BadgeView.tipLayout(tip,spot:spot,in:view.bounds) else {preconditionFailure("no room \(size)")}
-                    let font=layout.title.attribute(.font,at:0,effectiveRange:nil) as! NSFont
-                    precondition(font.pointSize>=9 && layout.title.string.hasPrefix(title) && view.bounds.contains(layout.rect))
-                    let area=NSRect(x:spot.minX*size.width,y:spot.minY*size.height,width:spot.width*size.width,height:spot.height*size.height)
-                    // The tip's box is rounded out to whole points, so an edge can pass the spot by under 1 pt.
-                    let inSpot=layout.rect.minX>=area.minX-1 && layout.rect.maxX<=area.maxX+1 &&
-                        layout.rect.minY>=area.minY-3 && layout.rect.maxY<=area.maxY+3
-                    if inSpot {
-                        for box in boxes {precondition(!rect(box,size).intersects(layout.rect),"\(frame["name"]!) \(size) tip covers \(box["t"]!)")}
-                    } else {
-                        // The top edge: above the game's logo, so only the title bar.
-                        precondition(layout.rect.minY==4 && layout.detail == nil && size.width<288,"\(frame["name"]!) \(size) tip off its spot")
-                        for box in boxes where (box["y"] as! Double)>0.06 {precondition(!rect(box,size).intersects(layout.rect))}
+                    let fonts=layout.lines.map {($0.attribute(.font,at:0,effectiveRange:nil) as! NSFont).pointSize}
+                    let words=layout.lines.map(\.string)
+                    precondition(fonts.allSatisfy {$0>=9} && view.bounds.contains(layout.rect))
+                    precondition(words==[title,detail] || words==[title] || words.joined(separator:" ")==title,"\(words)")
+                    // The tip's box is rounded out to whole points, so an edge can pass the area by under 1 pt.
+                    precondition(layout.rect.minX>=area.minX-1 && layout.rect.maxX<=area.maxX+1 &&
+                                 layout.rect.minY>=area.minY-1 && layout.rect.maxY<=area.maxY+1,"\(frame["name"]!) \(size) tip off its spot")
+                    precondition(layout.rect.contains(cover),"\(frame["name"]!) \(size) tip leaves part of the next payout showing")
+                    precondition(!layout.rect.intersects(slot),"\(frame["name"]!) \(size) tip covers the pick slot")
+                    // Only the next payout's own label and multiplier are hidden.
+                    for box in boxes where !rect(box,size).intersects(cover) {
+                        precondition(!rect(box,size).intersects(layout.rect),"\(frame["name"]!) \(size) tip covers \(box["t"]!)")
                     }
                     for mark in marks {if let badge=view.badge(mark) {precondition(!badge.rect.intersects(layout.rect))}}
-                    forms["\(Int(size.width)) pt "+(inSpot ? (layout.detail == nil ? "title only":"two lines"):"top edge"),default:0]+=1
+                    let form=words==[title,detail] ? "two lines":words==[title] ? "title only":"title on two lines"
+                    forms["\(Int(size.width)) pt \(form) \(Int(fonts[0].rounded(.down))) pt+",default:0]+=1
                 }
             }
         }
-        print("Cash-out tip on \(frames.count) recorded boards at 5 window sizes covers no text or badge: " +
-              forms.sorted{$0.key.localizedStandardCompare($1.key) == .orderedAscending}.map{"\($0.key) \($0.value)"}.joined(separator:", "))
+        let shown=forms.sorted{$0.key.localizedStandardCompare($1.key) == .orderedAscending}
+        print("Cash-out tip on \(frames.count) recorded boards at 5 window sizes hides the whole next payout, covers no other text, badge or pick slot: " +
+              shown.map{"\($0.key) \($0.value)"}.joined(separator:", "))
         // The picture: one board's header at each size, its text boxes outlined.
         let frame=frames[1], boxes=frame["boxes"] as! [[String:Any]], marks=try scorer.score(boxes:boxes,extra:[],sample:"rs").marks
-        let spot=GameScreens.tipSpot(boxes)!
+        let spot=GameScreens.tipSpot(boxes).map {BadgeView.TipSpot(area:$0.area,cover:$0.cover)}!
         let width=Int(sizes.map(\.width).reduce(0,+))+10*sizes.count, height=Int(sizes.map{$0.height*0.4}.max()!)
         let rep=NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:width*2,pixelsHigh:height*2,bitsPerSample:8,samplesPerPixel:4,hasAlpha:true,
                                  isPlanar:false,colorSpaceName:.deviceRGB,bytesPerRow:0,bitsPerPixel:0)!

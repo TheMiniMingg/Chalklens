@@ -783,7 +783,7 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
     // screen: no live cards, no badges, no board for the book.
     private func take(_ marks:[Mark],_ boxes:[[String:Any]],glimpse:Bool=false) {
         if glimpse {bookResults(boxes)} else {publish(marks,boxes:boxes)}
-        if !glimpse && !marks.isEmpty {overlay?.placeTip(GameScreens.tipSpot(boxes))}
+        if !glimpse && !marks.isEmpty {overlay?.placeTip(GameScreens.tipSpot(boxes).map {BadgeView.TipSpot(area:$0.area,cover:$0.cover)})}
         // Only the live path after Overlay verifies the source, revision
         // and frame token. Empty marks can still carry a receipt.
         let revision=runs.state.revision
