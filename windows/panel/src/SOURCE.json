@@ -1,0 +1,35 @@
+{
+  "commit": "a1c2ffa4b5f84e15fbf2a6495b8624b468209e75",
+  "files": {
+    "panel.html": {
+      "from": "overlay/panel.html",
+      "sha256": "cf10b470ff63c057e5f8a7bfb5a36a12246e3bef027a80608e671979d995c4d1",
+      "bytes": 13433
+    },
+    "panel.css": {
+      "from": "overlay/panel.css",
+      "sha256": "8287eafd0acfd581bbe7f9332c63b26ae93b85e6a274538e57f7377c2c47356b",
+      "bytes": 48939
+    },
+    "panel.js": {
+      "from": "overlay/panel.js",
+      "sha256": "6d38575c2696b66062c6a8bcacb095b23fcd1d618146454ac66a915603ab169d",
+      "bytes": 97951
+    },
+    "scenario.js": {
+      "from": "overlay/scenario.js",
+      "sha256": "bb86545671dc04c84755b9614eec2ba3a5a1a65f88a9d169733c93b33d4706aa",
+      "bytes": 8333
+    },
+    "review.js": {
+      "from": "overlay/review.js",
+      "sha256": "62dd070179e87cfb26adc57284abee772c0f00dfb33b2aa60d5f6f385a5f0daa",
+      "bytes": 34449
+    },
+    "journal.cjs": {
+      "from": "overlay/journal.cjs",
+      "sha256": "0c86d73b3f6a244b041262516d646acf1b812261ab17fb015993b6b40fea07f2",
+      "bytes": 12138
+    }
+  }
+}

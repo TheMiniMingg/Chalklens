@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<title>Chalk Lens</title>
+<style>%%panel.css%%</style>
+</head>
+<body class="compact">
+<section id="launcher" class="native">
+  <div class="top">      <div class="brand"><svg viewBox="0 0 32 32" width="27" height="27" aria-hidden="true"><rect width="32" height="32" rx="9" fill="currentColor"/><path d="M15 7 5 16l10 9V7Zm11 0-10 9 10 9V7Z" fill="#13241a"/></svg>
+        <strong>Chalk Lens</strong></div>
+
+    <span class="flex"></span><button class="link" id="database" title="Browse the database (⌘D)">Database</button>
+    <button class="link" id="dashboard">Open board</button>
+  </div>
+  <p id="summary" role="status">Capture one area for a snapshot or use the live overlay for changing cards.</p>
+  <div class="flexrow" id="captureTools">
+    <button class="primary" id="area">Capture area <span>⌘R</span></button>
+    <button class="secondary" id="pasteHome" title="Paste a screenshot">Paste</button>
+  </div>
+  <div class="flexrow" id="liveTools">
+    <button class="link" id="attach">Live overlay</button>
+    <button class="link" id="choose" hidden>Choose window…</button>
+    <button class="runCount" id="liveRuns" disabled>Runs 0</button>
+    <button class="link" id="preview">Preview</button>
+  </div>
+  <section id="liveList" hidden>
+    <!-- The fixed top bar holds the round, the status and controls, nothing
+         that rates a card. Lens covers everything below its first 36 points
+         while a frame is cleared. -->
+    <div class="liveTop" id="liveTop">
+      <b id="liveMove" class="roundPill"></b><span id="liveTitle" class="flex"></span>
+      <button class="chip more" id="liveMore" aria-expanded="false" aria-controls="liveMenu" aria-label="More: stop, hide, reset, record, review, database, payouts, text size, list options, how it works">⋯</button>
+    </div>
+    <div class="liveMenu" id="liveMenu" role="menu" hidden>
+      <button id="liveStop" class="menuItem" role="menuitem">Stop overlay</button>
+      <button id="liveHide" class="menuItem" role="menuitem" title="Hide this window. The badges stay on the game.">Hide controls</button>
+      <button id="clearLive" class="menuItem" role="menuitem" title="Start this board again">Reset board</button>
+      <button id="liveRecordMenu" class="menuItem" role="menuitem" title="Log your picks for this board in the ladder book">Record picks…</button>
+      <hr>
+      <button id="reviewLive" class="menuItem" role="menuitem">Review cards (stops live)</button>
+      <button id="liveDatabase" class="menuItem" role="menuitem" title="Browse the database in its own window (⌘D). Live keeps running.">Database</button>
+      <label class="menuItem">Payouts <select id="livePlan" aria-label="Gross payout schedule"><option value="guide">Game guide</option><option value="other">Unknown</option></select></label>
+      <div class="menuItem textSize" role="group" aria-label="Text size">Text size
+        <button id="textSmaller" aria-label="Smaller text (⌘−)" title="Smaller (⌘−)">A−</button><span id="textSize">110%</span><button id="textBigger" aria-label="Bigger text (⌘+)" title="Bigger (⌘+)">A+</button>
+      </div>
+      <button id="viewOrder" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="List the cards in the order the game shows them instead of best first">Board order</button>
+      <button id="viewCompact" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="The ★ and ◆ cards on one line like the rest, for small windows">Compact list</button>
+      <hr>
+      <button id="liveHow" class="menuItem" role="menuitem">How it works</button>
+    </div>
+    <div id="liveBody">
+      <div id="liveBook" class="bookBanner" role="status" hidden></div>
+      <section class="scenario" id="liveScenario" hidden>
+        <div class="scenarioText" role="status"><b id="liveStep"></b><span id="liveBasis"></span><span id="liveCondition"></span></div>
+        <div id="liveCash" class="cashNote" role="status" hidden></div>
+        <div class="stripFoot">
+          <span id="liveWait" class="liveWait" role="status" hidden></span><span id="liveBest"></span>
+          <div id="liveMeter" class="meter" aria-hidden="true" hidden><i class="fill"></i><i class="tick safe"></i><i class="tick ev"></i></div><span class="flex"></span>
+          <div class="cashTip" id="cashTip" role="radiogroup" aria-labelledby="cashTipName"><span id="cashTipName" title="A suggestion to cash out, once all ten cards are read. It goes by the best Typical this round">Tip</span>
+            <label title="Cash out sooner, because a loss costs everything you hold"><input type="radio" name="cashTip" id="tipSafe" checked>Play safe</label>
+            <label title="Cash out only when going on is worth less on average (pure math)"><input type="radio" name="cashTip" id="tipEV">Max EV</label>
+          </div>
+        </div>
+        <div id="liveNeeds" class="needs" hidden><div id="needsBody"></div><button class="link" id="liveMath" aria-label="Cash or continue math and limitations">Math and limits</button></div>
+        <div id="liveReal" class="needs realOdds" hidden></div>
+      </section>
+      <div class="listHead" id="liveViews" role="group" aria-label="Show more under each card">
+        <span class="caps">Cards</span><span class="flex"></span>
+        <button class="toggle" id="viewNeeds" aria-pressed="false" title="Both cash-out needs, and the needs for every round">Needs</button>
+        <button class="toggle" id="viewStats" aria-pressed="false" title="Era, PPG, hints, raw match rate, games, W and points SD under each card">Stats</button>
+        <label class="toggle" id="liveEstLabel" title="Est is experimental and ranks the cards by itself. On live round 2-4 picks it ran about 10 points above results."><input type="checkbox" id="liveEst">Est<span id="estCount" hidden></span></label>
+        <button class="toggle" id="viewMine" aria-pressed="false" title="How often you picked each player in this era, and how those picks did (ladder book, from Lens 1.14.2 on)">My picks</button>
+        <button class="toggle" id="viewWho" aria-pressed="false" title="Who is he: teams, minutes and points by season in this era, from the card’s own games">Who</button>
+        <button class="toggle" id="viewReal" aria-pressed="false" title="Your real odds: how often you cleared each round with your own picks, and your chance of reaching it, from your ladder book">Real odds</button>
+      </div>
+      <p id="estNote" class="estNote" hidden>Ranked by Est (experimental) · game outlines off</p>
+      <div id="liveRows"></div>
+      <p class="legendLine"><span id="liveKey"></span></p>
+      <p id="liveCoverage" class="coverage" hidden></p>
+      <p class="caption liveCaption">Pts SD = points standard deviation over regular-season games of 5+ minutes. H = matched history. W = the same, weighted, with g = games’ worth of weight. Typical this round = H adjusted for the round, provisional. Draw odds unknown. A live stream can show a frozen board. Verify the source.</p>
+    </div>
+  </section>
+  <div class="connection">
+    <span class="flex"></span><span id="version"></span><button class="runCount" id="homeRuns" disabled>Runs 0</button><button class="link" id="homeHistory">History</button>
+  </div>
+  <p class="caption" id="autoHint">H = matched history. May include the hidden game and later games. Orange flags small or extreme samples.</p>
+  <div role="status" id="notice"></div>
+  <button class="link" id="access" hidden>Open Screen Recording settings</button>
+</section>
+<main>
+  <header>
+    <div class="top">
+      <div class="brand"><svg viewBox="0 0 32 32" width="27" height="27" aria-hidden="true"><rect width="32" height="32" rx="9" fill="currentColor"/><path d="M15 7 5 16l10 9V7Zm11 0-10 9 10 9V7Z" fill="#13241a"/></svg>
+        <strong>Chalk Lens</strong></div>
+      <span class="sport">NBA</span>
+      <div class="flex"></div>
+      <button id="return" class="link native" title="Return to the launcher">Home</button>
+      <button id="view" class="view" title="Show game counts, card details and sample controls">Details</button>
+      <button id="open" class="icon native" aria-label="Open screenshots" title="Open screenshots (⌘O)"></button>
+      <button id="help" class="icon" aria-label="How it works" title="How it works"></button>
+      <button id="pin" class="icon native" aria-label="Always on top" title="Always on top" aria-pressed="true"></button>
+    </div>
+    <nav id="views" aria-label="Evaluations">
+      <button id="activeView" aria-pressed="true">Board</button>
+      <button id="pastView" aria-pressed="false">History</button>
+      <button class="runCount native" id="boardRuns" disabled>Runs 0</button>
+      <span class="flex"></span><span id="savedState" role="status"></span>
+    </nav>
+    <div class="toolbar">
+      <div class="linebox"><label for="line">LINE TO BEAT</label>
+        <div class="stepper"><button id="minus" aria-label="Lower line">−</button>
+          <input id="line" inputmode="decimal" placeholder="—" autocomplete="off" maxlength="5" aria-label="Points to beat">
+          <button id="plus" aria-label="Raise line">+</button></div>
+      </div>
+      <div class="actions">
+        <div class="flexrow">
+          <button class="primary native" id="scan" title="Capture another area of this round (⌘R)">Capture area</button>
+          <button class="secondary" id="paste">Paste</button>
+          <button class="secondary" id="add">Add</button>
+        </div>
+        <div class="flexrow controls">
+          <select id="board" aria-label="Board"><option value="">My board</option></select>
+          <select id="sample" aria-label="Historical sample"></select>
+        </div>
+      </div>
+    </div>
+    <div id="message" role="status" hidden></div>
+  </header>
+  <section id="past" hidden>
+    <div class="historyControls">
+      <div class="flexrow">
+        <select aria-label="History source" id="scope"><option value="">All sources</option><option>Local</option><option>S35</option><option>P01</option><option>Series</option><option>V11</option></select>
+        <input type="search" id="searchHistory" placeholder="Player or game" aria-label="Find player or game">
+      </div>
+      <div class="flexrow"><button id="older" class="icon" aria-label="Previous board">‹</button>
+        <select id="pastBoard" aria-label="Game and round"></select>
+        <button id="newer" class="icon" aria-label="Next board">›</button></div>
+      <div id="pastSummary" aria-live="polite"></div>
+    </div>
+    <div id="pastRows"></div>
+    <div id="historyOptions">
+      <p id="storageWarning" class="gold" role="status" hidden></p>
+      <p id="historyNote" hidden></p>
+      <div class="flexrow"><label class="experiment"><input type="checkbox" id="autoSave" checked> Save evaluations locally</label>
+        <span class="flex"></span><button id="deleteBoard" class="link danger" hidden>Delete snapshot</button></div>
+    </div>
+  </section>
+  <section id="listHeader">
+    <div id="count"></div><span id="sampleNote"></span><div class="flex"></div>
+    <label for="sort">Sort</label>
+    <select id="sort" aria-label="Sort cards">
+      <option value="rate">History</option>
+      <option value="n">Games</option><option value="slot" selected>Board order</option>
+      <option value="estimate">Est</option>
+    </select>
+  </section>
+  <section id="boardContext" hidden>
+    <div id="boardBook" class="bookBanner" role="status" hidden></div>
+    <section class="scenario" id="scenario" hidden>
+      <div class="guideLine"><select id="offerRound" aria-label="Banked rung to offered board"><option value="">Rung?</option></select>
+        <select id="plan" aria-label="Gross payout schedule"><option value="guide">Game guide</option><option value="other">Unknown</option></select>
+        <span id="rankKey"></span><button class="info" id="ladderMath" aria-label="Cash or continue math and limitations">Math</button>
+      </div>
+      <div class="scenarioText" role="status"><b id="step"></b><span id="basis"></span><span id="condition"></span></div>
+    </section>
+    <div id="coverage" class="coverage"></div>
+    <div id="poolNote">History may include the hidden game and later games.</div>
+  </section>
+  <section id="scroller">
+    <div id="rows"></div>
+  </section>
+  <footer>
+    <button id="reset" class="link">New board</button>
+    <span class="flex"></span><span class="dot"></span> Small or extreme
+    <button id="method" class="link">How it works</button>
+  </footer>
+</main>
+<dialog id="sheet" aria-labelledby="sheetTitle"></dialog>
+<div id="drop" hidden>Drop screenshots from one board</div>
+<script type="application/json" id="data">%%DATA%%</script>
+<script type="application/json" id="eraPoints">%%ERA_POINTS%%</script>
+<script>%%model.cjs%%</script>
+<script type="application/json" id="evaluations">%%EVALUATIONS%%</script>
+<script>%%ladder.cjs%%</script>
+<script>%%realistic.cjs%%</script>
+<script>%%journal.cjs%%</script>
+<script>%%panel.js%%</script>
+<script>%%scenario.js%%</script>
+<script>%%review.js%%</script>
+<script>%%runs.js%%</script>
+<script>%%book.js%%</script>
+</body>
+</html>
