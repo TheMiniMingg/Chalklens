@@ -11,6 +11,7 @@ const { PanelHost } = require('./host');
 const { LiveSession } = require('./live');
 const { OpenBoard, fromNativeImage } = require('./openboard');
 const picker = require('./picker');
+const { createDatabase } = require('./database');
 
 const root = path.resolve(__dirname, '..');
 app.setAppUserModelId('design.minime.chalklens.windows');
@@ -41,7 +42,7 @@ function traced(name, target) {
   } });
 }
 
-let panel = null, host = null, ocr = null, engine = null, session = null, choosing = false, pinned = false, openBoard = null;
+let panel = null, host = null, ocr = null, engine = null, session = null, choosing = false, pinned = false, openBoard = null, database = null;
 
 function panelPage() {
   const built = path.join(root, 'panel', 'build', 'ChalkLens.html');
@@ -163,6 +164,11 @@ function routeActions() {
     .on('badgeEmphasis', body => session && session.emphasize(body.value === true))
     .on('pin', body => { pinned = body.value === true; if (panel) panel.setAlwaysOnTop(pinned); })
     .on('details', body => setDetails(body.value === true, !!session))
+    // Mac DatabaseWindow: the friends' research page (no saved rounds), own window.
+    .on('database', () => {
+      if (!database) database = createDatabase({ electron: require('electron'), file: path.join(root, 'panel', 'build', 'Chalkboard.html'), parent: () => panel });
+      database.open();
+    })
     .on('cancelRead', () => openBoard && openBoard.cancel())
     .on('paste', () => {
       if (!openBoard) return;
