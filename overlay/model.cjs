@@ -1,6 +1,7 @@
 // Model and input parsing have no access to the UI, network, or clipboard.
 // 2,365 games from 2000-05 were stored in whole minutes. Where the true playing
-// time is within a minute of that and falls in another Minutes band, use it. The
+// time is within two minutes of that and falls in another Minutes band, use it
+// (plus two bigger fixes confirmed by Basketball-Reference; see true_minutes.py). The
 // game's own cards follow exact time. Set this to false if a revealed card ever shows otherwise.
 const USE_TRUE_MINUTES_2000_05 = true;
 const Chalk = (() => {
