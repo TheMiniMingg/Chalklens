@@ -25,6 +25,21 @@ const readerPart = part('card reader', () => require(path.join(root, 'reader')))
 const enginePart = part('odds engine', () => require(path.join(root, 'engine')));
 const overlayPart = part('overlay', () => require(path.join(root, 'overlay')));
 
+// Cloud end-to-end tests only (never in a packaged build, so friends' copies
+// write nothing): LENS_E2E_SOURCE picks a window by title without the picker,
+// LENS_E2E_TRACE appends every panel call and overlay call as JSON lines.
+const e2e = app.isPackaged ? {} : { source: process.env.LENS_E2E_SOURCE, trace: process.env.LENS_E2E_TRACE };
+function traced(name, target) {
+  if (!e2e.trace) return target;
+  const started = Date.now();
+  const note = (fn, args) => fs.appendFileSync(e2e.trace, JSON.stringify({ t: Date.now() - started, part: name, fn, args }) + '\n');
+  return new Proxy(target, { get(obj, key) {
+    const v = obj[key];
+    if (typeof v !== 'function') return v;
+    return (...args) => { if (name !== 'panel' || key === 'call') note(name === 'panel' ? args[0] : key, name === 'panel' ? args.slice(1) : args); return v.apply(obj, args); };
+  } });
+}
+
 let panel = null, host = null, ocr = null, engine = null, session = null, choosing = false, pinned = false, openBoard = null;
 
 function panelPage() {
@@ -49,7 +64,7 @@ function createPanel() {
     backgroundColor: '#0f1b16', autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload-panel.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false },
   });
-  host = new PanelHost(panel.webContents);
+  host = traced('panel', new PanelHost(panel.webContents));
   panel.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https:\/\//.test(url)) shell.openExternal(url);
     return { action: 'deny' };
@@ -63,6 +78,12 @@ function createPanel() {
     host.ready = true;
     if (missing.length) return host.call('overlayEnded', 'This build is missing a part: ' + missing.join('; '), false, false);
     if (ocr) ocr.ready.then(() => host.call('readerReady', true), () => host.call('readerReady', false));
+    if (e2e.source) {
+      const sources = await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: 0, height: 0 } });
+      const pick = sources.find(src => src.name === e2e.source);
+      if (pick) startSession({ sourceId: pick.id, hwnd: native.hwndOf(pick.id), title: pick.name });
+      else host.call('overlayEnded', 'E2E: no window named ' + e2e.source, false, false);
+    }
   });
   panel.on('closed', () => { panel = null; host = null; stopSession(); });
   panel.loadFile(panelPage());
@@ -84,7 +105,7 @@ async function chooseWindow() {
 }
 
 function startSession(pick) {
-  const overlay = overlayPart.value.create({ native, ownWindows: () => BrowserWindow.getAllWindows().map(w => native.hwndOf(w.getMediaSourceId())) });
+  const overlay = traced('overlay', overlayPart.value.create({ native, ownWindows: () => BrowserWindow.getAllWindows().map(w => native.hwndOf(w.getMediaSourceId())) }));
   const reader = readerPart.value;
   session = new LiveSession({
     ocr, rules: reader.rules, LiveBoard: reader.LiveBoard, engine, overlay, host, native,
