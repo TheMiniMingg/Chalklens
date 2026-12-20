@@ -41,6 +41,9 @@ test('the engine runs the Mac files unchanged', () => {
 test('the engine and the panel copy the Mac files at the same commit', () => {
   const panel = JSON.parse(fs.readFileSync(path.join(WINDOWS, 'panel', 'src', 'SOURCE.json'), 'utf8'));
   assert.equal(source.commit, panel.commit, 'engine/vendor and panel/src are synced at different Mac commits');
+  // The data build (build-data.cjs runs the Mac export.py at MAC_PIN) follows the same commit.
+  const pin = fs.readFileSync(path.join(WINDOWS, 'MAC_PIN'), 'utf8').trim();
+  assert.ok(source.commit.startsWith(pin), `MAC_PIN ${pin} is not the copies' commit ${source.commit.slice(0, 7)}`);
   assert.deepEqual(Object.keys(source.files).sort(), ['ladder.cjs', 'model.cjs', 'realistic.cjs']);
   for (const name of Object.keys(source.files)) assert.ok(!(name in panel.files), name + ' is copied twice');
 });

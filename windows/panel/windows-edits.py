@@ -106,7 +106,7 @@ s = put(s, how_old_capture, how_new_capture)
 s = put(s, 'Saving is quiet: only what needs you is shown. Stop, Hide controls, Reset and Record picks are under ⋯.',
         'Stop, Hide controls and Reset are under ⋯. Lens for Windows keeps no record: it saves no boards, picks, results or history.')
 s = put(s, ' My picks (how often you picked each player in this era and how those picks did, from the ladder book, Lens 1.14.2 on),', '')
-s = put(s, ' and Odds (your real odds: how often you cleared each round with your own picks and your chance of reaching it, from your ladder book; a round shows a rate from 30 rounds played)', '')
+s = put(s, ' and Odds (your real odds: how often you cleared each round with your own picks and your chance of reaching it, from your ladder book, each with its 95% range (±); a round shows a rate from 30 rounds played)', '')
 s = put(s, 'under each card), Who (the teams', 'under each card) and Who (the teams')
 s = put(s, 'Text size is under ⋯, or press ⌘+, ⌘− and ⌘0.', 'Text size is under ⋯, or press Ctrl+plus, Ctrl+minus and Ctrl+0.')
 i = s.index("    '<h3>Board history</h3>"); j = s.index("    '<h3>Matched rate</h3>", i)

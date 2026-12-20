@@ -93,11 +93,13 @@ function explainStep(round,guide,metric,items,live,summary){
     }).join('');
     detail+='<section id="stepEquation" class="precision"><h3>Holding '+dollars(now)+' on board R'+round+'</h3>'+
       '<p>Holding '+dollars(now)+'. '+say('safe')+'. '+say('ev')+'.</p>'+
-      '<p>Max EV goes on when the average payout of going on, at the usual best Typical in later rounds, beats the cash. '+
-      'Play safe does the same, but a loss counts more, as if you had about 20 entries ($100) besides what you hold.</p>'+
+      '<p>Max EV goes on when the average payout of going on beats the cash, if later rounds pass as often as the top pick really did on Dec 19–20 '+
+      '(254 games: R2 65%, R3 65%, R4 62%, R5 53%, R6–R8 36%). Play safe does the same, but a loss counts more, as if you had about 20 entries ($100) besides what you hold. '+
+      'Those rates are good to several points either way and are refit after the 1,000-run test.</p>'+
       '<h3>Current offers · Typical · line '+(live?liveLine:line)+'</h3><ul class="offerMath">'+offers+'</ul>'+
-      '<p>One step only: '+money(now)+' ÷ '+money(next)+' = '+(100*threshold).toFixed(1)+'%. This ignores later rounds.</p>'+
-      '<p>Typical matched live round 2-4 results (64.6% shown, 64.9% passed). H and Est ran about 10 points high.</p></section>';
+      '<p>On Dec 19–20 Typical matched fair R2+ cards (56.3% shown, 55.3% cleared), but the top pick ran high: 66.1% shown and 64.1% passed on R2–R4, 54.2% and 46.0% from R5; '+
+        'H ran about 6 points high and Est about 4 on R2–R4 picks. The tip compares the top badge with the need: in R2–R4 it fires 5 points under it, from R5 as soon as the badge is under it. '+
+        'No tip is not a sign to go on: under the need in R2–R4, and from R5, the strip says so.</p></section>';
   }
   startSheet('Cash or continue · math',
     (live?'<span id="liveCalculation"></span>':'')+
