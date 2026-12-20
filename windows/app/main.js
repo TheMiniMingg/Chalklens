@@ -47,12 +47,19 @@ function panelPage() {
   return fs.existsSync(built) ? built : path.join(__dirname, 'missing-panel.html');
 }
 
+// Mac panel widths are the page's own width, with overlay scroll bars. Here
+// the page is the window's content and a scroll bar takes 17 px of it, so the
+// page gets the Mac width + 17 (panel thread: matches the Mac layout within a
+// few px). Heights stay the Mac window heights.
+const SCROLLBAR = 17;
 function setDetails(visible, live = false) {
   if (!panel) return;
   const area = screen.getDisplayMatching(panel.getBounds()).workArea;
+  const [outerW] = panel.getSize(), [innerW] = panel.getContentSize();
+  const frame = Math.max(0, outerW - innerW); // left and right window borders
   const height = live ? Math.min(730, area.height - 28) : visible ? Math.min(558, area.height - 56) : 274;
-  const width = visible || live ? 356 : 358;
-  panel.setMinimumSize(visible || live ? 334 : 340, visible || live ? 440 : 224);
+  const width = (visible || live ? 356 : 358) + SCROLLBAR + frame;
+  panel.setMinimumSize((visible || live ? 334 : 340) + SCROLLBAR + frame, visible || live ? 440 : 224);
   const b = panel.getBounds();
   const right = Math.min(area.x + area.width, b.x + b.width);
   panel.setBounds({ x: Math.max(area.x, right - width), y: Math.max(area.y, b.y), width, height });
@@ -60,7 +67,8 @@ function setDetails(visible, live = false) {
 
 function createPanel() {
   panel = new BrowserWindow({
-    width: 358, height: 274, minWidth: 340, minHeight: 224, title: 'Chalk Lens', show: false,
+    // useContentSize: the widths are the page's (see setDetails).
+    width: 358 + SCROLLBAR, height: 274, minWidth: 340 + SCROLLBAR, minHeight: 224, useContentSize: true, title: 'Chalk Lens', show: false,
     backgroundColor: '#0f1b16', autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload-panel.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false },
   });
