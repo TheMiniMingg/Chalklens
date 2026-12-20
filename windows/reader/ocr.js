@@ -27,7 +27,7 @@ const TARGET_HEIGHT = 2052;
 const ZOOM = 2;          // the zoom of a phone screen of 1,026 px (the Mac window's)
 const MIN_ZOOM = 1, MAX_ZOOM = 4;
 const MAX_SIDE = 2000;   // RapidOCR's long-side cap for the detector
-const CLOSE_MS = 10000;  // a read that never finishes: end the worker anyway
+const CLOSE_MS = 15000;  // a read that never finishes: end the worker anyway
 const fitZoom = height => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, TARGET_HEIGHT / height));
 const MODEL_FILES = ['ch_PP-OCRv4_det_infer.onnx', 'latin_pp-ocrv5_mobile_rec.onnx', 'ppocrv5_latin_dict.txt'];
 
@@ -101,18 +101,28 @@ function createOcr({ modelsDir, threads, zoom = null } = {}) {
     });
   };
 
-  let closing = null;
-  api.close = () => {
-    if (closing) return closing;
+  // Ending the worker thread while onnxruntime is inside a run aborts the
+  // whole process ("terminate called after throwing Napi::Error"), so close
+  // asks the worker to finish the run it is in, drop the queued ones, free
+  // the models and exit by itself. Returns a promise that settles once the
+  // worker is gone (the same one on every call); quit only after it.
+  // terminate is the last resort, after waitMs.
+  let gone = null;
+  api.close = (waitMs = CLOSE_MS) => {
+    if (gone) return gone;
     closed = true;
     api.isReady = false;
-    if (!worker || exited) return (closing = Promise.resolve());
-    closing = new Promise((resolve) => {
-      const timer = setTimeout(() => worker.terminate(), CLOSE_MS);
-      worker.once('exit', () => { clearTimeout(timer); resolve(); });
-      worker.postMessage({ type: 'close' });
+    if (!worker || exited) return (gone = Promise.resolve());
+    const w = worker;
+    gone = new Promise((resolve) => {
+      let timer = null;
+      w.once('exit', () => { if (timer) clearTimeout(timer); resolve(); });
+      timer = setTimeout(() => w.terminate(), waitMs);
+      timer.unref();
+      w.ref(); // hold the process until the worker is gone
+      w.postMessage({ type: 'close' });
     });
-    return closing;
+    return gone;
   };
   return api;
 }
