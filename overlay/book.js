@@ -11,7 +11,7 @@
 // near match and never names a player.
 window.Book=(()=>{
   const none={tag:()=>'',sightLive(){},sightBoard(){},holdLive(){},progress(){},glimpse(){},status:()=>'',unsolved:()=>true,seenRound(){},strangers(){},interrupted(){},gameOver(){},
-    screen(){},ladder(){},ended(){},shown(){}};
+    screen(){},ladder(){},ended(){},shown(){},players:()=>Promise.resolve({error:'The ladder book is off.'})};
   if(!bridge)return none;
   const token=c=>c.pid+'@'+c.era+':'+[c.pace,c.defense==='Med'?'Avg':c.defense,c.minutes].join('/');
   const keyOf=b=>'R'+b.round+'|'+b.line+'|'+b.cards.map(token).sort().join(',');
@@ -55,7 +55,7 @@ window.Book=(()=>{
       const id='L'+(++calls);
       const done=reply=>{
         // What is only kept beside the boards (odds, results and end screens) never decides it.
-        if(reply.error==='Ladder book unavailable.')fails+=['recent','odds','screen','ended'].includes(value.op)?0:1;else{fails=0;works=true;}
+        if(reply.error==='Ladder book unavailable.')fails+=['recent','odds','screen','ended','players'].includes(value.op)?0:1;else{fails=0;works=true;}
         tell(reply);
       };
       waiting.set(id,done);
@@ -755,5 +755,7 @@ window.Book=(()=>{
     ended:counted,
     shown,
     nameMatch,
+    // Your picks by player and era, and how you broke ties (read only).
+    players:()=>new Promise(done=>whenLinked(()=>ask({op:'players'}).then(done))),
   };
 })();

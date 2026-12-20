@@ -366,11 +366,18 @@ import Foundation
         log.settle(after:log.readingsSeen)
         board(1)
         expect(log.state.rows.count==1 && log.state.rows[0].outcome == .lost && log.state.mode == .ready)
-        // A payout that counts up on screen upgrades the loss once two frames agree.
+        // Two different paid amounts under GAME OVER are misreads and change nothing;
+        // the same amount on two frames in a row upgrades the loss.
         board(2)
         end("1OF8","$O")
         expect(log.state.rows.count==2 && log.state.rows[1].outcome == .lost && log.state.rows[1].round==2)
-        glance("1OF8","$0.25")
+        glance("1OF8","$9")
+        expect(log.state.rows[1].outcome == .lost)
+        glance("1OF8","$6")
+        expect(log.state.rows[1].outcome == .lost && !log.unsettled)
+        log.settle(after:log.readingsSeen)
+        expect(log.state.rows[1].outcome == .lost)
+        glance("1OF8","$0.75")
         expect(log.state.rows[1].outcome == .lost)
         glance("1OF8","$0.75")
         expect(log.state.rows[1].outcome == .cashed && log.state.rows[1].round==1)

@@ -217,10 +217,13 @@ struct SessionRuns {
         guard let event else {return}
         if let won=event.won {
             let key=[won,event.outcome == .cashed ? 1:0]
-            let agreed=latest?.key==key
-            readingsSeen+=1
             let end=Self.summary(boxes)
             let paid=end?.payout ?? 0
+            // Under GAME OVER two paid readings agree only on the same amount:
+            // misreads of the $0 differ ("$9", then "$6").
+            let unpaid=end?.cashedOut != true && paid>0 && won<8
+            let agreed=latest?.key==key && (!unpaid || latest?.payout==paid)
+            readingsSeen+=1
             let doubtful = !agreed && end?.cashedOut != true && (paid==8 || paid>0 && won<8)
             if doubtful {
                 if let prior=latest,!prior.doubtful {held=(prior.key,prior.row,prior.payout)}
@@ -648,18 +651,30 @@ final class HistoryStore {
     private func file(_ key:String) -> URL {folder.appendingPathComponent(key+".json")}
     private var marker:URL {folder.appendingPathComponent(".imported-webkit")}
 
-    // Every record saved so far, by key. An unreadable file is skipped and left in place.
-    func load() -> (items:[String:String],imported:Bool) {
+    // The page opens with the newest boards only (about 40 KB each, so 1,500
+    // is about 60 MB). Every board stays saved; older ones are left on disk.
+    static let pageLimit:Int = {
+        if let v=ProcessInfo.processInfo.environment["CHALK_HISTORY_PAGE"],let n=Int(v),n>0 {return n}
+        return 1500
+    }()
+
+    // The records saved so far, by key: all of them, or the newest `limit` by
+    // the time each was written. An unreadable file is skipped and left in place.
+    func load(limit:Int?=nil) -> (items:[String:String],imported:Bool,total:Int) {
         queue.sync {
             var items=[String:String]()
-            let names=(try? FileManager.default.contentsOfDirectory(atPath:folder.path)) ?? []
-            for name in names where name.hasSuffix(".json") {
-                let key=String(name.dropLast(5))
-                guard Self.valid(key),let data=try? Data(contentsOf:file(key)),
-                      let text=String(data:data,encoding:.utf8) else {continue}
-                items[key]=text
+            let urls=(try? FileManager.default.contentsOfDirectory(at:folder,includingPropertiesForKeys:[.contentModificationDateKey])) ?? []
+            var files=urls.filter { $0.pathExtension=="json" && Self.valid($0.deletingPathExtension().lastPathComponent) }
+            let total=files.count
+            if let limit,files.count>limit {
+                let written={ (u:URL) -> Date in (try? u.resourceValues(forKeys:[.contentModificationDateKey]).contentModificationDate) ?? .distantPast }
+                files=Array(files.map { ($0,written($0)) }.sorted { $0.1 > $1.1 }.prefix(limit).map { $0.0 })
             }
-            return (items,FileManager.default.fileExists(atPath:marker.path))
+            for url in files {
+                guard let data=try? Data(contentsOf:url),let text=String(data:data,encoding:.utf8) else {continue}
+                items[url.deletingPathExtension().lastPathComponent]=text
+            }
+            return (items,FileManager.default.fileExists(atPath:marker.path),total)
         }
     }
 
@@ -702,10 +717,10 @@ final class HistoryStore {
 
     // The script that gives the page its records before any of its own code runs.
     func pageScript() -> String {
-        let (items,imported)=load()
+        let (items,imported,total)=load(limit:Self.pageLimit)
         let data=(try? JSONSerialization.data(withJSONObject:items)) ?? Data("{}".utf8)
         let json=String(data:data,encoding:.utf8) ?? "{}"
-        return "window.lensHistory={items:\(json),imported:\(imported)};"
+        return "window.lensHistory={items:\(json),imported:\(imported),total:\(total)};"
     }
 }
 
@@ -888,7 +903,8 @@ final class EndScreenLog {
     let folder:URL
     private let queue=DispatchQueue(label:"design.minime.chalklens.endscreens")
     private var last=""
-    static let limit=50_000_000
+    // About 70 KB a run (Dec 15 recordings), so about 2,800 runs a day.
+    static let limit=200_000_000
 
     init(folder:URL=EndScreenLog.location()) {self.folder=folder}
 

@@ -12,6 +12,7 @@ From a terminal:
     python3 overlay/ladder_book.py solved
     python3 overlay/ladder_book.py export > ladder.csv
     python3 overlay/ladder_book.py runs > runs.csv   (one row per rung of every run)
+    python3 overlay/ladder_book.py players > players.csv   (your picks by player and era)
 
 The book lives outside every build folder so all Lens versions share it:
 ~/Library/Application Support/Chalk Lens/ladder-book.sqlite
@@ -108,6 +109,8 @@ CREATE TABLE IF NOT EXISTS rung_odds(
 );
 CREATE INDEX IF NOT EXISTS runs_seed ON runs(seed);
 CREATE INDEX IF NOT EXISTS results_key ON card_results(key);
+CREATE INDEX IF NOT EXISTS run_rungs_key ON run_rungs(key);
+CREATE INDEX IF NOT EXISTS run_reads_key ON run_reads(key);
 """
 
 
@@ -889,6 +892,133 @@ def stats(db):
     )
 
 
+def whole(rate):
+    """A rate as the badge shows it: a whole percent, halves rounded up."""
+    return int(rate * 100 + 0.5 + 1e-9)
+
+
+def player_log(db):
+    """Your picks by player and era, hints left out, over every rung with picks
+    logged: how often the player was on a board you played, how often you picked
+    them and how those picks did, and the winners you passed over (from See who
+    won). Then every board where the top Typical badge was tied, or where a pick
+    was not among the top: which card you took, with its star, H, PPG and slot.
+
+    A pick's result comes from the pick card, See who won or what you typed; a
+    rung passed with one pick also counts as that pick clearing."""
+    played = db.execute("""SELECT rr.run, rr.round, rr.key, rr.picks, rr.outcome, rr.time, o.odds
+                           FROM run_rungs rr LEFT JOIN rung_odds o ON o.run=rr.run AND o.round=rr.round AND o.key=rr.key
+                           WHERE rr.picks!='[]' ORDER BY rr.time, rr.run, rr.round""").fetchall()
+    keys = {r['key'] for r in played}
+    runs = {r['run'] for r in played}
+    cards, results = {}, {}
+    for c in db.execute('SELECT key, token, slot, pid, era, name, ppg FROM rung_cards'):
+        if c['key'] in keys:
+            cards.setdefault(c['key'], []).append(dict(c))
+    for x in db.execute('SELECT run, key, token, result FROM card_results'):
+        if x['run'] in runs and x['key'] in keys:
+            results[x['run'], x['key'], x['token']] = x['result']
+    people, ties, below = {}, [], 0
+    with_odds = 0
+    for r in played:
+        board = sorted(cards.get(r['key'], []), key=lambda c: c['slot'] or 0)
+        picks = [t for t in json.loads(r['picks']) if any(c['token'] == t for c in board)]
+        if not board or not picks:
+            continue
+        for c in board:
+            who = people.setdefault((c['pid'], c['era']), dict(
+                pid=c['pid'], era=c['era'], name=c['name'], boards=0, picked=0, passed=0, failed=0, open=0,
+                skipped=0, skipped_cleared=0, skipped_missed=0, typical_sum=0.0, typical_n=0))
+            who['name'] = c['name']
+            who['boards'] += 1
+            said = results.get((r['run'], r['key'], c['token']))
+            if c['token'] in picks:
+                who['picked'] += 1
+                if said is None and r['outcome'] == 'passed':
+                    said = 'cleared'
+                if said is None and r['outcome'] == 'lost' and len(picks) == 1:
+                    said = 'missed'
+                who['passed' if said == 'cleared' else 'failed' if said == 'missed' else 'open'] += 1
+            else:
+                who['skipped'] += 1
+                if said == 'cleared':
+                    who['skipped_cleared'] += 1
+                elif said == 'missed':
+                    who['skipped_missed'] += 1
+        shown = json.loads(r['odds'])['cards'] if r['odds'] else {}
+        rated = {c['token']: shown[c['token']] for c in board if (shown.get(c['token']) or {}).get('typical') is not None}
+        for t in picks:
+            if t in rated:
+                c = next(c for c in board if c['token'] == t)
+                who = people[c['pid'], c['era']]
+                who['typical_sum'] += rated[t]['typical']
+                who['typical_n'] += 1
+        if len(rated) < len(board):
+            continue  # ties need every card's badge
+        with_odds += 1
+        need = len(picks)
+        badge = {t: whole(v['typical']) for t, v in rated.items()}
+        cut = sorted(badge.values(), reverse=True)[need - 1]
+        sure = [t for t in badge if badge[t] > cut]
+        level = [t for t in badge if badge[t] == cut]
+        low = [t for t in picks if badge[t] < cut]
+        below += len(low)
+        tied = len(level) > need - len(sure)
+        if not tied and not low:
+            continue
+        def card(t):
+            c = next(c for c in board if c['token'] == t)
+            v = rated[t]
+            return dict(name=c['name'], era=c['era'], slot=c['slot'], ppg=c['ppg'], typical=badge[t],
+                        h=None if v.get('h') is None else round(v['h'] * 100, 1), star=v.get('mark') == 'top',
+                        picked=t in picks, result=results.get((r['run'], r['key'], t)))
+        ties.append(dict(run=r['run'], round=r['round'], time=r['time'], need=need, tied=tied, top=cut,
+                         cards=[card(t) for t in sorted(set(level) | set(sure) | set(low), key=lambda t: -badge[t])]))
+    # How the ties were broken: by the star (highest H on the tie), PPG or slot.
+    broke = dict(boards=0, star=0, star_shown=0, higher_h=0, h_differs=0, higher_ppg=0, ppg_differs=0, left=0, passed=0, failed=0)
+    for e in ties:
+        if not e['tied']:
+            continue
+        level = [c for c in e['cards'] if c['typical'] == e['top']]
+        took = [c for c in level if c['picked']]
+        left = [c for c in level if not c['picked']]
+        if not took or not left:
+            continue
+        broke['boards'] += 1
+        if any(c['star'] for c in level):
+            broke['star_shown'] += 1
+            broke['star'] += any(c['star'] for c in took)
+        best = lambda f: max((f(c) for c in left if f(c) is not None), default=None)
+        mine = lambda f: min((f(c) for c in took if f(c) is not None), default=None)
+        for name, f in (('h', lambda c: c['h']), ('ppg', lambda c: c['ppg'])):
+            a, b = mine(f), best(f)
+            if a is not None and b is not None and a != b:
+                broke[name + '_differs'] += 1
+                broke['higher_' + name] += a > b
+        broke['left'] += min(c['slot'] or 99 for c in took) < min(c['slot'] or 99 for c in left)
+        broke['passed'] += all(c['result'] == 'cleared' for c in took)
+        broke['failed'] += any(c['result'] == 'missed' for c in took)
+    rows = []
+    for who in people.values():
+        n = who.pop('typical_n')
+        total = who.pop('typical_sum')
+        who['typical'] = round(100 * total / n, 1) if n else None
+        rows.append(who)
+    rows.sort(key=lambda w: (-w['picked'], -w['boards'], w['name']))
+    return dict(players=rows, ties=ties[-200:], tie_breaks=broke, below_top=below, rungs=len(played), rungs_with_odds=with_odds)
+
+
+def export_players(db, out):
+    w = csv.writer(out)
+    w.writerow(['name', 'era', 'pid', 'boards', 'picked', 'passed', 'failed', 'open', 'pass_rate', 'avg_typical_when_picked',
+                'skipped', 'skipped_cleared', 'skipped_missed'])
+    for p in player_log(db)['players']:
+        done = p['passed'] + p['failed']
+        w.writerow([p['name'], '%d-%02d' % (p['era'], (p['era'] + 4) % 100), p['pid'], p['boards'], p['picked'], p['passed'], p['failed'],
+                    p['open'], '' if not done else round(p['passed'] / done, 3), '' if p['typical'] is None else p['typical'],
+                    p['skipped'], p['skipped_cleared'], p['skipped_missed']])
+
+
 def handle(command, path=None):
     db = connect(path)
     try:
@@ -900,6 +1030,8 @@ def handle(command, path=None):
             return recent(db)
         if op == 'stats':
             return stats(db)
+        if op == 'players':
+            return player_log(db)
         write = dict(sight=sight, record=record, link=link, doubt=doubt, screen=screen, ended=ended, odds=odds).get(op)
         if not write:
             raise BookError('Unknown command.')
@@ -968,6 +1100,8 @@ def main(argv):
                 export(db, sys.stdout)
             elif argv[1] == 'runs':
                 export_runs(db, sys.stdout)
+            elif argv[1] == 'players':
+                export_players(db, sys.stdout)
             elif argv[1] == 'solved':
                 for r in db.execute('SELECT key, round, line, seen FROM rungs ORDER BY round, first_seen'):
                     names = solved_names(db, r['key'])

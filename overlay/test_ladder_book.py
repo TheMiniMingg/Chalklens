@@ -887,6 +887,46 @@ class GameScreensTest(unittest.TestCase):
         self.call(op='sight', board=fixed, run=dict(id='A'))
         self.assertEqual(self.rows('SELECT COUNT(*) n FROM rung_odds')[0]['n'], 0)
 
+    def test_the_player_log_counts_picks_by_player_and_era(self):
+        # Two runs on the same two boards (R2 uses other players). Run A passes R1
+        # and loses R2 on a tie it broke against the star; run B loses R1.
+        def odds(rnd, shift, typical, h, star=None):
+            return dict(cards={token(i, shift): dict(typical=typical.get(i, 0.4), h=h.get(i, 0.45), mark='top' if i == star else '')
+                               for i in range(10)}, metric='Typical', both=None)
+        for run in ('A', 'B'):
+            self.play(run, 1)
+            self.call(op='odds', board=board(1, 17.5), run=dict(id=run), odds=odds(1, 0, {2: 0.7, 3: 0.6}, {}, 2))
+        self.call(op='screen', board=board(1, 17.5), run=dict(id='A'), picks=[token(2), token(3)],
+                  results={token(2): dict(result='cleared', points=26), token(3): dict(result='cleared', points=24)})
+        self.call(op='sight', board=board(2, 18.5, 100), run=dict(id='A'))
+        self.call(op='odds', board=board(2, 18.5, 100), run=dict(id='A'),
+                  odds=odds(2, 100, {4: 0.672, 5: 0.668}, {4: 0.6, 5: 0.75}, 5))
+        self.call(op='screen', board=board(2, 18.5, 100), run=dict(id='A'), picks=[token(4, 100)],
+                  results={token(4, 100): dict(result='missed', points=12), token(5, 100): dict(result='cleared', points=25)})
+        self.call(op='screen', board=board(1, 17.5), run=dict(id='B'), picks=[token(2), token(9)],
+                  results={token(2): dict(result='missed', points=11)})
+        log = self.call(op='players')
+        who = {p['pid']: p for p in log['players']}  # the R2 board's players have pid + 100
+        bron = who[203]
+        self.assertEqual((bron['name'], bron['era'], bron['boards'], bron['picked'], bron['passed'], bron['failed'], bron['typical']),
+                         ('LeBron James', 2020, 2, 2, 1, 1, 70.0))
+        self.assertEqual((who[210]['picked'], who[210]['open']), (1, 1))  # R1 lost with two picks: P10's result unknown
+        self.assertEqual((who[204]['boards'], who[204]['picked'], who[204]['passed'], who[204]['skipped']), (2, 1, 1, 1))
+        self.assertEqual(log['players'][0]['pid'], 203)
+        self.assertEqual((who[305]['picked'], who[305]['failed'], who[305]['skipped']), (1, 1, 0))
+        self.assertEqual((who[306]['skipped'], who[306]['skipped_cleared']), (1, 1))
+        # 67.2% and 66.8% both show 67% on the badge: a tie. You took P5 (left, lower PPG) over the starred P6.
+        self.assertEqual(log['tie_breaks'], dict(boards=1, star=0, star_shown=1, higher_h=0, h_differs=1, higher_ppg=0,
+                                                 ppg_differs=1, left=1, passed=0, failed=1))
+        # Run B's second R1 pick (P10, 40%) was below the top two badges.
+        self.assertEqual(log['below_top'], 1)
+        self.assertEqual((log['rungs'], log['rungs_with_odds']), (3, 3))
+        out = subprocess.run([sys.executable, '-I', os.path.join(os.path.dirname(book.__file__), 'ladder_book.py'), 'players'],
+                             capture_output=True, text=True, env=dict(os.environ, CHALK_LADDER_BOOK=self.path))
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertTrue(out.stdout.startswith('name,era,pid,boards,picked,passed,failed'))
+        self.assertIn('LeBron James,2020-24,203,2,2,1,1,0', out.stdout)
+
     def test_screen_results_move_with_a_joined_run(self):
         self.play('A', 1)
         self.call(op='sight', board=board(2, 18.5, 100), run=dict(id='B'))

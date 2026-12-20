@@ -7,6 +7,8 @@
 * **How each run ended is saved in the book:** lost in round N, or cashed out after N rounds with the payout.
 * **A misread payout never turns a loss into a cash-out.** A GAME OVER pays nothing, so a paid amount read once under it (Vision misreading the $0) counts only if a second frame agrees, and the $0 before it counts instead. The book also refuses a cash-out when the next round was already played (a pick card, See who won or a typed result).
 * **Both R1 picks from the ladder.** When only one R1 pick card was read, the Game Over ladder fills in the other.
+* **Picks by player.** In Runs: every player and 5-year era you picked, hints left out, with times picked, passed and failed, players you passed over who cleared, and how you broke ties at the top badge. `ladder_book.py players` exports it.
+* **Built for 10,000 runs.** The book stays quick at 10,000 runs (two missing indexes added; nothing stored changes). History opens with the newest 1,500 boards and keeps every board on disk. The end-screen log allows 200 MB a day.
 * **The odds shown are saved with each board:** Typical, H, W, Est, matched games, the star and the R1 both-clear chance.
 * **End-screen log.** Every result and end screen Lens reads goes to a daily log beside the book, to check a missed end screen afterwards.
 * **Database window.** It could stay on "Opening local database…". It now opens the packaged page by its real file address, and tries again on the next click after a failure.

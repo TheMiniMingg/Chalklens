@@ -6,7 +6,7 @@ const L=require('./ladder.cjs'),clock=require('./check-clock.cjs');
 const read=name=>fs.readFileSync(__dirname+'/'+name,'utf8');
 // A Runs button's visible words: its text plus the W/L span.
 const words=e=>e.innerHTML.replace(/<[^>]*>/g,'');
-function panel(values=new Map()){
+function panel(values=new Map(),history=null){
   const elements={},messages=[],classes=new Set(),writes=[];
   const el=id=>elements[id]??={
     id,textContent:'',innerHTML:'',disabled:false,checked:false,lastChild:{},value:'',
@@ -21,7 +21,7 @@ function panel(values=new Map()){
   const localStorage={get length(){return values.size},key:i=>[...values.keys()][i],getItem:k=>values.get(k),
     setItem(k,v){values.set(k,v);writes.push(k);},removeItem(k){values.delete(k);writes.push(k);}};
   const window={webkit:{messageHandlers:{lens:{postMessage:m=>messages.push(structuredClone(m))}}},
-    localStorage,addEventListener(){}};
+    localStorage,addEventListener(){},...(history?{lensHistory:history}:{})};
   el('sample').value='rs';
   el('data').textContent=JSON.stringify({roster:[{name:'Test Alpha',id:1,era:2020,
     games:[['2021-02-12','AA','BB','H',13,1700,98,110,'Med','Avg','Med','RS',2021,1,1,1]]}],
@@ -211,4 +211,45 @@ test('win rate adds earlier launches, leaves open and reset rows out and asks tw
   assert.match(el('runLog').innerHTML,/Reset record…/);
   el('resetRecord').onclick();el('addRun').onclick();el('cancelRun').onclick();el('resetRecord').onclick();
   assert.equal(messages.filter(m=>m.op==='reset').length,1);
+});
+test('Picks by player shows each player and era from the ladder book, and how ties were broken',async()=>{
+  const {window:w,el}=panel();
+  w.sessionRuns(example,false,null);
+  const reply={rungs:3,rungs_with_odds:3,below_top:1,players:[
+    {pid:203,era:2020,name:'LeBron <James>',boards:2,picked:2,passed:1,failed:1,open:0,skipped:0,skipped_cleared:0,skipped_missed:0,typical:70},
+    {pid:204,era:2005,name:'Fox',boards:2,picked:0,passed:0,failed:0,open:0,skipped:2,skipped_cleared:1,skipped_missed:0,typical:null}],
+    tie_breaks:{boards:1,star:0,star_shown:1,higher_h:0,h_differs:1,higher_ppg:0,ppg_differs:1,left:1,passed:0,failed:1},
+    ties:[{round:2,tied:true,top:67,need:1,cards:[{name:'P5',era:2015,slot:5,ppg:12,typical:67,h:60,star:false,picked:true,result:'missed'},
+      {name:'P6',era:2005,slot:6,ppg:14,typical:67,h:75,star:true,picked:false,result:'cleared'}]}]};
+  let asked=0;
+  w.Book={players:()=>{asked++;return Promise.resolve(reply);}};
+  el('boardRuns').onclick();
+  el('playerLog').onclick();
+  await new Promise(r=>setImmediate(r));
+  const html=el('runLog').innerHTML;
+  assert.equal(asked,1);
+  assert.match(html,/LeBron &lt;James&gt; <small>2020–24<\/small><\/td><td>2<\/td><td>1<\/td><td>1<\/td><td>50%<\/td><td>2<\/td><td>0<\/td>/);
+  assert.doesNotMatch(html,/<td>Fox/); // never picked: counted below the table
+  assert.match(html,/1 other player was on your boards but never picked; they cleared 1 time when you passed them over/);
+  assert.match(html,/You took the starred card 0 of 1, the higher H 0 of 1, the higher PPG 0 of 1 and the card further left 1 of 1/);
+  assert.match(html,/1 pick was below the top badge/);
+  assert.match(html,/<b>P5 2015–19 · H 60 · 12 PPG · slot 5 · missed<\/b><br>P6 2005–09 ★/);
+  // Live updates while it is open leave it alone; Back returns to the runs.
+  w.sessionRuns({...example,revision:3},false,null);
+  assert.match(el('runLog').innerHTML,/Picks by player<\/b>/);
+  el('backRuns').onclick();
+  assert.match(el('runLog').innerHTML,/runs this launch/);
+  // With the book off, it says so.
+  w.Book={players:()=>Promise.resolve({error:'The ladder book is off.'})};
+  el('playerLog').onclick();
+  await new Promise(r=>setImmediate(r));
+  assert.match(el('runLog').innerHTML,/The ladder book is off\./);
+});
+test('History opened with the newest boards says how many more are saved',()=>{
+  const {el,messages}=panel(new Map(),{items:{},imported:true,total:0});
+  assert.equal(el('historyNote').hidden??true,true);
+  const many=panel(new Map(),{items:{},imported:true,total:2400});
+  assert.equal(many.el('historyNote').hidden,false);
+  assert.match(many.el('historyNote').textContent,/Showing your newest 0 of 2,400 saved boards\. Every board stays saved on this Mac/);
+  assert.equal(messages.filter(m=>m.action==='historyStore').length,0);
 });

@@ -136,6 +136,12 @@ import Foundation
         store.remove("x-1",after:"x-2") // x-2 was never written: x-1 stays
         store.remove("../r-2")
         expect(store.load().items.keys.sorted()==["r-2","x-1"],"replaced only once written: \(store.load().items.keys.sorted())")
+        // The page opens with the newest boards; the rest stay on disk.
+        Thread.sleep(forTimeInterval:0.05)
+        store.set("r-3","{}") { _ in }
+        let newest=store.load(limit:2)
+        expect(newest.total==3 && newest.items.count==2 && newest.items["r-3"] != nil,"newest two of three: \(newest.items.keys.sorted())")
+        expect(store.pageScript().contains("total:3"),"the page is told how many are saved")
         try? FileManager.default.removeItem(at:folder)
 
         print(failures==0 ? "PASS \(assertions) checks":"FAIL \(failures) of \(assertions) checks")

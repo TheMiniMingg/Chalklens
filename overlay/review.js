@@ -23,6 +23,12 @@ function historyStorage(){
   return store;
 }
 const journal=Journal.open(historyStorage);
+// Lens opens History with the newest boards only. Every board stays saved.
+if(historyFiles&&historyFiles.total>Object.keys(historyFiles.items).length){
+  $('historyNote').hidden=false;
+  $('historyNote').textContent='Showing your newest '+Object.keys(historyFiles.items).length.toLocaleString()+' of '+
+    historyFiles.total.toLocaleString()+' saved boards. Every board stays saved on this Mac in Application Support › Chalk Lens › History.';
+}
 window.historyWriteFailed=key=>{journal.fail(key);storageStatus();};
 const sampleRules={
   rs:'Regular-season games of 5+ minutes, the ones the cards average.',
