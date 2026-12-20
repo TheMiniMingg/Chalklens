@@ -60,7 +60,7 @@ function scene(state, { drawHints = false } = {}) {
   const marks = state.marks || [];
   const emphasize = state.emphasize !== false;
   const tip = state.tip && marks.length && marks.every(m => m.line === state.tip.line)
-    ? { title: state.tip.title, detail: state.tip.detail } : null;
+    ? { title: state.tip.title, detail: state.tip.detail, quiet: state.tip.quiet === true } : null;
   return {
     badges: marks.map(m => badge(m, state.best || null, emphasize)),
     // Drawn only while there are no marks, on the top edge.

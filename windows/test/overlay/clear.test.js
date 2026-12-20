@@ -16,7 +16,8 @@ const frames = require('./mac/badge-cases.json');
 const scored = require('./fixtures/badge-marks.json').cases;
 
 const SIZES = [[200, 378], [288, 545], [320, 606], [390, 738], [576, 1090]];
-const TIPS = [['Cash out $6.25', 'Best 47% · needs 61%+'], ['Cash out $250', 'Best 22% · needs 70%+']];
+// BadgeRender.swift cashTips at fada535 (build 30): the quiet "Under the need" too.
+const TIPS = [['Cash out $6.25', 'Best 47% · needs 62%+'], ['Cash out $250', 'Best 22% · needs 70%+'], ['Under the need', 'Best 59% · needs 62%+']];
 const NUMBER = /^[0-9]{1,2}(?:[.,][0-9])?(?: ?pts?)?$/;
 
 // CGRect.intersects: overlapping area, touching edges don't count.
@@ -104,9 +105,10 @@ test('cashTips: the tip hides the whole next payout and nothing else, off the pi
       const area = px(found.area, W, H), cover = px(found.cover, W, H);
       const slot = { x: px(make, W, H).x + px(make, W, H).w / 2 - number.h * H / 2, y: number.y * H, w: number.h * H, h: number.h * H };
       for (const [title, detail] of TIPS) {
-        const tip = { title, detail, round: 8, line: v.marks[0].line };
+        const quiet = title === 'Under the need';
+        const tip = { title, detail, round: 8, line: v.marks[0].line, quiet };
         const scene = P.scene({ marks: v.marks, best, tip, spot: found });
-        assert.deepEqual(scene.tip, { title, detail });
+        assert.deepEqual(scene.tip, { title, detail, quiet });
         const layout = L.tipLayout(scene.tip, scene.spot, W, H, measure);
         assert.ok(layout, `${v.name} ${W} no room`);
         const r = layout.rect, words = layout.lines.map(l => l.text), fonts = layout.lines.map(l => l.font.size);

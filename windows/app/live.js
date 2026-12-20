@@ -302,7 +302,7 @@ class LiveSession extends EventEmitter {
     const { overlay } = this.d;
     const title = body && body.title;
     if (typeof title !== 'string' || !title) return overlay.cashTip(null);
-    const tip = { title, detail: body.detail, round: body.round, line: body.line };
+    const tip = { title, detail: body.detail, round: body.round, line: body.line, quiet: body.quiet === true };
     if (this.stopped || !this.status || !this.exposed || body.generation !== this.generation ||
         tip.round !== this.frameRound || V.cashTip(tip)) return overlay.cashTip(null);
     overlay.cashTip(tip);
