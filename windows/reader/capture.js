@@ -57,6 +57,7 @@ function capture(source, callbacks = {}, opts = {}) {
   const hwnd = source.hwnd;
   let stamp = 0, stopped = false, started = false, port = null, placeTimer = null, startTimer = null;
   let lastPlace = '', goneSince = null;
+  const placeMs = opts.placeMs || PLACE_MS, goneMs = opts.goneMs || GONE_MS;
 
   const win = new BrowserWindow({
     show: false, width: 320, height: 240, skipTaskbar: true, focusable: false, title: 'Chalk Lens capture',
@@ -95,7 +96,7 @@ function capture(source, callbacks = {}, opts = {}) {
     const windowRect = native.windowRect(hwnd), clientRect = native.clientRect ? native.clientRect(hwnd) : null;
     if (!windowRect) {
       goneSince = goneSince || Date.now();
-      if (Date.now() - goneSince >= GONE_MS) end(new Error('the mirror window closed'));
+      if (Date.now() - goneSince >= goneMs) end(new Error('the mirror window closed'));
       return;
     }
     goneSince = null;
@@ -150,7 +151,7 @@ function capture(source, callbacks = {}, opts = {}) {
     port.start();
     wc.postMessage('lens-capture-port', null, [channel.port2]);
     place();
-    placeTimer = setInterval(place, PLACE_MS);
+    placeTimer = setInterval(place, placeMs);
     startTimer = setTimeout(() => { if (!started) end(new Error('the mirror window did not start sharing')); }, START_MS);
     try {
       // userGesture: getDisplayMedia needs a user activation in Chromium; this
