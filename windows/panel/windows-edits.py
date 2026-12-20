@@ -32,8 +32,6 @@ s = put(s, '<body class="compact">', '<body class="compact windows">')
 # Recording features and Mac-only controls: kept in the page (the scripts reach
 # them by id) but never shown on Windows.
 off = {
- '<button class="link" id="database" title="Browse the database (⌘D)">Database</button>':
-   '<button class="link win-off" id="database" title="Browse the database (Ctrl+D)" hidden>Database</button>',
  '<button class="primary" id="area">Capture area <span>⌘R</span></button>':
    '<button class="primary win-off" id="area" hidden>Capture area</button>',
  '<button class="runCount" id="liveRuns" disabled>Runs 0</button>':
@@ -42,8 +40,6 @@ off = {
    '<button class="link" id="preview" hidden>Preview</button>',
  '<button id="liveRecordMenu" class="menuItem" role="menuitem" title="Log your picks for this board in the ladder book">Record picks…</button>':
    '<button id="liveRecordMenu" class="menuItem win-off" role="menuitem" hidden>Record picks…</button>',
- '<button id="liveDatabase" class="menuItem" role="menuitem" title="Browse the database in its own window (⌘D). Live keeps running.">Database</button>':
-   '<button id="liveDatabase" class="menuItem win-off" role="menuitem" title="Browse the database in its own window (Ctrl+D). Live keeps running." hidden>Database</button>',
  '<div id="liveBook" class="bookBanner" role="status" hidden></div>':
    '<div id="liveBook" class="bookBanner win-off" role="status" hidden></div>',
  '<div id="liveReal" class="needs realOdds" hidden></div>':
@@ -68,10 +64,16 @@ off = {
 }
 for a, b in off.items():
     s = put(s, a, b)
+# The Database window (app/database.js) shows the friends' copy of the page
+# (scripts/strip_database.py): no saved rounds, so the button stays.
+s = put(s, '<button class="link" id="database" title="Browse the database (⌘D)">Database</button>',
+        '<button class="link" id="database" title="Browse the database (Ctrl+D)">Database</button>')
+s = put(s, '<button id="liveDatabase" class="menuItem" role="menuitem" title="Browse the database in its own window (⌘D). Live keeps running.">Database</button>',
+        '<button id="liveDatabase" class="menuItem" role="menuitem" title="Browse the database in its own window (Ctrl+D). Live keeps running.">Database</button>')
 s = put(s, '<p id="summary" role="status">Capture one area for a snapshot or use the live overlay for changing cards.</p>',
         '<p id="summary" role="status">Paste or open a screenshot for a snapshot, or use the live overlay on your phone’s mirror window.</p>')
 s = put(s, 'aria-label="More: stop, hide, reset, record, review, database, payouts, text size, list options, how it works"',
-        'aria-label="More: stop, hide, reset, review, payouts, text size, list options, how it works"')
+        'aria-label="More: stop, hide, reset, review, database, payouts, text size, list options, how it works"')
 s = put(s, '<button id="textSmaller" aria-label="Smaller text (⌘−)" title="Smaller (⌘−)">A−</button>',
         '<button id="textSmaller" aria-label="Smaller text (Ctrl+−)" title="Smaller (Ctrl+−)">A−</button>')
 s = put(s, '<button id="textBigger" aria-label="Bigger text (⌘+)" title="Bigger (⌘+)">A+</button>',

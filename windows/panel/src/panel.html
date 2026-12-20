@@ -11,7 +11,7 @@
   <div class="top">      <div class="brand"><svg viewBox="0 0 32 32" width="27" height="27" aria-hidden="true"><rect width="32" height="32" rx="9" fill="currentColor"/><path d="M15 7 5 16l10 9V7Zm11 0-10 9 10 9V7Z" fill="#13241a"/></svg>
         <strong>Chalk Lens</strong></div>
 
-    <span class="flex"></span><button class="link win-off" id="database" title="Browse the database (Ctrl+D)" hidden>Database</button>
+    <span class="flex"></span><button class="link" id="database" title="Browse the database (Ctrl+D)">Database</button>
     <button class="link" id="dashboard">Open board</button>
   </div>
   <p id="summary" role="status">Paste or open a screenshot for a snapshot, or use the live overlay on your phone’s mirror window.</p>
@@ -31,7 +31,7 @@
          while a frame is cleared. -->
     <div class="liveTop" id="liveTop">
       <b id="liveMove" class="roundPill"></b><span id="liveTitle" class="flex"></span>
-      <button class="chip more" id="liveMore" aria-expanded="false" aria-controls="liveMenu" aria-label="More: stop, hide, reset, review, payouts, text size, list options, how it works">⋯</button>
+      <button class="chip more" id="liveMore" aria-expanded="false" aria-controls="liveMenu" aria-label="More: stop, hide, reset, review, database, payouts, text size, list options, how it works">⋯</button>
     </div>
     <div class="liveMenu" id="liveMenu" role="menu" hidden>
       <button id="liveStop" class="menuItem" role="menuitem">Stop overlay</button>
@@ -40,7 +40,7 @@
       <button id="liveRecordMenu" class="menuItem win-off" role="menuitem" hidden>Record picks…</button>
       <hr>
       <button id="reviewLive" class="menuItem" role="menuitem">Review cards (stops live)</button>
-      <button id="liveDatabase" class="menuItem win-off" role="menuitem" title="Browse the database in its own window (Ctrl+D). Live keeps running." hidden>Database</button>
+      <button id="liveDatabase" class="menuItem" role="menuitem" title="Browse the database in its own window (Ctrl+D). Live keeps running.">Database</button>
       <label class="menuItem">Payouts <select id="livePlan" aria-label="Gross payout schedule"><option value="guide">Game guide</option><option value="other">Unknown</option></select></label>
       <div class="menuItem textSize" role="group" aria-label="Text size">Text size
         <button id="textSmaller" aria-label="Smaller text (Ctrl+−)" title="Smaller (Ctrl+−)">A−</button><span id="textSize">110%</span><button id="textBigger" aria-label="Bigger text (Ctrl++)" title="Bigger (Ctrl++)">A+</button>

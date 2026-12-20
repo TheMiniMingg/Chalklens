@@ -23,7 +23,7 @@ const havePage = fs.existsSync(PAGE) && fs.existsSync(path.join(DATA, 'league.zi
 const read = f => fs.readFileSync(path.join(SRC, f), 'utf8');
 
 // Shown on Windows: nothing that records, and no Mac-only control.
-const OFF = ['database', 'area', 'liveRuns', 'liveRecordMenu', 'liveDatabase', 'liveBook', 'liveReal', 'viewMine', 'viewReal',
+const OFF = ['area', 'liveRuns', 'liveRecordMenu', 'liveBook', 'liveReal', 'viewMine', 'viewReal',
   'homeRuns', 'homeHistory', 'access', 'pastView', 'boardRuns', 'scan', 'past', 'boardBook'];
 
 test('windows-edits.py is the only change to the Mac panel files', { skip: (!haveCommit && 'needs the Mac commit in git') || (!havePython && 'needs python3') }, () => {
@@ -46,6 +46,12 @@ test('recording features and Mac-only controls are hidden', () => {
     assert.match(tag[0], /\shidden[\s>]/, id);
   }
   assert.match(read('panel.css'), /\.win-off\{display:none!important\}/);
+  // The Database window shows the friends' copy (no saved rounds), so it stays.
+  for (const id of ['database', 'liveDatabase']) {
+    const tag = html.match(new RegExp(`<[^>]*id="${id}"[^>]*>`))[0];
+    assert.doesNotMatch(tag, /\bwin-off\b|\shidden[\s>]/, id);
+    assert.match(tag, /\(Ctrl\+D\)/, id);
+  }
   assert.doesNotMatch(html, /%%(runs|book)\.js%%/);
   const js = read('panel.js');
   assert.match(js, /view\.mine=false;view\.real=false;/);
@@ -126,6 +132,13 @@ test('the live panel in Chrome: cards, no recording controls, Windows keys', { s
     }
     const visible = await win.page.evaluate(ids => ids.filter(id => { const e = document.getElementById(id); return e && e.getClientRects().length > 0; }), OFF);
     assert.deepEqual(visible, []);
+    // The live menu's Database item asks for the Database window; live keeps running.
+    const before = (await win.posts()).length;
+    await win.page.evaluate(() => document.getElementById('liveMore').click());
+    assert.ok(await win.page.evaluate(() => document.getElementById('liveDatabase').getClientRects().length > 0));
+    await win.page.evaluate(() => document.getElementById('liveDatabase').click());
+    assert.deepEqual((await win.posts()).slice(before).filter(p => p.action === 'database'), [{ action: 'database' }]);
+    assert.equal(await win.page.evaluate(() => document.getElementById('liveMenu').hidden), true);
     // Ctrl+plus and Ctrl+0: the panel's text size (Ctrl, not ⌘, on Windows).
     await win.page.keyboard.press('Control+Equal');
     assert.equal(await win.page.evaluate(() => document.getElementById('textSize').textContent), '120%');
