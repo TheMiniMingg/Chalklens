@@ -34,12 +34,12 @@ if(process.argv.includes('--app')){
 if(process.argv.includes('--app')){
   const contents=path.join(build,'ChalkLens.app/Contents');
   assert.equal(read(contents,'Info.plist'),read(__dirname,'Info.plist'));
-  assert.match(read(contents,'Info.plist'),/CFBundleShortVersionString<\/key><string>1\.14\.3</);
-  assert.match(read(contents,'Info.plist'),/CFBundleVersion<\/key><string>28</);
+  assert.match(read(contents,'Info.plist'),/CFBundleShortVersionString<\/key><string>1\.14\.4</);
+  assert.match(read(contents,'Info.plist'),/CFBundleVersion<\/key><string>29</);
   assert.equal(data.candidates.length,3935);
   for(let page=1;page<=5;page++)for(const ext of ['json','png']){
     assert(fs.readFileSync(path.join(contents,'Resources','Preview-'+page+'.'+ext))
       .equals(fs.readFileSync(path.join(build,'test-pages','page-'+page+'.'+ext))));
   }
-  console.log('1.14.3 build 28, 3935 candidates and all 5 preview pairs match');
+  console.log('1.14.4 build 29, 3935 candidates and all 5 preview pairs match');
 }
