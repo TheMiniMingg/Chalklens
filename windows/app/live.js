@@ -10,13 +10,23 @@
 //   capture(source, callbacks) -> {stamp, current(boxes, token), setClock(boxes, token), stop()}
 //   (current: the read's token is the newest, or every newer frame changed
 //   only inside the clock that read found; without it, only the newest counts)
-// events (on): 'status' (text), 'ended' (reason|null)
+// events (on): 'status' (text), 'ended' (reason|null), 'slow' (bool, median ms)
 const { EventEmitter } = require('node:events');
 const V = require('../shared/contracts');
 
 const MAX_GAP_MS = 15_000; // Frames.maxGap
 const DEBOUNCE_MS = 75;
 const HINT_ALL = 'Show names, years and all hints';
+// A slow PC (Windows only). A read counts only if the board stayed still while
+// it ran, and boards are rarely still for long: at 1-2 s reads every board of
+// the Dec 15 recordings got badges, at 3.5 s 7 of 31 (PC reader audit S1). So
+// once the median of the last reads passes 2.5 s, the waiting line says why
+// badges are slow to come; it goes back under 2 s. Never while cards show.
+const SLOW_MS = 2500, FAST_MS = 2000, READ_SAMPLES = 7, MIN_SAMPLES = 3;
+const WAITING = 'Connected · Waiting for cards';
+// Still "Waiting" (the panel pauses its list on it), not the calm grey of the
+// usual wait (panel.js sessionControls).
+const SLOW_WAITING = 'Connected · This PC reads slowly · Waiting for a still screen';
 const fmt = n => String(Number(n)); // Swift "%g" for the lines the game prints (16.5, 20)
 
 class LiveSession extends EventEmitter {
@@ -45,6 +55,9 @@ class LiveSession extends EventEmitter {
     this.placed = null;
     this.placementWarning = null;
     this.hasMarks = false;
+    this.readTimes = []; // ms of the last plain reads (not the larger re-read)
+    this.slow = false;
+    this.asked = null;   // the status before the slow-PC wording
   }
 
   // ---- lifecycle ----------------------------------------------------------
@@ -178,7 +191,7 @@ class LiveSession extends EventEmitter {
     }
     if (!this.waitingForCards) {
       this.waitingForCards = true;
-      this.report('Connected · Waiting for cards');
+      this.report(WAITING);
     }
     if (!this.working) this.work();
   }
@@ -219,7 +232,9 @@ class LiveSession extends EventEmitter {
     try {
       this.watch('Reading the cards timed out. Try again or open a screenshot in Open board.');
       const opts = this.d.readScale ? { scale: this.d.readScale } : undefined;
+      const started = this.now();
       const boxes = await ocr.read(frame.image, opts);
+      this.timed(this.now() - started);
       if (!current()) return;
       if (!fresh(boxes)) return;
       this.cap.setClock(boxes, token);
@@ -332,10 +347,29 @@ class LiveSession extends EventEmitter {
 
   // ---- status ---------------------------------------------------------------
   report(text) {
-    if (text === this.status) return;
-    this.status = text;
-    this.d.host.call('overlayStatus', text);
-    this.emit('status', text);
+    this.asked = text;
+    const shown = this.slow && text === WAITING ? SLOW_WAITING : text;
+    if (shown === this.status) return;
+    this.status = shown;
+    this.d.host.call('overlayStatus', shown);
+    this.emit('status', shown);
+  }
+
+  now() { return this.t.now ? this.t.now() : Date.now(); }
+
+  // Median of the last plain reads; says so on the waiting line when slow.
+  timed(ms) {
+    if (!(ms >= 0)) return;
+    this.readTimes.push(ms);
+    if (this.readTimes.length > READ_SAMPLES) this.readTimes.shift();
+    if (this.readTimes.length < MIN_SAMPLES) return;
+    const sorted = [...this.readTimes].sort((a, b) => a - b);
+    const median = sorted[Math.floor(sorted.length / 2)];
+    const slow = this.slow ? median >= FAST_MS : median > SLOW_MS;
+    if (slow === this.slow) return;
+    this.slow = slow;
+    this.emit('slow', slow, median);
+    if (this.asked === WAITING && !this.stopped) this.report(WAITING);
   }
 
   watch(reason, seconds = 15) {
