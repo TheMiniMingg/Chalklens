@@ -99,8 +99,13 @@ import Foundation
         expect(runs.unsettled && runs.lastEnd?.serial==4,"untitled paid waits")
         runs.settle(after:runs.readingsSeen)
         expect(runs.lastEnd==SessionRuns.End(screen:5,won:3,cashed:false,payout:0,serial:5),"untitled $6: \(String(describing:runs.lastEnd))")
-        // All eight won pays under any title, read once.
+        // "3 OF 8" read as "8 OF 8" with a paid misread, before the run reached R8: no count.
         runs.observe(board,offer:true)
+        runs.observe(tiles("GAME OVER","8 OF 8","$6.25"),offer:false)
+        runs.settle(after:runs.readingsSeen)
+        expect(runs.lastEnd?.serial==5,"8 of 8 before R8: \(String(describing:runs.lastEnd))")
+        // All eight won pays under any title, read once, once the run reached R8.
+        for n in 1...8 {runs.observe([["t":"Round \(n)"],["t":"Line to beat 16.5"]],offer:true)}
         runs.observe(tiles("GAME OVER","8 OF 8","$500"),offer:false)
         runs.settle(after:runs.readingsSeen)
         expect(runs.lastEnd==SessionRuns.End(screen:6,won:8,cashed:true,payout:500,serial:6),"8 of 8: \(String(describing:runs.lastEnd))")

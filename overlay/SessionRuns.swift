@@ -235,8 +235,11 @@ struct SessionRuns {
             // shows), a paid amount below 8 of 8 never counts, on one frame or
             // on many: the reading before it does. Under GAME OVER it already
             // reads as the $0 (see paid). A lone $8 is doubtful anywhere else
-            // but under CASHED OUT: Vision can read $0 as $8.
-            let unpaid=end?.cashedOut != true && paid>0 && won<8
+            // but under CASHED OUT: Vision can read $0 as $8. All 8 won outside
+            // CASHED OUT counts only once this run reached R8 here: Vision can read
+            // "3 OF 8" as "8 OF 8" on the same frames as a paid misread.
+            let reached=state.mode == .tracking && (state.rows.last?.round ?? 0)>=8
+            let unpaid=end?.cashedOut != true && paid>0 && (won<8 || !reached)
             let agreed=latest?.key==key && !unpaid
             readingsSeen+=1
             let doubtful = unpaid || !agreed && end?.cashedOut != true && paid==8

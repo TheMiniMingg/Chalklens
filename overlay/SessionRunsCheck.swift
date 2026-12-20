@@ -279,6 +279,22 @@ import Foundation
         board(1)
         expect(log.state.mode == .ready && log.state.pending?.round==1 && log.state.rows[4].partial)
         print("PASS repeated R1 losses, paid misreads under GAME OVER, all 8 won and a backwards summary")
+        // "3 OF 8" read as "8 OF 8" with the $0 read as "$6.25": all 8 won counts
+        // only once the run reached R8, so the $0 before it settles the loss.
+        log=SessionRuns()
+        board(1);board(2);board(3);board(4)
+        end("8 OF 8","$6.25");log.settle()
+        expect(log.state.rows.count==1 && log.state.rows[0].outcome == .unknown && log.state.mode == .tracking)
+        glance("3OF8","$O");end("8 OF 8","$6.25");log.settle()
+        expect(log.state.rows.count==1 && log.state.rows[0].outcome == .lost && log.state.rows[0].round==4 &&
+               log.state.rows[0].won==3 && log.state.mode == .ended)
+        board(1);board(2);board(3)
+        log.observe(summary("8 OF 8","$500",header:""),offer:false);log.observe(summary("8 OF 8","$500",header:""),offer:false)
+        expect(log.state.rows.count==2 && log.state.rows[1].outcome == .unknown)
+        for n in 4...8 {board(n)}
+        log.observe(summary("8 OF 8","$500",header:""),offer:false);log.observe(summary("8 OF 8","$500",header:""),offer:false)
+        expect(log.state.rows.count==2 && log.state.rows[1].outcome == .cashed && log.state.rows[1].won==8)
+        print("PASS all 8 won outside CASHED OUT counts only after R8 was reached")
         log=SessionRuns()
         // The CASHED OUT screen: its $0 frame is no reading, then the payout counts.
         board(1);board(2);board(3);board(4)
