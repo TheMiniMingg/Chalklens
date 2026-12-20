@@ -82,32 +82,40 @@
     return true;
   }
 
-  // The changed pixels' bounding box (sameBoard's test, button band left
-  // out), in thumbnail pixels, inclusive: {x0, y0, x1, y1}, or null if none.
-  function diffBox(pixels, reference) {
-    if (!reference || pixels.length !== reference.length) return null;
-    let x0 = WIDTH, y0 = HEIGHT, x1 = -1, y1 = -1;
-    const b0 = BUTTONS[0] * WIDTH, b1 = BUTTONS[1] * WIDTH;
-    for (let i = 0; i < pixels.length; i++) {
-      if (i >= b0 && i < b1) continue;
-      const a = pixels[i], b = reference[i];
-      if ((a >= 90 || b >= 90) && Math.abs(a - b) >= 16) {
-        const x = i % WIDTH, y = (i / WIDTH) | 0;
-        if (x < x0) x0 = x;
-        if (x > x1) x1 = x;
-        if (y < y0) y0 = y;
-        if (y > y1) y1 = y;
-      }
-    }
-    return x1 < 0 ? null : { x0, y0, x1, y1 };
-  }
-  const inside = (box, r) => !!box && !!r && box.x0 >= r.x && box.x1 < r.x + r.w && box.y0 >= r.y && box.y1 < r.y + r.h;
-
   // The clock from Reader.clock (fractions of the phone screen) in thumbnail
   // pixels, with two pixels of margin (Frames.setClock).
   function clockRect(rect) {
     if (!rect) return null;
     return { x: rect.x * WIDTH - 2, y: rect.y * HEIGHT - 2, w: rect.w * WIDTH + 4, h: rect.h * HEIGHT + 4 };
+  }
+
+  // The thumbnails of the last few frames sent for reading, by token, so a
+  // read that a newer frame superseded can still count: when every frame
+  // after it differs from it only inside the clock that read found (and the
+  // button band), the board it read is still the one on screen. The Mac
+  // reads faster than the 1 s clock tick and never needs this; a Windows
+  // read can take longer than a second.
+  const KEEP = 16;
+  class History {
+    constructor(keep = KEEP) { this.keep = keep; this.items = new Map(); }
+    // epoch: the crop the thumbnail was taken from (Detector.forget starts a new one).
+    add(token, thumb, size, epoch) {
+      this.items.set(token, thumb && size ? { thumb, w: size.w, h: size.h, epoch } : null);
+      while (this.items.size > this.keep) this.items.delete(this.items.keys().next().value);
+    }
+    clear() { this.items.clear(); }
+    // True when the frame `newest` equals the frame `token` outside `rect`
+    // (Reader.clock fractions; null means no clock) and the button band.
+    clockOnly(token, newest, rect) {
+      if (token === newest) return true;
+      if (!rect || !(newest > token)) return false;
+      const a = this.items.get(token), b = this.items.get(newest);
+      const like = m => !!m && m.w === a.w && m.h === a.h && m.epoch === a.epoch;
+      if (!like(a) || !like(b)) return false;
+      // A blank or a crop change in between means the screen changed.
+      for (let t = token + 1; t < newest; t++) if (!like(this.items.get(t))) return false;
+      return sameBoard(b.thumb, a.thumb, clockRect(rect));
+    }
   }
 
   // One capture's change detector. offer() takes each frame's thumbnail and
@@ -120,22 +128,18 @@
       this.previousSize = null;
       this.previousPixel = null;
       this.clock = null;
-      // token -> where its frame changed from the one before (diffBox), or
-      // null when unknown (first frame, a gap, a resize, a blank).
-      this.changes = new Map();
+      this.history = new History();
+      this.epoch = 0;
     }
     get stamp() { return this.serial; }
-    advance(change = null) {
-      const token = ++this.serial;
-      this.changes.set(token, change);
-      if (this.changes.size > 64) this.changes.delete(this.changes.keys().next().value);
-      return token;
-    }
+    advance() { return ++this.serial; }
 
     // A frame too small to read (window creation, a transition).
     blank() {
       this.previous = null;
-      return { kind: 'blank', token: this.advance() };
+      const token = this.advance();
+      this.history.add(token, null);
+      return { kind: 'blank', token };
     }
 
     // thumb: Uint8Array(216*360) gray; size: {w, h} of the phone screen in
@@ -146,29 +150,25 @@
       this.previousPixel = at;
       const sameSize = this.previousSize && this.previousSize.w === size.w && this.previousSize.h === size.h;
       if (sameSize && sameBoard(thumb, this.previous, this.clock)) return { kind: 'same' };
-      const token = this.advance(sameSize ? diffBox(thumb, this.previous) : null);
+      const token = this.advance();
       this.previous = thumb;
       this.previousSize = { w: size.w, h: size.h };
+      this.history.add(token, thumb, size, this.epoch);
       return { kind: 'changed', token };
     }
 
-    // Frames.setClock: for the frame that is still current, as on the Mac.
-    // Windows reads take about a second, as long as the board clock takes to
-    // tick, so a read is often overtaken by a tick and its clock would never
-    // be masked. A clock from an older read is taken too when every change
-    // since that read lies inside the clock it found. Returns true if set.
+    // Frames.setClock: only for the frame that is still current, or one whose
+    // later frames changed only inside this clock (History.clockOnly).
+    // Returns whether the clock was taken.
     setClock(rect, token) {
-      if (token === this.serial) { this.clock = clockRect(rect); return true; }
-      if (!rect || !(token < this.serial) || !this.changes.has(token)) return false;
-      const masked = clockRect(rect);
-      for (let t = token + 1; t <= this.serial; t++) if (!inside(this.changes.get(t), masked)) return false;
-      this.clock = masked;
+      if (token !== this.serial && !this.history.clockOnly(token, this.serial, rect)) return false;
+      this.clock = clockRect(rect);
       return true;
     }
 
     // A crop change or a restart: the next frame is always read.
-    forget() { this.previous = null; this.previousSize = null; }
+    forget() { this.previous = null; this.previousSize = null; this.epoch++; }
   }
 
-  return { WIDTH, HEIGHT, BUTTONS, MAX_GAP_MS, gray, thumbnail, grayOf, sameBoard, diffBox, clockRect, Detector };
+  return { WIDTH, HEIGHT, BUTTONS, MAX_GAP_MS, gray, thumbnail, grayOf, sameBoard, clockRect, History, Detector };
 }));

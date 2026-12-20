@@ -73,13 +73,16 @@
       }
       this.locate(frame, now);
       const crop = this.crop;
-      const result = this.detector.offer(frame.thumb(crop), { w: crop.w, h: crop.h }, now);
+      const thumb = frame.thumb(crop);
+      const result = this.detector.offer(thumb, { w: crop.w, h: crop.h }, now);
       if (result.kind === 'blank') events.push({ type: 'blank', token: result.token });
       else if (result.kind === 'changed') {
         events.push({
           type: 'frame', token: result.token,
           image: { width: crop.w, height: crop.h, data: frame.copy(crop) },
           content: { x: crop.x, y: crop.y, w: crop.w, h: crop.h }, frameSize: { w: frame.w, h: frame.h },
+          // For the main side's copy of the change history (frames.History).
+          thumb, epoch: this.detector.epoch,
         });
       }
       return events;

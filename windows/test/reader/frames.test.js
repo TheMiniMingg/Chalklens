@@ -56,32 +56,6 @@ test('Detector: tokens, the 15 s gap, size changes, setClock only for the curren
   assert.equal(d.clock, null);
 });
 
-test('Detector: an older read\'s clock is taken only when just that clock changed since', () => {
-  const d = new F.Detector(), size = { w: 400, h: 756 };
-  const board = thumb(); for (let x = 20; x < 120; x++) set(board, x, 200, 220); // a card line
-  const tick = (base, v) => { const t = base.slice(); for (let x = 170; x < 186; x++) set(t, x, 21, v); return t; };
-  const clockAt = { x: 170 / W, y: 20 / H, w: 16 / W, h: 3 / H };
-  assert.equal(d.offer(tick(board, 200), size, 0).token, 1);   // the read of token 1 starts
-  assert.equal(d.offer(tick(board, 120), size, 1000).token, 2); // the clock ticks during it
-  assert.equal(d.offer(tick(board, 240), size, 2000).token, 3); // and again
-  assert.deepEqual(d.changes.get(2), { x0: 170, y0: 21, x1: 185, y1: 21 });
-  assert.equal(d.setClock(clockAt, 1), true);                   // token 1's clock covers both ticks
-  assert.ok(d.clock);
-  assert.deepEqual(d.offer(tick(board, 100), size, 3000), { kind: 'same' }); // further ticks masked
-  // A card change after the read: the older clock is not taken.
-  const e = new F.Detector();
-  e.offer(tick(board, 200), size, 0);
-  const scrolled = tick(board, 120); for (let x = 20; x < 120; x++) set(scrolled, x, 250, 220);
-  e.offer(scrolled, size, 1000);
-  assert.equal(e.setClock(clockAt, 1), false);
-  assert.equal(e.clock, null);
-  // A blank in between, or an older read without a clock: not taken.
-  const g = new F.Detector();
-  g.offer(tick(board, 200), size, 0); g.blank();
-  assert.equal(g.setClock(clockAt, 1), false);
-  assert.equal(g.setClock(null, 1), false);
-});
-
 test('thumbnail: bilinear at pixel centres of the rect, RGBA and BGRA alike', () => {
   const w = 432, h = 720, data = new Uint8Array(w * h * 4);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {

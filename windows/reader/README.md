@@ -74,6 +74,21 @@ silently drops a renderer message that transfers an `ArrayBuffer` to a
 `MessagePortMain`, so the frame is copied (structured clone). Only changed
 frames are sent.
 
+## Reads slower than the board clock
+
+Every board shows a countdown clock that changes once a second, and a Windows
+read takes about that long (0.9 s alone on 4 cloud cores). Under the Mac rule (a
+read counts only while its frame is the newest, and only such a read may mask
+the clock) a read is overtaken by the next tick before it can mask the clock,
+so no board would ever show. Windows keeps the thumbnails of the last 16 frames
+(`frames.History`, kept in the page and, from the thumbnails sent with each
+frame, in main): a read of frame T still counts, and may set the clock mask,
+when every newer frame equals T outside the clock that read found (and the
+button band), with no blank or crop change in between. `cap.current(boxes,
+token)` answers that for the live loop. On the two recordings' change events,
+simulated with reads of 0.95 to 1.6 s, the Mac rule shows 14 to 29 of 31-35
+boards per recording and this rule shows every board.
+
 ## Positions on a crop (thresholds)
 
 The Mac reads the Chalkboard window with its title bar (64 of 1,090 rows on
@@ -100,8 +115,9 @@ for each read; `opts.windowRect`/`clientRect` or `opts.content` set the crop.
 ## Tests
 
 - `node --test "test/**/*.test.js"` (plain Node, Linux): rules, LiveBoard,
-  change check, crop, pipeline, capture main-side glue with a fake Electron,
-  replay, PNG, model zip; the OCR worker test runs when `reader/models` exists.
+  change check, clock history, crop, pipeline, capture main-side glue with a
+  fake Electron, replay, PNG, model zip; the OCR worker test runs when
+  `reader/models` exists.
 - End to end on the cloud test desktop (`test/e2e/desktop.sh`):
   `DISPLAY=:91 LENS_NATIVE=x11 OCR=1 npx electron --no-sandbox --disable-gpu test/reader/e2e/capture-run.cjs`
   shares the "Pixel 8" window, reads changed frames, sets the clock mask and

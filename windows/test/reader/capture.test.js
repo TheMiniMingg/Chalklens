@@ -124,24 +124,36 @@ test('page messages become callbacks; stamp follows the newest token', async () 
   cap.stop();
 });
 
-test('setClock: the current frame\'s clock or none; an older read only with a clock', async () => {
+test('setClock and current: the newest frame, or an older read when only its clock changed since', async () => {
+  const F = require('../../reader/frames');
   const { cap, win } = await open();
-  page(win, { type: 'blank', token: 5 });
-  const boxes = [{ t: '0:23', x: 0.8, y: 0.05, w: 0.08, h: 0.025 }];
-  const none = [{ t: 'Round 2', x: 0.1, y: 0.1, w: 0.1, h: 0.02 }];
+  const W = F.WIDTH, H = F.HEIGHT;
+  const board = new Uint8Array(W * H); for (let x = 20; x < 120; x++) board[200 * W + x] = 220;
+  const tick = v => { const t = board.slice(); for (let x = 170; x < 186; x++) t[21 * W + x] = v; return t; };
+  const frame = (token, thumb) => page(win, { type: 'frame', token, image: { width: 4, height: 6, data: new Uint8Array(96) },
+    content: { x: 0, y: 0, w: 400, h: 756 }, frameSize: { w: 400, h: 756 }, thumb, epoch: 0 });
+  const clockBoxes = [{ t: '0:23', x: 170 / W, y: 20 / H, w: 16 / W, h: 3 / H }];
+  const none = [{ t: 'Round 2', x: 0.1, y: 0.4, w: 0.1, h: 0.02 }];
   const last = () => win.port.sent[win.port.sent.length - 1];
-  cap.setClock(boxes, 5);
-  assert.deepEqual(last(), { type: 'clock', rect: { x: 0.8, y: 0.05, w: 0.08, h: 0.025 }, token: 5 });
-  cap.setClock(none, 5);
-  assert.deepEqual(last(), { type: 'clock', rect: null, token: 5 });
-  // An older read goes to the page, which takes it only if just the clock changed since.
-  cap.setClock(boxes, 4);
-  assert.deepEqual(last(), { type: 'clock', rect: { x: 0.8, y: 0.05, w: 0.08, h: 0.025 }, token: 4 });
+  frame(1, tick(200));
+  assert.equal(cap.current(none, 1), true);
+  assert.equal(cap.setClock(clockBoxes, 1), true);
+  assert.deepEqual(last(), { type: 'clock', rect: clockBoxes[0] && { x: clockBoxes[0].x, y: clockBoxes[0].y, w: clockBoxes[0].w, h: clockBoxes[0].h }, token: 1 });
+  frame(2, tick(120)); // the clock ticked while token 1 was read
+  assert.equal(cap.current(clockBoxes, 1), true);
+  assert.equal(cap.current(none, 1), false); // that read found no clock: only the newest counts
+  assert.equal(cap.setClock(clockBoxes, 1), true);
+  assert.equal(last().token, 2); // sent for the newest frame; the page checks again
+  const scrolled = tick(120); for (let x = 20; x < 120; x++) scrolled[250 * W + x] = 220;
+  frame(3, scrolled); // a card moved: token 1's read no longer counts
+  assert.equal(cap.current(clockBoxes, 1), false);
   const before = win.port.sent.length;
-  cap.setClock(none, 4);   // an older read without a clock: nothing to mask
-  cap.setClock(boxes, 6);  // a token from the future: ignored
+  assert.equal(cap.setClock(clockBoxes, 1), false);
   assert.equal(win.port.sent.length, before);
+  assert.equal(cap.setClock(none, 3), true);
+  assert.deepEqual(last(), { type: 'clock', rect: null, token: 3 });
   cap.stop();
+  assert.equal(cap.current(none, 3), false);
 });
 
 test('ends on a page error, a failed start, or a closed mirror window; stop() ends quietly', async () => {
