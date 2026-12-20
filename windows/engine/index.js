@@ -35,6 +35,7 @@ function inProcess(dataDir) {
   };
   return {
     mode: 'in-process',
+    ready: Promise.resolve(),
     score: (boxes, round = 0) => serial(() => scorer.score(boxes, round)),
     lookup: keys => serial(() => scorer.lookup(keys)),
     leagueError: () => Promise.resolve(scorer.leagueError()?.message ?? null),
@@ -103,9 +104,17 @@ function inWorker(dataDir) {
   };
 }
 
+// An engine whose data could not load: every call, and ready, rejects with why.
+function failed(error) {
+  const no = () => { const p = Promise.reject(error); p.catch(() => {}); return p; };
+  return { mode: 'in-process', get ready() { return no(); }, score: no, lookup: no, leagueError: no, close() {} };
+}
+
 // worker: false runs everything in this thread (tests, or a host that has its own).
 function create({ dataDir = DATA, worker = true } = {}) {
-  if (!worker) return inProcess(dataDir);
+  if (!worker) {
+    try { return inProcess(dataDir); } catch (error) { return failed(error); }
+  }
   let engine;
   try {
     engine = inWorker(dataDir);

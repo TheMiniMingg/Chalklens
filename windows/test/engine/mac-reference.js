@@ -36,6 +36,7 @@ function macScorer(mac, dataDir) {
   let calls = 0;
   return {
     calls: () => calls,
+    close: () => fs.rmSync(helper, { recursive: true, force: true }),
     score(boxes, round) {
       const once = extra => JSON.parse(evaluate(JSON.stringify(boxes), JSON.stringify(extra), 'rs', round));
       let result = once([]), archive = [];
