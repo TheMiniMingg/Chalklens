@@ -36,6 +36,10 @@ import AppKit
                         precondition(starred.text.string==word && starFont.pointSize==font.pointSize && starFont.fontName==font.fontName &&
                                      starred.tag?.string==layout.tag?.string && starred.width<=CGFloat(width) && starred.height==layout.height)
                         if let glyph=starred.star {precondition(starred.text.size().width+ceil(glyph.size().width)+2+tag<=starred.width-3)}
+                        // With the orange ring of a less-sure ★, at least 3.5 points a side.
+                        if let glyph=starred.star,mark.rate != nil && mark.lessSure {
+                            precondition(starred.text.size().width+ceil(glyph.size().width)+2+tag+7<=starred.width,"ring \(over)/\(n) at \(width) pt")
+                        }
                         if width>=90 && pt<=13.25 && !solved {precondition(starred.star != nil,"no room for the star at \(width) pt")}
                         precondition(layout.star==nil)
                         checks+=1

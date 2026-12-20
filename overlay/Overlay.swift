@@ -64,6 +64,8 @@ struct Mark: Codable {
     // matched games keeps its counts, but is never the board's best or near it.
     static let leastMatches=5
     var rankedH:Int? {n>=Mark.leastMatches ? displayedH : nil}
+    // Fewer than 10 games, or all or none of them cleared: orange in the panel.
+    var lessSure:Bool {n<10 || n>0 && (over==n || over==0)}
     // The star's key, as Ladder.rank 'Typical' in the panel: the badge's whole
     // Typical, then H in tenths. Without Typical, H alone, the 1.14.0 rule.
     struct Rank: Equatable {
@@ -177,6 +179,9 @@ struct BadgeLayout {
     static func make(_ mark:Mark, space:CGFloat, size:CGFloat, color:NSColor,
                      room:CGFloat = .infinity, solved:Bool=false, star:Bool=false) -> BadgeLayout? {
         guard space >= 32 else {return nil}
+        // A less-sure ★ also gets a 2 pt orange ring (BadgeView.ring), so its
+        // glyph needs 4 more points to stay clear of it.
+        let ring:CGFloat=star && mark.rate != nil && mark.lessSure ? 4:0
         func fit(_ value:String,_ ink:NSColor,_ tag:String? = nil) -> BadgeLayout? {
             let tag=tag.map {NSAttributedString(string:$0,attributes:[.foregroundColor:dark,
                 .font:NSFont.systemFont(ofSize:9,weight:.heavy)])}
@@ -192,8 +197,8 @@ struct BadgeLayout {
                 let height=floor(min(ceil(text.size().height)+3,max(10,room)))
                 // The ★ only at the size the value fits without it: no room, no glyph.
                 let glyph=star ? NSAttributedString(string:"★",attributes:[.foregroundColor:ink,.font:font]) : nil
-                if let glyph,w+ceil(glyph.size().width)+2+edges<=space {
-                    return BadgeLayout(text:text,tag:tag,star:glyph,width:min(space,w+ceil(glyph.size().width)+2+10),height:height)
+                if let glyph,w+ceil(glyph.size().width)+2+edges+ring<=space {
+                    return BadgeLayout(text:text,tag:tag,star:glyph,width:min(space,w+ceil(glyph.size().width)+2+10+ring),height:height)
                 }
                 if w+edges<=space {
                     return BadgeLayout(text:text,tag:tag,width:min(space,w+10),height:height)
@@ -254,17 +259,13 @@ final class BadgeView: NSView {
         guard key.typical==nil,best.h-key.h<=50,key.h<=best.h else {return nil}
         return .near
     }
-    // Fewer than 10 games, or all or none of them cleared: orange in the panel.
-    static func lessSure(_ mark:Mark) -> Bool {
-        mark.n<10 || mark.n>0 && (mark.over==mark.n || mark.over==0)
-    }
     // The 2 pt ring inside a badge: teal on ◆, and orange on a ★ that is less
     // sure (its text stays near-black on yellow, so the ring carries the
     // panel's warning onto the game). A SOLVED ★ needs none.
     func ring(_ mark:Mark) -> NSColor? {
         switch outline(mark) {
         case .near?: return .systemTeal
-        case .top?: return mark.rate != nil && Self.lessSure(mark) && !isSolved(mark) ? .systemOrange : nil
+        case .top?: return mark.rate != nil && mark.lessSure && !isSolved(mark) ? .systemOrange : nil
         case nil: return nil
         }
     }
@@ -373,7 +374,7 @@ final class BadgeView: NSView {
         // Near-black on the yellow ★ (an orange ring warns, see ring); orange
         // for few games or all/none cleared, as in the panel.
         let color = mark.rate == nil ? NSColor.lightGray : top ? BadgeLayout.dark :
-            (Self.lessSure(mark) ? NSColor.systemOrange : NSColor.white)
+            (mark.lessSure ? NSColor.systemOrange : NSColor.white)
         let space = mark.right*bounds.width - mark.left*bounds.width
         let size = min(18, max(10, mark.height * bounds.height * 1.08))
         var middle=mark.y*bounds.height, room=CGFloat.infinity
