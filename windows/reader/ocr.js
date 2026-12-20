@@ -6,7 +6,7 @@
 //   const ocr = createOcr({ modelsDir });
 //   await ocr.ready;          // rejects with an Error the panel can show
 //   ocr.isReady;              // true once ready resolved
-//   await ocr.read(image);    // the reader's own zoom: 2x (reading test, "Latin 2x")
+//   await ocr.read(image);    // the reader's own zoom (see fitZoom)
 //   await ocr.read(image, { scale: 2 }); // Mac magnifiedRead: twice that zoom, size cap raised with it
 //   ocr.close();
 //
@@ -17,8 +17,16 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { Worker } = require('node:worker_threads');
 
-const ZOOM = 2;          // the reading test's best reader: frame zoomed 2x
-const MAX_SIDE = 2000;   // RapidOCR's long-side cap at that zoom
+// The reading test passed with the Mac recordings zoomed 2x: a phone screen
+// of 1,026 px read at 2,052 px. Every phone screen is zoomed to that height,
+// so the text has the size that was tested whatever the mirror window's size:
+// at 70% window size a fixed 2x read 17.1 as 7.1 twice; this zoom read every
+// PPG right (1,215 of 1,230, the rest blank, as at full size).
+const TARGET_HEIGHT = 2052;
+const ZOOM = 2;          // the zoom of a phone screen of 1,026 px (the Mac window's)
+const MIN_ZOOM = 1, MAX_ZOOM = 4;
+const MAX_SIDE = 2000;   // RapidOCR's long-side cap for the detector
+const fitZoom = height => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, TARGET_HEIGHT / height));
 const MODEL_FILES = ['ch_PP-OCRv4_det_infer.onnx', 'latin_pp-ocrv5_mobile_rec.onnx', 'ppocrv5_latin_dict.txt'];
 
 function modelPaths(modelsDir) {
@@ -33,7 +41,7 @@ function checkImage(image) {
   return null;
 }
 
-function createOcr({ modelsDir, threads, zoom = ZOOM } = {}) {
+function createOcr({ modelsDir, threads, zoom = null } = {}) {
   let worker = null, closed = false, nextId = 1;
   const pending = new Map();
   const api = { isReady: false };
@@ -86,7 +94,7 @@ function createOcr({ modelsDir, threads, zoom = ZOOM } = {}) {
     return new Promise((resolve, reject) => {
       pending.set(id, { resolve, reject });
       worker.postMessage({ id, width: image.width, height: image.height, format: image.format || 'rgba', data,
-        zoom: zoom * scale, maxSideLen: MAX_SIDE * scale }, [data.buffer]);
+        zoom: (zoom || fitZoom(image.height)) * scale, maxSideLen: MAX_SIDE * scale }, [data.buffer]);
     });
   };
 
@@ -99,4 +107,4 @@ function createOcr({ modelsDir, threads, zoom = ZOOM } = {}) {
   return api;
 }
 
-module.exports = { createOcr, ZOOM, MAX_SIDE, MODEL_FILES, modelPaths };
+module.exports = { createOcr, fitZoom, ZOOM, TARGET_HEIGHT, MAX_SIDE, MODEL_FILES, modelPaths };

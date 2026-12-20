@@ -11,7 +11,7 @@ const zlib = require('node:zlib');
 const { decodePng } = require('../../reader/png');
 const { unzipOne, FILES } = require('../../reader/fetch-models.cjs');
 const { replay } = require('../../reader/replay');
-const { createOcr, MODEL_FILES } = require('../../reader/ocr');
+const { createOcr, fitZoom, MODEL_FILES } = require('../../reader/ocr');
 
 // ---- a small PNG writer for the fixtures ---------------------------------
 const CRC = new Int32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c; });
@@ -119,6 +119,13 @@ test('replay: saved frames through the live path (crop, change check, tokens, en
     assert.deepEqual(log.ended, [null]);
     assert.ok(log.activity >= 1);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('fitZoom: every phone screen read at the tested 2,052 px height, 1x to 4x', () => {
+  assert.equal(fitZoom(1026), 2);        // the Mac window's phone screen: the reading test's 2x
+  assert.equal(fitZoom(718), 2052 / 718); // a 70% mirror window
+  assert.equal(fitZoom(300), 4);
+  assert.equal(fitZoom(2556), 1);        // a full-size iPhone screenshot
 });
 
 test('createOcr: a clear error when the models are missing', async () => {

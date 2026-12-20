@@ -41,8 +41,17 @@ on all 2,047; scored against the hand logs it matches the reading test exactly
 (line 605/605, round 605/605, names 1,230 known and 0 unknown, PPG 1,215 right,
 15 blank, 0 wrong; 202 end screens the same).
 
-`ocr.read(image)` reads at 2x. `ocr.read(image, {scale: 2})` is the Mac's
-magnified retry: twice that (4x) with the long-side cap raised to match.
+`ocr.read(image)` zooms the phone screen to 2,052 px tall (`fitZoom`, 1x to
+4x): the size the reading test passed with (the Mac window's 1,026 px phone
+area at 2x), so text keeps its tested size in any mirror window. On the board
+frames shrunk to 70% (a 403 x 718 phone screen, like the cloud test desktop's
+mirror), a fixed 2x read Jason Terry's 17.1 as 7.1 twice (PPG 1,184 right, 44
+blank, 2 wrong); the fitted zoom gave 1,215 right, 15 blank, 0 wrong, the same
+as full size. `ocr.read(image, {scale: 2})` is the Mac's magnified retry: twice
+the fitted zoom with the detector's size cap raised to match. On the one 70%
+frame where the line was missed it found the line (22.5) and all 4 cards; the
+same zoom without raising the cap, or half the zoom, did not. The retry only
+runs on a board frame with no badges (0 of 605 at full size, 1 of 605 at 70%).
 Models: `npm run fetch-models` (pinned URLs and SHA-256, never committed;
 packaging copies `reader/models` to `resources/models`).
 
