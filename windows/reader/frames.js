@@ -15,7 +15,7 @@
   const WIDTH = 216, HEIGHT = 360;
   // The fixed button bar (SUBMIT, CASH OUT) has a looping shine and holds no
   // card, line or hint. Rows 320..<360 of 360. On the Mac recordings the
-  // shine fills rows 327..<352 with the title bar, 325..<352 on the phone
+  // shine fills rows 327..<352 with the title bar, 325..<351 on the phone
   // screen alone (the crop the Windows reader uses), still inside the band.
   const BUTTONS = [320, 360];
   // A pixel buffer proves stream activity only (Frames.maxGap).
@@ -82,6 +82,27 @@
     return true;
   }
 
+  // The changed pixels' bounding box (sameBoard's test, button band left
+  // out), in thumbnail pixels, inclusive: {x0, y0, x1, y1}, or null if none.
+  function diffBox(pixels, reference) {
+    if (!reference || pixels.length !== reference.length) return null;
+    let x0 = WIDTH, y0 = HEIGHT, x1 = -1, y1 = -1;
+    const b0 = BUTTONS[0] * WIDTH, b1 = BUTTONS[1] * WIDTH;
+    for (let i = 0; i < pixels.length; i++) {
+      if (i >= b0 && i < b1) continue;
+      const a = pixels[i], b = reference[i];
+      if ((a >= 90 || b >= 90) && Math.abs(a - b) >= 16) {
+        const x = i % WIDTH, y = (i / WIDTH) | 0;
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+    }
+    return x1 < 0 ? null : { x0, y0, x1, y1 };
+  }
+  const inside = (box, r) => !!box && !!r && box.x0 >= r.x && box.x1 < r.x + r.w && box.y0 >= r.y && box.y1 < r.y + r.h;
+
   // The clock from Reader.clock (fractions of the phone screen) in thumbnail
   // pixels, with two pixels of margin (Frames.setClock).
   function clockRect(rect) {
@@ -99,9 +120,17 @@
       this.previousSize = null;
       this.previousPixel = null;
       this.clock = null;
+      // token -> where its frame changed from the one before (diffBox), or
+      // null when unknown (first frame, a gap, a resize, a blank).
+      this.changes = new Map();
     }
     get stamp() { return this.serial; }
-    advance() { return ++this.serial; }
+    advance(change = null) {
+      const token = ++this.serial;
+      this.changes.set(token, change);
+      if (this.changes.size > 64) this.changes.delete(this.changes.keys().next().value);
+      return token;
+    }
 
     // A frame too small to read (window creation, a transition).
     blank() {
@@ -117,20 +146,29 @@
       this.previousPixel = at;
       const sameSize = this.previousSize && this.previousSize.w === size.w && this.previousSize.h === size.h;
       if (sameSize && sameBoard(thumb, this.previous, this.clock)) return { kind: 'same' };
-      const token = this.advance();
+      const token = this.advance(sameSize ? diffBox(thumb, this.previous) : null);
       this.previous = thumb;
       this.previousSize = { w: size.w, h: size.h };
       return { kind: 'changed', token };
     }
 
-    // Frames.setClock: only for the frame that is still current.
+    // Frames.setClock: for the frame that is still current, as on the Mac.
+    // Windows reads take about a second, as long as the board clock takes to
+    // tick, so a read is often overtaken by a tick and its clock would never
+    // be masked. A clock from an older read is taken too when every change
+    // since that read lies inside the clock it found. Returns true if set.
     setClock(rect, token) {
-      if (token === this.serial) this.clock = clockRect(rect);
+      if (token === this.serial) { this.clock = clockRect(rect); return true; }
+      if (!rect || !(token < this.serial) || !this.changes.has(token)) return false;
+      const masked = clockRect(rect);
+      for (let t = token + 1; t <= this.serial; t++) if (!inside(this.changes.get(t), masked)) return false;
+      this.clock = masked;
+      return true;
     }
 
     // A crop change or a restart: the next frame is always read.
     forget() { this.previous = null; this.previousSize = null; }
   }
 
-  return { WIDTH, HEIGHT, BUTTONS, MAX_GAP_MS, gray, thumbnail, grayOf, sameBoard, clockRect, Detector };
+  return { WIDTH, HEIGHT, BUTTONS, MAX_GAP_MS, gray, thumbnail, grayOf, sameBoard, diffBox, clockRect, Detector };
 }));

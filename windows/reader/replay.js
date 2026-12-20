@@ -118,10 +118,13 @@ function replay(source, callbacks = {}, opts = {}) {
 
   return {
     get stamp() { return pipeline.stamp; },
+    // As capture.setClock: the current frame's clock (or none), or an older
+    // read's clock when only that clock changed since (frames.js Detector).
     setClock(boxes, token) {
-      if (stopped || token !== pipeline.stamp) return;
+      if (stopped) return false;
       const match = rules.clock(boxes);
-      pipeline.setClock(match ? match.rect : null, token);
+      if (token !== pipeline.stamp && !match) return false;
+      return pipeline.setClock(match ? match.rect : null, token);
     },
     stop() { stopped = true; },
     done,

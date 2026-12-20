@@ -37,7 +37,7 @@
       this.placeDirty = true;
     }
 
-    setClock(rect, token) { this.detector.setClock(rect, token); }
+    setClock(rect, token) { return this.detector.setClock(rect, token); }
 
     // A fixed crop (tests, or a replay of frames that are already the phone screen).
     fix(rect) { this.fixed = rect ? { x: rect.x, y: rect.y, w: rect.w, h: rect.h } : null; }

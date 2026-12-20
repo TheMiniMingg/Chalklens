@@ -12,6 +12,7 @@
 //   const cap = capture({ sourceId, hwnd }, { onFrame, onBlank, onActivity, onEnded });
 //   cap.stamp                 newest token (a read is current only while its token is)
 //   cap.setClock(boxes, token) mask the OCR-confirmed clock in the change check
+//                             (also from a read overtaken only by clock ticks)
 //   cap.stop()
 //
 // Nothing is written to disk: the session is in memory and frames stay in
@@ -170,9 +171,13 @@ function capture(source, callbacks = {}, opts = {}) {
 
   return {
     get stamp() { return stamp; },
+    // The clock this read found (or none) for the current frame. An older
+    // read's clock goes too; the page takes it only if every change since
+    // lies inside it (frames.js Detector.setClock).
     setClock(boxes, token) {
-      if (stopped || token !== stamp) return;
+      if (stopped || !Number.isInteger(token) || token > stamp) return;
       const match = rules.clock(boxes);
+      if (token !== stamp && !match) return;
       post({ type: 'clock', rect: match ? match.rect : null, token });
     },
     stop() { if (!stopped) cleanup(); },

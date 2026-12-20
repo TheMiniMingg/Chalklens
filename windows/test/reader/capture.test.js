@@ -124,17 +124,23 @@ test('page messages become callbacks; stamp follows the newest token', async () 
   cap.stop();
 });
 
-test('setClock: only for the current token, as the confirmed clock rect', async () => {
+test('setClock: the current frame\'s clock or none; an older read only with a clock', async () => {
   const { cap, win } = await open();
   page(win, { type: 'blank', token: 5 });
   const boxes = [{ t: '0:23', x: 0.8, y: 0.05, w: 0.08, h: 0.025 }];
-  const before = win.port.sent.length;
-  cap.setClock(boxes, 4);
-  assert.equal(win.port.sent.length, before);
+  const none = [{ t: 'Round 2', x: 0.1, y: 0.1, w: 0.1, h: 0.02 }];
+  const last = () => win.port.sent[win.port.sent.length - 1];
   cap.setClock(boxes, 5);
-  assert.deepEqual(win.port.sent[win.port.sent.length - 1], { type: 'clock', rect: { x: 0.8, y: 0.05, w: 0.08, h: 0.025 }, token: 5 });
-  cap.setClock([{ t: 'Round 2', x: 0.1, y: 0.1, w: 0.1, h: 0.02 }], 5);
-  assert.deepEqual(win.port.sent[win.port.sent.length - 1], { type: 'clock', rect: null, token: 5 });
+  assert.deepEqual(last(), { type: 'clock', rect: { x: 0.8, y: 0.05, w: 0.08, h: 0.025 }, token: 5 });
+  cap.setClock(none, 5);
+  assert.deepEqual(last(), { type: 'clock', rect: null, token: 5 });
+  // An older read goes to the page, which takes it only if just the clock changed since.
+  cap.setClock(boxes, 4);
+  assert.deepEqual(last(), { type: 'clock', rect: { x: 0.8, y: 0.05, w: 0.08, h: 0.025 }, token: 4 });
+  const before = win.port.sent.length;
+  cap.setClock(none, 4);   // an older read without a clock: nothing to mask
+  cap.setClock(boxes, 6);  // a token from the future: ignored
+  assert.equal(win.port.sent.length, before);
   cap.stop();
 });
 
