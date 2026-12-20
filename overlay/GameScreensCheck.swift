@@ -270,6 +270,17 @@ import Foundation
         expect(parts.first==EndScreenLog.name(stamp,1) && parts.count>=2 && parts.dropFirst().allSatisfy {$0.hasPrefix("end-screens-\(stamp)_")},"rolls over: \(parts)")
         expect(rows.count==4 && ["$1","$2","$3","$4"].allSatisfy {p in rows.contains {$0.contains("\"\(p)\"")}},"no line dropped: \(rows.count) in \(parts)")
         expect(parts.allSatisfy {((try? FileManager.default.attributesOfItem(atPath:small.appendingPathComponent($0).path)[.size] as? Int) ?? 0)<=400},"each part within its limit")
+        // Relaunched the same day: a short line goes on in the last part, not in
+        // the slack of part 1 (upgrade recheck R1). 300-byte lines, 500-byte parts.
+        let relaunch=FileManager.default.temporaryDirectory.appendingPathComponent("end-log-relaunch-\(UUID().uuidString)",isDirectory:true)
+        let first=EndScreenLog(folder:relaunch,limit:500)
+        for payout in ["$1","$2"] {first.note(tiles("GAME OVER","20F8",payout),["mode":"ended"],now:day)}
+        Thread.sleep(forTimeInterval:0.3)
+        EndScreenLog(folder:relaunch,limit:500).note([["t":"MISSED","x":0.25,"y":0.198,"w":0.5,"h":0.051]],[:],now:day)
+        Thread.sleep(forTimeInterval:0.3)
+        let read={(n:Int) in (try? String(contentsOf:relaunch.appendingPathComponent(EndScreenLog.name(stamp,n)),encoding:.utf8)) ?? ""}
+        expect(!read(1).contains("MISSED") && read(2).contains("MISSED") && read(2).contains("\"$2\""),"relaunch goes on in the last part: \(read(1).count) B, \(read(2).count) B")
+        try? FileManager.default.removeItem(at:relaunch)
         try? FileManager.default.removeItem(at:small)
 
         // History: a board replaced by its fuller copy goes only once that copy is written.

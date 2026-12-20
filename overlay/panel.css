@@ -740,11 +740,13 @@ button.menuItem:hover:not(:disabled){background:var(--soft)}
 /* Your real odds (1.14.4). */
 .realOdds .needTable td.few{text-align:left;color:var(--dim);font-weight:400}
 .realOdds small{display:block;color:var(--dim);font-size:10.5px;line-height:13px;margin-bottom:2px}
+/* The ± stays beside its % (whole-UI recheck N1: display:block put it on its own line). */
+.realOdds .pm{display:inline;margin:0;line-height:inherit}
 #liveMath{font-size:11.5px;padding:2px 0}
 /* The cards, best first. */
 #liveViews,#estNote{order:2}
 #liveRows{order:2;font-variant-numeric:tabular-nums}
-#liveRows .closeCall{margin:0 2px 4px;padding:0;background:none;border:0;font-size:11px;line-height:14px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#liveRows .closeCall{margin:0 2px 4px;padding:0;background:none;border:0;font-size:11px;line-height:14px;color:var(--dim)}
 #liveRows .closeCall b{font-weight:600;color:#c6d5d2}
 .liveRow{display:flex;align-items:center;gap:8px;padding:3px 10px 3px 22px;line-height:16px;border-bottom:1px solid #20282b}
 .liveRow .who{flex:1;min-width:0}

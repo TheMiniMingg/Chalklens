@@ -85,9 +85,11 @@ function explainStep(round,guide,metric,items,live,summary){
     const need=m=>needPercent(m,round);
     const say=m=>{const text=(m==='safe'?'Play safe':'Max EV')+' needs '+need(m)+'%+';return m===mode?'<b>'+text+'</b>':text;};
     const offers=items.map(({card,rates})=>{
-      const typical=Ladder.probability(rates?.Typical)?Realistic.whole(rates.Typical):null;
-      const label=!(rates?.n>=Ladder.leastMatches)?'not ranked':typical==null?'no Typical':
-        'Typical '+typical+'% · '+(typical>=need(mode)?'at or above need':'below need');
+      // The raw Typical against the raw need, written as the strip writes them
+      // (shownPair), so the label never reads the other way (numbers audit 2, S2).
+      const pair=Ladder.probability(rates?.Typical)?shownPair(rates.Typical,mode,round):null;
+      const label=!(rates?.n>=Ladder.leastMatches)?'not ranked':pair==null?'no Typical':
+        'Typical '+pair.best+' · '+(pair.under?'below need':'at or above need');
       const est=metric==='Est'&&Ladder.probability(rates?.Est)?' · Est '+pct(rates.Est)+' experimental':'';
       return '<li><span>'+esc(card.name)+'</span><b>'+esc(label+est)+'</b></li>';
     }).join('');
@@ -99,7 +101,7 @@ function explainStep(round,guide,metric,items,live,summary){
       '<h3>Current offers · Typical · line '+(live?liveLine:line)+'</h3><ul class="offerMath">'+offers+'</ul>'+
       '<p>On Dec 19–20 Typical matched fair R2+ cards (56.3% shown, 55.3% cleared), but the top pick ran high: 66.1% shown and 64.1% passed on R2–R4, 54.2% and 46.0% from R5; '+
         'H ran about 6 points high and Est about 4 on R2–R4 picks. The tip compares the top badge with the need: in R2–R4 it fires 5 points under it, from R5 as soon as the badge is under it. '+
-        'No tip is not a sign to go on: under the need in R2–R4, and from R5, the strip says so.</p></section>';
+        'No tip doesn’t mean go on: under the need in R2–R4, and from R5, the strip says so.</p></section>';
   }
   startSheet('Cash or continue · math',
     (live?'<span id="liveCalculation"></span>':'')+

@@ -1235,7 +1235,12 @@ final class EndScreenLog {
         queue.async {
             do {
                 try FileManager.default.createDirectory(at:self.folder,withIntermediateDirectories:true)
-                if self.part.day != day {self.part=(day,1)}
+                // A relaunch goes on in the day's last part, not in the slack of
+                // a full earlier one, so the parts stay in time order (upgrade recheck R1).
+                if self.part.day != day {
+                    let parts=(1...Self.parts).filter {FileManager.default.fileExists(atPath:self.folder.appendingPathComponent(Self.name(day,$0)).path)}
+                    self.part=(day,parts.last ?? 1)
+                }
                 while self.part.number<=Self.parts {
                     let file=self.folder.appendingPathComponent(Self.name(day,self.part.number))
                     if !FileManager.default.fileExists(atPath:file.path) {

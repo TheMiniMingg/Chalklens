@@ -356,6 +356,9 @@ final class BadgeView: NSView {
     static let tipWarn=NSColor(srgbRed:1,green:0xbf/255.0,blue:0x73/255.0,alpha:1)
     static let tipSoft=NSColor(srgbRed:0xe9/255.0,green:0xdc/255.0,blue:0xcb/255.0,alpha:1)
     static let tipDim=NSColor(srgbRed:0xb8/255.0,green:0xad/255.0,blue:0x9f/255.0,alpha:1)
+    // Under the need with no tip: a grey box, so it never reads as a cash-out (whole-UI recheck).
+    static let quietFill=NSColor(srgbRed:0x24/255.0,green:0x27/255.0,blue:0x2a/255.0,alpha:1)
+    static let quietEdge=NSColor(srgbRed:0x4a/255.0,green:0x50/255.0,blue:0x56/255.0,alpha:1)
     // Lines are drawn centred in rect, top to bottom.
     struct TipLayout {let rect:NSRect, lines:[NSAttributedString]}
     // Over the next payout, as big as it fits (the user asked for it bigger):
@@ -410,9 +413,9 @@ final class BadgeView: NSView {
         guard let tip=cashTip,!marks.isEmpty,marks.allSatisfy({$0.line==tip.line}),
               let layout=Self.tipLayout(tip,spot:tipSpot,in:bounds) else {return}
         let path=NSBezierPath(roundedRect:layout.rect.insetBy(dx:0.5,dy:0.5),xRadius:7,yRadius:7)
-        Self.tipFill.setFill()
+        (tip.quiet ? Self.quietFill:Self.tipFill).setFill()
         path.fill()
-        Self.tipEdge.setStroke()
+        (tip.quiet ? Self.quietEdge:Self.tipEdge).setStroke()
         path.lineWidth=1
         path.stroke()
         var y=layout.rect.midY-layout.lines.map {ceil($0.size().height)}.reduce(0,+)/2

@@ -398,9 +398,9 @@ test('the cash-out tip appears in the panel after a steady read of all ten, in e
   // generation, round and line, and once per change. Nothing else leaves the panel.
   const game=(detail,generation=0)=>({action:'cashTip',generation,round:8,line:35.5,title:'Cash out $250',detail});
   assert.deepEqual(JSON.parse(JSON.stringify(p.messages)),[game('Best 22% · needs 70%+'),game('Best 22% · needs 50%+')]);
-  const r5Quiet='<small class="quiet">From R5 the top badge runs 6–9 pts high: no tip is not a sign to go on</small>';
+  const r5Quiet='<small class="quiet">From R5 the top badge runs 6–9 pts high: no tip doesn’t mean go on</small>';
   // At 25.5 points the best is 53%, so only Play safe speaks. Max EV wants 50%: from R5
-  // the need line says no tip is not a sign to go on (1.14.4).
+  // the need line says no tip doesn’t mean go on (1.14.4).
   const some=offered(8,25.5);
   times(3,()=>some.show());assert.equal(some.tip(),words('Play safe',50,53,70));
   some.choose(true);assert.equal(some.tip(),'Holding $250 · Max EV needs 50%+'+r5Quiet);
@@ -411,7 +411,7 @@ test('the cash-out tip appears in the panel after a steady read of all ten, in e
   for(const round of [2,7,8]){
     const good=offered(round,15.5),[held,safe,ev]=need[round];
     times(5,()=>good.show());
-    // 1.14.4: from R5 the need line says no tip is not a sign to go on, in both modes.
+    // 1.14.4: from R5 the need line says no tip doesn’t mean go on, in both modes.
     assert.equal(good.tip(),'Holding '+held+' · Play safe needs '+safe+'%+'+(round>=5?r5Quiet:''));
     good.choose(true);assert.equal(good.tip(),'Holding '+held+' · Max EV needs '+ev+'%+'+(round>=5?r5Quiet:''));
   }
@@ -429,7 +429,7 @@ test('under the need: a note on the panel and Under the need on the game, number
   const game=p=>JSON.parse(JSON.stringify(p.messages.filter(m=>m.action==='cashTip'))).at(-1);
   // R2, Play safe needs 61.9%: 60% is short by less than 5 points.
   const p=at(2,.6);
-  assert.equal(p.tip(),'Holding $6.25 · Play safe needs 62%+<small class="quiet">Under the need: no tip is not a sign to go on</small>');
+  assert.equal(p.tip(),'Holding $6.25 · Play safe needs 62%+<small class="quiet">Under the need: no tip doesn’t mean go on</small>');
   assert.deepEqual(game(p),{action:'cashTip',generation:0,round:2,line:15.5,title:'Under the need',detail:'Best 60% · needs 62%+',quiet:true});
   assert.equal(p.short,true);
   // Max EV needs 56.4%: 60% is over it, so no note and nothing on the game.
@@ -439,7 +439,7 @@ test('under the need: a note on the panel and Under the need on the game, number
   assert.equal(p.short,false);
   // 61.7% against 61.9%: whole percents would read 62% and 62%+, so one decimal each.
   const close=at(2,.617);
-  assert.equal(close.tip(),'Holding $6.25 · Play safe needs 62.0%+<small class="quiet">Under the need: no tip is not a sign to go on</small>');
+  assert.equal(close.tip(),'Holding $6.25 · Play safe needs 62.0%+<small class="quiet">Under the need: no tip doesn’t mean go on</small>');
   assert.equal(close.el('liveBest').innerHTML,'Best <b>61.7%</b>');
   assert.equal(game(close).detail,'Best 61.7% · needs 62.0%+');
   // 5 points short in R2 is the tip itself, in amber on the game.
@@ -449,9 +449,9 @@ test('under the need: a note on the panel and Under the need on the game, number
   // From R5 under the need is already the tip (both math checks): 59% under Play safe's 59.9%.
   const r5=at(5,.59);
   assert.match(r5.tip(),/^<b>Cash-out tip: take the \$27\.50<\/b><small>Play safe needs 60%\+ · best 59% · 5\.5x<\/small>$/);
-  // At or over the need from R5: the note says no tip is not a sign to go on, the game shows nothing.
+  // At or over the need from R5: the note says no tip doesn’t mean go on, the game shows nothing.
   const over=at(5,.62);
-  assert.equal(over.tip(),'Holding $27.50 · Play safe needs 60%+<small class="quiet">From R5 the top badge runs 6–9 pts high: no tip is not a sign to go on</small>');
+  assert.equal(over.tip(),'Holding $27.50 · Play safe needs 60%+<small class="quiet">From R5 the top badge runs 6–9 pts high: no tip doesn’t mean go on</small>');
   assert.equal(game(over),undefined); // never sent: nothing was up
 });
 test('the cash-out tip on the game: sent with its frame, taken down with it, never sent where it does not fire',()=>{
@@ -498,9 +498,9 @@ test('the need line: every round 2+ board the tip could speak on, the tip in its
     if(/Cash-out tip/.test(p.tip()))continue;
     const m=p.tip().match(new RegExp('^Holding \\$[0-9.]+ · '+(mode==='safe'?'Play safe':'Max EV')+' needs '+shown+'%\\+(?:<small class="quiet">([^<]+)</small>)?$'));
     assert.ok(m,mode+round+' '+p.tip());
-    // From R5 the need line always says no tip is not a sign to go on; before R5 only under the need.
-    if(round>=5)assert.match(m[1]||'',/R5 the top badge runs 6–9 pts high: no tip is not a sign to go on$/,mode+round);
-    else assert.ok(!m[1]||m[1]==='Under the need: no tip is not a sign to go on',mode+round+' '+m[1]);
+    // From R5 the need line always says no tip doesn’t mean go on; before R5 only under the need.
+    if(round>=5)assert.match(m[1]||'',/R5 the top badge runs 6–9 pts high: no tip doesn’t mean go on$/,mode+round);
+    else assert.ok(!m[1]||m[1]==='Under the need: no tip doesn’t mean go on',mode+round+' '+m[1]);
     assert.ok(p.tip().startsWith(p.run('needText('+JSON.stringify(mode)+','+round+')')),mode+round);
   }
   assert.deepEqual([2,3,4,5,6,7,8].map(r=>offered(r,15.5).run('dollars(Ladder.cash['+(r-1)+'])')),['$6.25','$10','$16.25','$27.50','$50','$100','$250']);
@@ -846,15 +846,16 @@ test('no go-on verdict and no tick, the need line on the Board view, Est only wh
   // 1.14.4 (math checks, every-number audit): the needs look ahead at real top-pick rates; no one-step figure.
   assert.match(sheet,/if later rounds pass as often as the top pick really did on Dec 19–20 \(254 games: R2 65%, R3 65%, R4 62%, R5 53%, R6–R8 36%\)/);
   assert.doesNotMatch(sheet,/One step|usual best Typical/);
-  assert.match(sheet,/No tip is not a sign to go on/);
+  assert.match(sheet,/No tip doesn’t mean go on/);
   assert.match(sheet,/Typical matched fair R2\+ cards \(56\.3% shown, 55\.3% cleared\), but the top pick ran high: 66\.1% shown and 64\.1% passed on R2–R4, 54\.2% and 46\.0% from R5; H ran about 6 points high and Est about 4 on R2–R4 picks\./);
   assert.doesNotMatch(sheet,/Suppose p equals|calibrated odds|Confirm all 10/);
   const roster=Chalk.prepare(require('../build/overlay-data.json')).roster,Realistic=require('./realistic.cjs'),L=require('./ladder.cjs');
   for(const r of math.rows){
     const a=Chalk.analyze(roster,r.card,15.5);
     if(a.exact.n<L.leastMatches){assert.ok(sheet.includes(r.card.name.replace(/'/g,'&#39;')+'</span><b>not ranked'),r.card.name);continue;}
-    const t=Realistic.whole(Realistic.rate(a.player,r.card,15.5,2));
-    assert.match(sheet,new RegExp('Typical '+t+'% · '+(t>=62?'at or above need':'below need')),r.card.name);
+    // The raw Typical against the raw need, written as the strip writes them (numbers audit 2, S2).
+    const v=Realistic.rate(a.player,r.card,15.5,2),t=Realistic.whole(v),under=v<Realistic.needs('safe',2);
+    assert.match(sheet,new RegExp('Typical '+(under===(t<62)?t+'%':'\\d+\\.\\d%')+' · '+(under?'below need':'at or above need')),r.card.name);
   }
   // The Board view: the need line in its status, for the chosen mode.
   const {window,el,run}=panel(true);

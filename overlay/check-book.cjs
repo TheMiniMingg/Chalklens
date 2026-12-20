@@ -1310,8 +1310,8 @@ test('the cash-out tip works with the ladder book off and keeps every other rule
   // Asking again on later frames does not make it blink.
   for(let i=0;i<3;i++){read(p,{times:1});assert.match(tip(p),weak);await down(p);assert.match(tip(p),weak);}
   // Max EV wants 40% here, so 40% is no reason to cash: the need line stands instead,
-  // saying from R5 that no tip is not a sign to go on (1.14.4).
-  p.el('tipEV').checked=true;p.el('tipEV').onchange();assert.equal(tip(p),'Holding $100 · Max EV needs 40%+<small class="quiet">From R5 the top badge runs 6–9 pts high: no tip is not a sign to go on</small>');
+  // saying from R5 that no tip doesn’t mean go on (1.14.4).
+  p.el('tipEV').checked=true;p.el('tipEV').onchange();assert.equal(tip(p),'Holding $100 · Max EV needs 40%+<small class="quiet">From R5 the top badge runs 6–9 pts high: no tip doesn’t mean go on</small>');
   p.el('tipEV').checked=false;p.el('tipSafe').onchange();assert.match(tip(p),weak);
   assert.deepEqual(p.marks.filter(m=>m.cards.length),[]);
   // The other rules still hold: a steady read, ten cards, every PPG and a round after R1.
