@@ -13,11 +13,25 @@
   else root.LensFrames = factory();
 }(typeof self !== 'undefined' ? self : this, function () {
   const WIDTH = 216, HEIGHT = 360;
-  // The fixed button bar (SUBMIT, CASH OUT) has a looping shine and holds no
-  // card, line or hint. Rows 320..<360 of 360. On the Mac recordings the
-  // shine fills rows 327..<352 with the title bar, 325..<351 on the phone
-  // screen alone (the crop the Windows reader uses), still inside the band.
+  // The button bar (SUBMIT, CASH OUT) has a looping shine and holds no card,
+  // line or hint. The Mac ignores rows 320..<360 of 360. On the Mac
+  // recordings the shine fills rows 327..<352 with the title bar, 325..<351
+  // on the phone screen alone (the crop the Windows reader uses), still
+  // inside the band.
   const BUTTONS = [320, 360];
+  // A mirrored Android phone can show its nav or gesture bar under the app,
+  // which pushes the button bar (and its shine) up out of rows 320..<360.
+  // So once a read has found a button label, the band starts BUTTON_OFFSET
+  // rows above the topmost label and runs to the bottom of the screen (the
+  // nav bar under it doesn't move). On the Dec 15 recordings the labels'
+  // tops sit at rows 333.5-336 (SUBMIT 333.9), so the band starts at row
+  // 320-322, never above the Mac's 320: no more card text falls inside it
+  // than on the Mac. Until a label has been read, the fixed band holds.
+  const BUTTON_OFFSET = 14;
+  // Labels the reader returns on the bar (spaces may be missing).
+  const BUTTON_TEXT = /^(?:submit|cash\s*out|select|pick\s*\d|continue|play\s*again|skip)/i;
+  // Only labels in the bottom fifth: "PICK 2 PLAYERS" also heads the board.
+  const BUTTON_MIN_Y = 0.8;
   // A pixel buffer proves stream activity only (Frames.maxGap).
   const MAX_GAP_MS = 15000;
 
@@ -61,11 +75,13 @@
   }
 
   // Frames.sameBoard: fewer than 3 bright pixels that moved by 16 or more,
-  // outside the button band and the confirmed clock.
-  function sameBoard(pixels, reference, clock) {
+  // outside the button band (rows [top, bottom), default BUTTONS) and the
+  // confirmed clock.
+  function sameBoard(pixels, reference, clock, band) {
     if (!reference || pixels.length !== reference.length) return false;
     let differences = 0;
-    const b0 = BUTTONS[0] * WIDTH, b1 = BUTTONS[1] * WIDTH;
+    const rows = band || BUTTONS;
+    const b0 = rows[0] * WIDTH, b1 = rows[1] * WIDTH;
     for (let i = 0; i < pixels.length; i++) {
       if (i >= b0 && i < b1) continue;
       const a = pixels[i], b = reference[i];
@@ -89,6 +105,45 @@
     return { x: rect.x * WIDTH - 2, y: rect.y * HEIGHT - 2, w: rect.w * WIDTH + 4, h: rect.h * HEIGHT + 4 };
   }
 
+  // The button band from one read's boxes (fractions of the phone screen),
+  // as thumbnail rows [top, HEIGHT), or null when the read has no button
+  // label in the bottom fifth (keep the band there is).
+  function buttonBand(boxes) {
+    let top = Infinity;
+    for (const b of Array.isArray(boxes) ? boxes : []) {
+      if (!b || typeof b.t !== 'string' || !Number.isFinite(b.y) || !Number.isFinite(b.h) || !(b.h > 0)) continue;
+      if (b.y < BUTTON_MIN_Y || b.y >= 1 || !BUTTON_TEXT.test(b.t.trim())) continue;
+      top = Math.min(top, b.y * HEIGHT);
+    }
+    if (!Number.isFinite(top)) return null;
+    return [Math.max(0, Math.ceil(top - BUTTON_OFFSET)), HEIGHT];
+  }
+
+  // A read's text boxes (fractions of the phone screen) as a mask of
+  // thumbnail pixels, each box one pixel larger on every side, without the
+  // clock (thumbnail rect) and the button band (rows). Null when no box is
+  // left.
+  const TEXT_MARGIN = 1;
+  function textMask(boxes, clock, band) {
+    const mask = new Uint8Array(WIDTH * HEIGHT);
+    const rows = band || BUTTONS;
+    let any = 0;
+    for (const b of Array.isArray(boxes) ? boxes : []) {
+      if (!b || typeof b.t !== 'string' || !b.t.trim()) continue;
+      if (![b.x, b.y, b.w, b.h].every(Number.isFinite) || !(b.w > 0 && b.h > 0)) continue;
+      const x0 = Math.max(0, Math.floor(b.x * WIDTH) - TEXT_MARGIN), x1 = Math.min(WIDTH, Math.ceil((b.x + b.w) * WIDTH) + TEXT_MARGIN);
+      const y0 = Math.max(0, Math.floor(b.y * HEIGHT) - TEXT_MARGIN), y1 = Math.min(HEIGHT, Math.ceil((b.y + b.h) * HEIGHT) + TEXT_MARGIN);
+      for (let y = y0; y < y1; y++) {
+        if (y >= rows[0] && y < rows[1]) continue;
+        for (let x = x0; x < x1; x++) {
+          if (clock && x >= clock.x && x < clock.x + clock.w && y >= clock.y && y < clock.y + clock.h) continue;
+          if (!mask[y * WIDTH + x]) { mask[y * WIDTH + x] = 1; any++; }
+        }
+      }
+    }
+    return any ? mask : null;
+  }
+
   // The thumbnails of the last few frames sent for reading, by token, so a
   // read that a newer frame superseded can still count: when every frame
   // after it differs from it only inside the clock that read found (and the
@@ -105,16 +160,46 @@
     }
     clear() { this.items.clear(); }
     // True when the frame `newest` equals the frame `token` outside `rect`
-    // (Reader.clock fractions; null means no clock) and the button band.
-    clockOnly(token, newest, rect) {
+    // (Reader.clock fractions; null means no clock) and the button band
+    // (thumbnail rows, as buttonBand gives it; null means BUTTONS).
+    clockOnly(token, newest, rect, band) {
       if (token === newest) return true;
-      if (!rect || !(newest > token)) return false;
+      if (!rect) return false;
+      const pair = this.pair(token, newest);
+      return !!pair && sameBoard(pair[1].thumb, pair[0].thumb, clockRect(rect), band);
+    }
+    // True when the frame `newest` shows every text box the read of frame
+    // `token` found (boxes, fractions of the phone screen) as that frame did,
+    // apart from the clock (rect, Reader.clock fractions, or null) and the
+    // button band: what the read saw is still on screen. A tap that only
+    // highlights a card or changes a button, or a card dealt into a spot that
+    // had no text, doesn't change that; a scroll or a new board does. The
+    // Windows reads can take longer than the gap between taps.
+    textSame(token, newest, boxes, rect, band) {
+      if (token === newest) return true;
+      const pair = this.pair(token, newest);
+      if (!pair) return false;
+      const mask = textMask(boxes, clockRect(rect), band);
+      if (!mask) return false;
+      const p = pair[1].thumb, q = pair[0].thumb;
+      let differences = 0;
+      for (let i = 0; i < mask.length; i++) {
+        if (!mask[i]) continue;
+        const a = p[i], b = q[i];
+        if ((a >= 90 || b >= 90) && Math.abs(a - b) >= 16 && ++differences >= 3) return false;
+      }
+      return true;
+    }
+    // The thumbnails of `token` and `newest`, when both were kept for the same
+    // crop and size with no blank or crop change between them.
+    pair(token, newest) {
+      if (!(newest > token)) return null;
       const a = this.items.get(token), b = this.items.get(newest);
+      if (!a) return null;
       const like = m => !!m && m.w === a.w && m.h === a.h && m.epoch === a.epoch;
-      if (!like(a) || !like(b)) return false;
-      // A blank or a crop change in between means the screen changed.
-      for (let t = token + 1; t < newest; t++) if (!like(this.items.get(t))) return false;
-      return sameBoard(b.thumb, a.thumb, clockRect(rect));
+      if (!like(b)) return null;
+      for (let t = token + 1; t < newest; t++) if (!like(this.items.get(t))) return null;
+      return [a, b];
     }
   }
 
@@ -128,6 +213,7 @@
       this.previousSize = null;
       this.previousPixel = null;
       this.clock = null;
+      this.band = null; // from a read (buttonBand); null = BUTTONS
       this.history = new History();
       this.epoch = 0;
     }
@@ -149,7 +235,7 @@
       if (this.previousPixel !== null && at - this.previousPixel >= MAX_GAP_MS) this.previous = null;
       this.previousPixel = at;
       const sameSize = this.previousSize && this.previousSize.w === size.w && this.previousSize.h === size.h;
-      if (sameSize && sameBoard(thumb, this.previous, this.clock)) return { kind: 'same' };
+      if (sameSize && sameBoard(thumb, this.previous, this.clock, this.band)) return { kind: 'same' };
       const token = this.advance();
       this.previous = thumb;
       this.previousSize = { w: size.w, h: size.h };
@@ -159,16 +245,20 @@
 
     // Frames.setClock: only for the frame that is still current, or one whose
     // later frames changed only inside this clock (History.clockOnly).
-    // Returns whether the clock was taken.
-    setClock(rect, token) {
-      if (token !== this.serial && !this.history.clockOnly(token, this.serial, rect)) return false;
+    // band: the same read's button band (buttonBand), or null to keep the
+    // band there is. Returns whether the clock (and band) was taken.
+    setClock(rect, token, band) {
+      const own = Array.isArray(band) && band.length === 2 && band.every(Number.isFinite) && band[0] < band[1] ? band : null;
+      if (token !== this.serial && !this.history.clockOnly(token, this.serial, rect, own || this.band)) return false;
       this.clock = clockRect(rect);
+      if (own) this.band = [own[0], own[1]];
       return true;
     }
 
-    // A crop change or a restart: the next frame is always read.
-    forget() { this.previous = null; this.previousSize = null; this.epoch++; }
+    // A crop change or a restart: the next frame is always read, and the
+    // button band goes back to BUTTONS until a read finds the buttons again.
+    forget() { this.previous = null; this.previousSize = null; this.band = null; this.epoch++; }
   }
 
-  return { WIDTH, HEIGHT, BUTTONS, MAX_GAP_MS, gray, thumbnail, grayOf, sameBoard, clockRect, History, Detector };
+  return { WIDTH, HEIGHT, BUTTONS, BUTTON_OFFSET, MAX_GAP_MS, gray, thumbnail, grayOf, sameBoard, clockRect, buttonBand, textMask, History, Detector };
 }));

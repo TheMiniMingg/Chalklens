@@ -78,7 +78,7 @@ const reader = require('../reader');
 const ocr = reader.createOcr({ modelsDir });     // ONNX in a worker or utilityProcess, never blocks main
 await ocr.ready;                                  // rejects with an Error the panel can show
 ocr.isReady;                                      // true once ready resolved (sync check in the live loop)
-const boxes = await ocr.read(image);               // image = {width, height, data: Uint8Array, format: 'rgba'|'bgra'}; the reader picks its own zoom (2x per the reading test)
+const boxes = await ocr.read(image);               // image = {width, height, data: Uint8Array, format: 'rgba'|'bgra'}; the reader picks its own zoom: fitZoom, the phone screen to about 2,052 px tall (1x-4x; 2x on the reading test's 1,026 px screens)
 const big = await ocr.read(image, { scale: 2 });   // Mac magnifiedRead: twice the reader's normal zoom
 // Boxes come back tidied (reader/tidy.js): each "Next payout" / "Cash out" label is followed by
 // the multiplier under it and dropped spaces are put back, as Vision reads them, so Reader.terms and
@@ -94,12 +94,18 @@ reader.rules.retryEvidence(first, retry) // boxes
 new reader.LiveBoard()           // .accept(marks, boxes) -> marks, .best (Rank|null), .warning (string|null), .reset()
 
 const cap = reader.capture({ sourceId, hwnd }, {
-  onFrame(f),    // f = {token, image, content, frameSize, at}; only frames that changed (Mac Frames.sameBoard rules, buttons band and clock mask)
+  onFrame(f),    // f = {token, image, content, frameSize, at}; only frames that changed (Mac Frames.sameBoard rules, buttons band and clock mask);
+                 // frameSize = the whole captured frame, content = the phone screen in that frame's pixels
   onBlank(token),// unusable/placeholder frame (Mac deliver(nil)): clear badges
   onActivity(at),// any pixel buffer, for the 15 s silence watchdog
   onEnded(err),  // capture stopped (window closed, access lost)
 });
-cap.setClock(boxes, token);      // mask the clock in change detection, only if token is current
+cap.current(boxes, token);       // does the read of frame `token` still count (reader/checks.js): its token is the newest, or every
+                                 // newer frame changed only inside the clock and button band that read found, or (on a board, hint
+                                 // 'Show names, years and all hints') only outside the text boxes that read found (a tap)
+cap.clockOnly(boxes, token);     // the first two only: the newest frame shows the same board and needs no new read
+cap.setClock(boxes, token);      // for a read that counts: mask its clock, and move the button band to the bar labels it found
+                                 // (14 rows above the topmost; the fixed rows 320-360 of 360 until one is read)
 cap.stamp;                       // current token
 cap.stop();
 
@@ -168,8 +174,9 @@ fake you can drive.
 ## Live pipeline (lead, `windows/app/live.js`) - port of Overlay.changed + Lens.take/publish
 
 1. `onFrame` -> `overlay.clear()`, host `invalidateLive(++generation)`; keep only the newest frame.
-2. Worker loop: wait 75 ms, take the newest frame, `ocr.read(image)`; drop if a newer token arrived
-   (a dropped result screen still goes on as a glimpse, no badges).
+2. Worker loop: wait 75 ms, take the newest frame, `ocr.read(image)`; drop it unless `cap.current(boxes, token)`
+   (Mac: only the newest frame counts; a Windows read can outlast the clock tick and a tap). No glimpses: nothing
+   is recorded. After an accepted read the newest frame is read next unless `cap.clockOnly(boxes, token)`.
 3. `cap.setClock(boxes, token)`; `engine.score(boxes, round)`.
 4. No marks and hint is 'Show names, years and all hints' -> `ocr.read(image, {scale: 2})`,
    `rules.retryEvidence`, score the enlarged read.

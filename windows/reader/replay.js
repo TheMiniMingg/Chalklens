@@ -23,7 +23,7 @@ const path = require('node:path');
 const { spawn, execFileSync } = require('node:child_process');
 const { decodePng } = require('./png');
 const { Pipeline, memoryFrame } = require('./pipeline');
-const rules = require('./rules');
+const { checks } = require('./checks');
 
 function probe(file) {
   let out;
@@ -118,17 +118,13 @@ function replay(source, callbacks = {}, opts = {}) {
 
   return {
     get stamp() { return pipeline.stamp; },
-    current(boxes, token) {
-      if (stopped) return false;
-      if (token === pipeline.stamp) return true;
-      const match = rules.clock(boxes);
-      return !!match && pipeline.detector.history.clockOnly(token, pipeline.stamp, match.rect);
-    },
-    setClock(boxes, token) {
-      if (stopped) return false;
-      const match = rules.clock(boxes);
-      return pipeline.setClock(match ? match.rect : null, token);
-    },
+    ...checks({
+      history: pipeline.detector.history,
+      stamp: () => pipeline.stamp,
+      band: () => pipeline.detector.band,
+      stopped: () => stopped,
+      take: (rect, band, token) => pipeline.setClock(rect, token, band),
+    }),
     stop() { stopped = true; },
     done,
   };

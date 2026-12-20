@@ -7,9 +7,12 @@
 //
 // deps: {ocr, rules, LiveBoard, engine, overlay, host, native, capture,
 //        tipSpotOf, timers?, readScale?}
-//   capture(source, callbacks) -> {stamp, current(boxes, token), setClock(boxes, token), stop()}
+//   capture(source, callbacks) -> {stamp, current(boxes, token), clockOnly(boxes, token),
+//                                  setClock(boxes, token), stop()}
 //   (current: the read's token is the newest, or every newer frame changed
-//   only inside the clock that read found; without it, only the newest counts)
+//   only inside the clock and button band that read found, or on a board only
+//   outside its text; clockOnly: the first two only, so the newest frame needs
+//   no new read; reader/checks.js. Without current, only the newest counts)
 // events (on): 'status' (text), 'ended' (reason|null), 'slow' (bool, median ms)
 const { EventEmitter } = require('node:events');
 const V = require('../shared/contracts');
@@ -259,7 +262,11 @@ class LiveSession extends EventEmitter {
       this.expireIfSilent();
       if (!fresh(accepted)) return;
       // Newer frames that only moved the clock show this same board: no re-read.
-      if (this.latest && this.latest.token === this.cap.stamp) this.latest = null;
+      // A read that counts because its text is unchanged (cap.current after a
+      // tap) still re-reads the newest frame: a card may have been dealt where
+      // it saw no text.
+      if (this.latest && this.latest.token === this.cap.stamp &&
+          (typeof this.cap.clockOnly !== 'function' || this.cap.clockOnly(accepted, token))) this.latest = null;
       if (!native.isWindow(this.hwnd)) { this.exit('The mirror window closed. Pick it again to reconnect.'); return; }
       marks = this.board.accept(marks, accepted);
       overlay.hint(null);
