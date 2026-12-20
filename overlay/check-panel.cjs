@@ -243,16 +243,15 @@ test('a close call at the top gives each card in the band its tie-break line, sa
     const html=p.html(),rows=html.split('<div class="liveRow"').slice(1);
     const band=rows.filter(r=>/^ data-rank="(top|near)"/.test(r));
     assert.ok(band.length>=2,'board '+b+' has a close call');
-    assert.match(html,new RegExp('^<div class="closeCall"[^>]*><b>(Close call: '+band.length+' cards within 2% of the top|Tie: [0-9]+ cards at [0-9]+%[^<]*)\\.</b>'));
+    assert.match(html,new RegExp('^<div class="closeCall"[^>]*><b>(Close call: '+band.length+' cards within 2% of the top|Tie: [0-9]+ cards at [0-9]+%[^<]*)\\.</b> Near coin flips\\. The line under each is context, not proven to pick better\\.</div>'));
     assert.equal(html.match(/class="closeCall"/g).length,1);
     for(const row of rows){
       const r=p.rows.find(r=>row.includes(r.card.name));
-      const line=row.match(/class="cushion (over|under)" title="([^"]*)"><b>([^<]*)<\/b> · ([^<]*)<\/span>/);
+      const line=row.match(/class="cushion" title="([^"]*)"><b>([^<]*)<\/b> · ([^<]*)<\/span>/);
       if(!band.includes(row)){assert.equal(line,null);continue;}
       const want=middle(r.card);
-      assert.equal(line[3]+' · '+line[4],said(want));
-      assert.equal(line[1],want.margin>0?'over':'under');
-      assert.match(line[2],/not change the badge, the star or the odds/);
+      assert.equal(line[2]+' · '+line[3],said(want));
+      assert.match(line[1],/Context only.*not change the badge, the star or the odds/);
     }
     // The odds saved with the board carry it for every rated card, shown or not.
     const last=shown.at(-1);
