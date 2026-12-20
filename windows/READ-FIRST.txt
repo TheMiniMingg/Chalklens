@@ -25,6 +25,12 @@ What it does
 3. Click Live overlay, then pick the mirror window.
    Scroll through the board on your phone so Lens sees all 10 cards.
 
+If the panel says "This PC reads slowly"
+   Lens reads the screen only while it stays still, and a read should take
+   about 2 seconds or less. On a slow or busy PC, badges show only after the
+   screen has been still for a few seconds. Close games, emulators and videos
+   while you play, and pause a moment on each board.
+
 Also: Ctrl+O reads screenshots of a board you saved, Ctrl+D opens the player
 database.
 

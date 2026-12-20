@@ -230,3 +230,52 @@ test('a captured frame whose shape is not the window\'s is noted once (badges wo
   await tick(150);
   s.stop();
 });
+
+// PC reader audit S1: reads of 3 s and more leave most boards without badges,
+// so the waiting line says the PC reads slowly; it never replaces a card count.
+function timedSession(readMs) {
+  let clock = 0;
+  const w = world();
+  w.ocr = { isReady: true, ready: Promise.resolve(), reads: [],
+    async read(img) { this.reads.push(img.id); clock += readMs(img); return img.id.startsWith('wait') ? [] : board(2, [img.id]); } };
+  const timers = { setTimeout, clearTimeout, setInterval, clearInterval, now: () => clock };
+  const s = new LiveSession({ ...w, capture: w.capture.start, timers });
+  return { w, s };
+}
+const statuses = w => w.host.calls.filter(c => c[0] === 'overlayStatus').map(c => c[1]);
+
+test('slow reads: the waiting line says the PC reads slowly, and stops saying it once reads are fast', async () => {
+  let ms = 3200;
+  const { w, s } = timedSession(() => ms);
+  const slowSeen = [];
+  s.on('slow', (on, median) => slowSeen.push([on, median]));
+  s.start({ hwnd: 42, sourceId: 'window:42:0' });
+  for (const id of ['wait1', 'wait2']) { w.capture.frame(id); await tick(120); }
+  assert.ok(!statuses(w).some(t => t.includes('slowly')), 'two reads are not enough to judge');
+  w.capture.frame('wait3');
+  await tick(120);
+  assert.deepEqual(slowSeen, [[true, 3200]]);
+  assert.equal(w.host.last('overlayStatus')[1], 'Connected · This PC reads slowly · Waiting for a still screen');
+  // Cards read: the usual count, never the slow wording.
+  w.capture.frame('A');
+  await tick(120);
+  assert.equal(w.host.last('overlayStatus')[1], 'Connected · 1 rate over 18.5');
+  // The next wait says it again.
+  w.capture.frame('wait4');
+  assert.equal(w.host.last('overlayStatus')[1], 'Connected · This PC reads slowly · Waiting for a still screen');
+  await tick(120);
+  // Fast again: the median of the last 7 must go under 2 s.
+  ms = 800;
+  for (let i = 5; i <= 9; i++) { w.capture.frame('wait' + i); await tick(120); }
+  assert.deepEqual(slowSeen.at(-1)[0], false);
+  assert.equal(w.host.last('overlayStatus')[1], 'Connected · Waiting for cards');
+  s.stop();
+});
+
+test('reads under 2.5 s never show the slow wording', async () => {
+  const { w, s } = timedSession(() => 2400);
+  s.start({ hwnd: 42, sourceId: 'window:42:0' });
+  for (let i = 1; i <= 8; i++) { w.capture.frame((i % 3 ? 'wait' : '') + i); await tick(120); }
+  assert.ok(!statuses(w).some(t => t.includes('slowly')));
+  s.stop();
+});

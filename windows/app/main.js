@@ -162,6 +162,11 @@ function startSession(pick) {
     console.warn('Chalk Lens: the captured frame is not the shape of the mirror window', JSON.stringify(note));
     if (e2e.trace) fs.appendFileSync(e2e.trace, JSON.stringify({ part: 'live', fn: 'placement', args: [note] }) + '\n');
   });
+  // Reads slower than about 2.5 s: the waiting line says so (PC reader audit S1).
+  session.on('slow', (slow, median) => {
+    console.warn(`Chalk Lens: reads ${slow ? 'slow' : 'back to normal'}, median ${Math.round(median)} ms`);
+    if (e2e.trace) fs.appendFileSync(e2e.trace, JSON.stringify({ part: 'live', fn: 'slow', args: [slow, Math.round(median)] }) + '\n');
+  });
   setDetails(true, true);
   besideMirror(pick);
   panel.setAlwaysOnTop(pinned);
