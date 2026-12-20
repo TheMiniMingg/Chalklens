@@ -38,13 +38,20 @@ the Overlay class; `overlay/SessionRuns.swift` GameScreens.tipSpot; branch
 2. **No hint pill on the game.** The Mac sets `view.hint = nil` in live mode; `hint()`
    text is kept in `status().hint` for the panel. `create({drawHints: true})` draws it.
 3. **Shown while the mirror or a Lens window is in front** (Mac: while Chalkboard is
-   in front). Clicking the panel keeps the badges up; any other app hides them.
+   in front). Clicking the panel keeps the badges up; any other app hides them. Where a
+   Lens window above the mirror (in front, or pinned on top) covers the phone screen,
+   that part of the overlay is cleared, so badges and the tip never sit on the panel
+   (audit S1). A mirror that is itself always on top while the panel is in front would
+   still show its badges under the cut; Lens cannot see that order.
 4. **Placed on the phone screen inside the mirror window**: `content` (the crop of the
    captured frame) is mapped onto `native.dipRect(hwnd)`. This assumes the captured
-   frame is the window's DWM extended frame bounds, like `native.windowRect`. Tracking
-   polls every 50 ms (the Mac follows window events and a timer).
+   frame is the window's DWM extended frame bounds, like `native.windowRect` (the lead
+   confirmed the reader captures the whole window). Tracking polls every 50 ms (the Mac
+   follows window events and a timer), and each poll also compares the overlay's real
+   bounds: a resize by Windows itself (a monitor with another scale) is put back, up to
+   5 tries per placement (audit S2).
 5. **Lifted on top each time the mirror comes to the front**, for mirror apps that are
-   themselves always on top (scrcpy `--always-on-top`).
+   themselves always on top (scrcpy `--always-on-top`); never for Lens's own windows.
 6. **A blank frame is on screen before the window hides**, so showing it again never
    flashes old badges (main waits for the renderer's two-frame ack, 150 ms at most).
 7. **Fonts.** Segoe UI (Variable Text on Windows 11); the tests use Inter. The line box
@@ -75,7 +82,8 @@ the Overlay class; `overlay/SessionRuns.swift` GameScreens.tipSpot; branch
   (`mac/badge-cases.json`) with the Mac model's marks (`fixtures/badge-marks.json`,
   made by `tools/mac-marks.cjs`), whole and cropped, 5 sizes, with and without Typical.
 - `window.test.js`: following, DPI, show/hide states, blank-before-hide, lifting,
-  tip lifecycle, stop, on `app/native.js` `createFake()`.
+  Lens-window cut-outs, system resizes put back, tip lifecycle, stop, on
+  `app/native.js` `createFake()`.
 
 Real fonts and the real window (cloud, not part of `npm test`):
 
@@ -84,6 +92,6 @@ Real fonts and the real window (cloud, not part of `npm test`):
   200/288/320/390/576 pt: 0 badges or tips over text, 0 tips over the pick slot.
   Scripts, report and pictures: project files `windows-lens/overlay/`.
 - `npx electron test/overlay/smoke/main.cjs [out.png]`: opens the overlay over a
-  stand-in mirror, draws a board and a tip, checks focus, pixels, hiding, following
-  and stop. On Linux it needs a display (`xvfb-run`); on Windows it uses the real
+  stand-in mirror, draws a board and a tip, checks focus, pixels, the cut under a
+  pinned Lens window, hiding, following and stop. On Linux it needs a display (`xvfb-run`); on Windows it uses the real
   window functions.

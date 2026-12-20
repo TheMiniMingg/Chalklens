@@ -26,7 +26,9 @@ app.whenReady().then(async () => {
   const name = '604032 04822', frame = cases.find(c => c.name === name), marks = scored.find(c => c.name === name).typical;
   const boxes = frame.boxes.map(b => `<div style="position:absolute;left:${b.x * 100}%;top:${b.y * 100}%;width:${b.w * 100}%;height:${b.h * 100}%;outline:1px solid #777;color:#aaa;font:9px sans-serif;overflow:hidden">${b.t.replace(/[<&]/g, '')}</div>`).join('');
   await mirror.loadURL('data:text/html,' + encodeURIComponent(`<body style="margin:0;background:#101214">${boxes}</body>`));
-  const hwnd = process.platform === 'win32' ? nativeAll.hwndOf(mirror.getMediaSourceId()) : 4242;
+  // The stand-in's own handle (the X window id off Windows), so the overlay
+  // knows it is the mirror and not a Lens window to keep clear of.
+  const hwnd = nativeAll.hwndOf(mirror.getMediaSourceId()) || 4242;
   let native = nativeAll;
   if (process.platform !== 'win32') {
     native = nativeAll.createFake();
@@ -68,6 +70,23 @@ app.whenReady().then(async () => {
     check(px[3] > 200, `opaque tip pixel at the next payout (${px})`);
     const corner = at(2, size.height - 3);
     check(corner[3] === 0, `transparent where nothing is drawn (${corner})`);
+  }
+  // A pinned Lens window over the right half of the phone screen: nothing is
+  // drawn on it (the tip there is cut), the left half keeps its badge.
+  if (win) {
+    const b = o.status().bounds;
+    const pinned = new BrowserWindow({ x: b.x + Math.round(W / 2), y: b.y, width: Math.round(W / 2) + 40, height: 300, frame: false, show: true, alwaysOnTop: true, backgroundColor: '#204060', title: 'pinned panel' });
+    await wait(500);
+    const shot = await win.webContents.capturePage(), bmp = shot.toBitmap(), size = shot.getSize(), sx = size.width / W, sy = size.height / H;
+    const alpha = (x, y) => bmp[(Math.round(y * sy) * size.width + Math.round(x * sx)) * 4 + 3];
+    const tipX = (spot.cover.x + spot.cover.w / 2) * W, tipY = (spot.cover.y + spot.cover.h * 0.9) * H;
+    check(alpha(tipX, tipY) === 0, `no tip drawn on the pinned Lens window (alpha ${alpha(tipX, tipY)})`);
+    const left = marks.find(m => m.right < 0.5);
+    check(!left || alpha(left.right * W - 4, (left.top + left.bottom) / 2 * H) > 200, 'the badge beside it is still drawn');
+    pinned.destroy();
+    await wait(400);
+    const again = (await win.webContents.capturePage()).toBitmap();
+    check(again[(Math.round(tipY * sy) * size.width + Math.round(tipX * sx)) * 4 + 3] > 200, 'the tip comes back when the Lens window goes');
   }
   // Another app in front: the overlay hides; the mirror back: it shows again.
   if (process.platform === 'win32') {
