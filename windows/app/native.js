@@ -95,6 +95,35 @@ function windows() {
   };
 }
 
+// Linux X11 (cloud end-to-end tests under Xvfb only, LENS_NATIVE=x11): the
+// same calls through xwininfo/xdotool. Never used on friends' PCs.
+function x11() {
+  const { execFileSync } = require('node:child_process');
+  const fs = require('node:fs');
+  const sh = (cmd, args) => { try { return execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 2000 }); } catch { return null; } };
+  function info(h) {
+    const out = h ? sh('xwininfo', ['-id', String(h)]) : null;
+    if (!out) return null;
+    const num = re => { const m = re.exec(out); return m ? Number(m[1]) : null; };
+    return { x: num(/Absolute upper-left X:\s+(-?\d+)/), y: num(/Absolute upper-left Y:\s+(-?\d+)/),
+      w: num(/Width:\s+(\d+)/), h: num(/Height:\s+(\d+)/), viewable: /Map State:\s+IsViewable/.test(out) };
+  }
+  const rect = h => { const i = info(h); return i && i.w > 0 && i.h > 0 ? { x: i.x, y: i.y, w: i.w, h: i.h } : null; };
+  return {
+    platform: 'x11', hwndOf, windowRect: rect, clientRect: rect, dipRect: rect,
+    isWindow: h => !!info(h),
+    isMinimized: h => { const i = info(h); return !!i && !i.viewable; },
+    isVisible: h => { const i = info(h); return !!i && i.viewable; },
+    foreground: () => Number((sh('xdotool', ['getactivewindow']) || sh('xdotool', ['getwindowfocus']) || '').trim()) || null,
+    title: h => (sh('xdotool', ['getwindowname', String(h)]) || '').trim(),
+    processName(h) {
+      const pid = (sh('xdotool', ['getwindowpid', String(h)]) || '').trim();
+      try { return pid ? fs.readFileSync(`/proc/${pid}/comm`, 'utf8').trim() : ''; } catch { return ''; }
+    },
+    dpi: () => 96,
+  };
+}
+
 // A fake desktop for tests: fake.add(hwnd, {rect, client?, title, process, minimized, visible, scale}).
 function createFake() {
   const list = new Map();
@@ -125,6 +154,6 @@ function createFake() {
   return fake;
 }
 
-module.exports = process.platform === 'win32' ? windows() : createFake();
+module.exports = process.platform === 'win32' ? windows() : process.env.LENS_NATIVE === 'x11' ? x11() : createFake();
 module.exports.createFake = createFake;
 module.exports.hwndOf = hwndOf;
