@@ -11,18 +11,24 @@
 //
 //   const cap = capture({ sourceId, hwnd }, { onFrame, onBlank, onActivity, onEnded });
 //   cap.stamp                 newest token
-//   cap.current(boxes, token)  is a read of frame `token` still current: its
+//   cap.current(boxes, token)  does a read of frame `token` still count: its
 //                              token is the newest, or every later frame changed
-//                              only inside the clock this read found
-//   cap.setClock(boxes, token) mask the OCR-confirmed clock in the change check
-//                              (for a current read; returns whether it was sent)
+//                              only inside the clock and button band this read
+//                              found, or (on a board) only outside its text
+//                              (checks.js)
+//   cap.clockOnly(boxes, token) the first two only: the newest frame shows the
+//                              same board and needs no new read
+//   cap.setClock(boxes, token) mask the OCR-confirmed clock, and move the
+//                              button band to the buttons this read found, in
+//                              the change check (for a current read; returns
+//                              whether it was sent)
 //   cap.stop()
 //
 // Nothing is written to disk: the session is in memory and frames stay in
 // memory until the read that asked for them is done.
 const path = require('node:path');
-const rules = require('./rules');
 const frames = require('./frames');
+const { checks } = require('./checks');
 
 const PARTITION = 'lens-capture'; // no "persist:" prefix: in memory only
 const PLACE_MS = 250;             // how often the window's place is checked
@@ -64,6 +70,21 @@ function capture(source, callbacks = {}, opts = {}) {
   let lastPlace = '', goneSince = null;
   const placeMs = opts.placeMs || PLACE_MS, goneMs = opts.goneMs || GONE_MS;
   const history = new frames.History(); // copy of the page's, from the frames it sends
+  // The button band the page uses (frames.buttonBand of the last read sent
+  // with one), for the crop it was found on; the page drops it on a new crop.
+  let band = null, bandEpoch = null, epoch = null;
+  const bandInUse = () => (band && bandEpoch === epoch ? band : null);
+  const read = checks({
+    history,
+    stamp: () => stamp,
+    band: bandInUse,
+    stopped: () => stopped,
+    take(rect, own, token) {
+      // The page checks again against its own newest frame.
+      post({ type: 'clock', rect, band: own, token });
+      if (own) { band = own; bandEpoch = epoch; }
+    },
+  });
 
   const win = new BrowserWindow({
     show: false, width: 320, height: 240, skipTaskbar: true, focusable: false, title: 'Chalk Lens capture',
@@ -135,6 +156,7 @@ function capture(source, callbacks = {}, opts = {}) {
         const thumb = !t ? null : t instanceof Uint8Array ? t : new Uint8Array(t.buffer, t.byteOffset, t.byteLength);
         history.add(m.token, thumb && thumb.length === frames.WIDTH * frames.HEIGHT ? thumb : null,
           m.content ? { w: m.content.w, h: m.content.h } : null, m.epoch);
+        epoch = m.epoch;
         if (callbacks.onFrame) {
           callbacks.onFrame({
             token: m.token, at,
@@ -181,21 +203,8 @@ function capture(source, callbacks = {}, opts = {}) {
 
   return {
     get stamp() { return stamp; },
-    current(boxes, token) {
-      if (stopped) return false;
-      if (token === stamp) return true;
-      const match = rules.clock(boxes);
-      return !!match && history.clockOnly(token, stamp, match.rect);
-    },
-    setClock(boxes, token) {
-      if (stopped) return false;
-      const match = rules.clock(boxes);
-      const rect = match ? match.rect : null;
-      if (token !== stamp && !history.clockOnly(token, stamp, rect)) return false;
-      // The page checks again against its own newest frame.
-      post({ type: 'clock', rect, token: stamp });
-      return true;
-    },
+    ...read,
+
     stop() { if (!stopped) cleanup(); },
   };
 }

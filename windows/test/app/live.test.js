@@ -91,6 +91,24 @@ test('a read that outlasts clock-only frames still counts, and they are not re-r
   s.stop();
 });
 
+test('a read outlasted by a tap that left its text alone still counts, and the newest frame is read again', async () => {
+  let release;
+  const gate = new Promise(r => { release = r; });
+  const w0 = world();
+  w0.ocr = { isReady: true, ready: Promise.resolve(), reads: [], async read(img) { this.reads.push(img.id); if (img.id === 'slow') await gate; return board(4, [img.id]); } };
+  const s = new LiveSession({ ...w0, capture: w0.capture.start });
+  s.start({ hwnd: 42, sourceId: 'window:42:0' });
+  w0.capture.frame('slow');
+  await tick(100);
+  w0.capture.frame('tap', {}, { textOnly: true }); // a card highlighted while 'slow' was read
+  release();
+  await tick(300);
+  const names = w0.host.calls.filter(c => c[0] === 'liveFrame' && c[1].length).map(c => c[1][0].card.name);
+  assert.deepEqual(names, ['slow', 'tap'], 'the slow read shows, then the tapped frame is read');
+  assert.deepEqual(w0.ocr.reads, ['slow', 'tap']);
+  s.stop();
+});
+
 test('a read outlasted by a clock tick and then a real change is dropped', async () => {
   let release;
   const gate = new Promise(r => { release = r; });

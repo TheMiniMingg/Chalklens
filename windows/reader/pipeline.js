@@ -37,7 +37,8 @@
       this.placeDirty = true;
     }
 
-    setClock(rect, token) { return this.detector.setClock(rect, token); }
+    // band: the same read's button band (frames.buttonBand), or null.
+    setClock(rect, token, band) { return this.detector.setClock(rect, token, band); }
 
     // A fixed crop (tests, or a replay of frames that are already the phone screen).
     fix(rect) { this.fixed = rect ? { x: rect.x, y: rect.y, w: rect.w, h: rect.h } : null; }

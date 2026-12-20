@@ -138,7 +138,7 @@ test('setClock and current: the newest frame, or an older read when only its clo
   frame(1, tick(200));
   assert.equal(cap.current(none, 1), true);
   assert.equal(cap.setClock(clockBoxes, 1), true);
-  assert.deepEqual(last(), { type: 'clock', rect: clockBoxes[0] && { x: clockBoxes[0].x, y: clockBoxes[0].y, w: clockBoxes[0].w, h: clockBoxes[0].h }, token: 1 });
+  assert.deepEqual(last(), { type: 'clock', rect: clockBoxes[0] && { x: clockBoxes[0].x, y: clockBoxes[0].y, w: clockBoxes[0].w, h: clockBoxes[0].h }, band: null, token: 1 });
   frame(2, tick(120)); // the clock ticked while token 1 was read
   assert.equal(cap.current(clockBoxes, 1), true);
   assert.equal(cap.current(none, 1), false); // that read found no clock: only the newest counts
@@ -151,7 +151,7 @@ test('setClock and current: the newest frame, or an older read when only its clo
   assert.equal(cap.setClock(clockBoxes, 1), false);
   assert.equal(win.port.sent.length, before);
   assert.equal(cap.setClock(none, 3), true);
-  assert.deepEqual(last(), { type: 'clock', rect: null, token: 3 });
+  assert.deepEqual(last(), { type: 'clock', rect: null, band: null, token: 3 });
   cap.stop();
   assert.equal(cap.current(none, 3), false);
 });

@@ -37,7 +37,7 @@
   function fromMain(event) {
     const m = event.data || {};
     if (m.type === 'place') pipeline.setPlace(m.windowRect, m.clientRect);
-    else if (m.type === 'clock') pipeline.setClock(m.rect, m.token);
+    else if (m.type === 'clock') pipeline.setClock(m.rect, m.token, m.band);
     else if (m.type === 'stop') stop();
   }
 
