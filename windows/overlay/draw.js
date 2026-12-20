@@ -20,8 +20,9 @@
     ring: { teal: '#64d2e0', orange: '#ff9f0a' },
     flash: '#ffffff',
     // A quiet tip ("Under the need") has the soft colour for its title and
-    // the dim one for its detail (Mac tipSoft/tipDim, fada535).
-    tip: { fill: '#30281f', edge: '#604b32', title: '#ffbf73', detail: '#e9dccb', dim: '#b8ad9f' },
+    // the dim one for its detail (Mac tipSoft/tipDim, fada535), in a grey box,
+    // not the cash-out brown (Mac quietFill/quietEdge, f668678).
+    tip: { fill: '#30281f', edge: '#604b32', title: '#ffbf73', detail: '#e9dccb', dim: '#b8ad9f', quietFill: '#24272a', quietEdge: '#4a5056' },
     hint: { fill: rgb(0.057, 0.106, 0.088, 0.96), text: rgb(0.75, 1, 0.57) },
   };
   // Segoe UI on Windows (Variable on 11), Inter where the tests run on Linux.
@@ -139,9 +140,10 @@
       const tip = L.tipLayout(scene.tip, scene.spot, W, H, measure);
       if (tip) {
         roundRect(ctx, inset(tip.rect, 0.5), 7);
-        ctx.fillStyle = COLORS.tip.fill;
+        const quiet = !!scene.tip.quiet;
+        ctx.fillStyle = quiet ? COLORS.tip.quietFill : COLORS.tip.fill;
         ctx.fill();
-        ctx.strokeStyle = COLORS.tip.edge;
+        ctx.strokeStyle = quiet ? COLORS.tip.quietEdge : COLORS.tip.edge;
         ctx.lineWidth = 1;
         ctx.stroke();
         const heights = tip.lines.map(l => Math.ceil(measure(l.text, l.font).height));
@@ -155,7 +157,7 @@
           ctx.fillText(l.text, L.roundAway(tip.rect.x + tip.rect.w / 2 - t.width / 2), y + t.ascent);
           y += heights[i];
         });
-        placed.tip = { rect: tip.rect, quiet: !!scene.tip.quiet, lines: tip.lines.map(l => ({ text: l.text, size: l.font.size, role: l.role, color: tipColor(l.role, scene.tip.quiet) })) };
+        placed.tip = { rect: tip.rect, quiet, fill: quiet ? COLORS.tip.quietFill : COLORS.tip.fill, edge: quiet ? COLORS.tip.quietEdge : COLORS.tip.edge, lines: tip.lines.map(l => ({ text: l.text, size: l.font.size, role: l.role, color: tipColor(l.role, scene.tip.quiet) })) };
       }
     }
     // Lens's own windows over the phone screen: nothing is drawn on them.
