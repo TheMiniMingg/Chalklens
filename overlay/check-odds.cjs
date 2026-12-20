@@ -78,9 +78,10 @@ test('revealed cards: defense 71 of 72 in 2020-25, minutes 44 of 44 in 2000-05, 
 });
 test('true minutes cover tracked and on-demand players and have an off switch',()=>{
   const listed=Object.entries(payload.trueMinutes).flatMap(([id,dates])=>Object.entries(dates).map(([date,[before,after]])=>({id:Number(id),date,before,after})));
-  assert.equal(listed.length,1214);
+  assert.equal(listed.length,1215);
   // Changes of more than a minute are in a file of their own. 1.14.3 swaps in
-  // those up to two minutes and Hamilton's confirmed 40:09; one 123 s row stays.
+  // those up to two minutes and Hamilton's confirmed 40:09; 1.14.4 also Damon
+  // Jones's 123 s row, confirmed by Basketball-Reference (34:05).
   const over=fs.readFileSync(path.join(root,'inputs/minutes_overlay_2000_05_over60.txt'),'utf8').trim().split(';').flatMap(part=>{
     const [game,players]=part.split(':');
     return players.split(',').map(item=>({game,id:Number(item.split('=')[0]),after:Number(item.split('=')[1])}));
@@ -98,9 +99,9 @@ test('true minutes cover tracked and on-demand players and have an off switch',(
     moved+=C.gradeMinutes(r.before,cut)!==g.minutes;
     if(tracked.has(r.id))assert.equal(find(off,r).secs,r.before);
   }
-  assert.equal(moved,1214);
-  assert.equal(listed.filter(r=>Math.abs(r.after-r.before)>60).length,151);
-  assert.deepEqual(listed.filter(r=>Math.abs(r.after-r.before)>120).map(r=>r.id).sort(),[1888,2418]);
+  assert.equal(moved,1215);
+  assert.equal(listed.filter(r=>Math.abs(r.after-r.before)>60).length,152); // all 151 over a minute, and Jacobsen
+  assert.deepEqual(listed.filter(r=>Math.abs(r.after-r.before)>120).map(r=>r.id).sort(),[1800,1888,2418]);
   const db=new DatabaseSync(path.join(root,'build/nba.sqlite'),{readOnly:true});
   const row=db.prepare('SELECT date,seconds,minutes FROM games WHERE game_id=? AND player_id=? AND era=2000');
   let tracked2=0,held=0;
@@ -110,9 +111,10 @@ test('true minutes cover tracked and on-demand players and have an off switch',(
     tracked2++;
     const now=find(roster,{id:r.id,date:g.date}),gap=Math.abs(g.seconds-r.after);
     assert.ok(gap>60);
-    if(gap<=120||r.id===1888){
+    const confirmed={1888:2409,1800:2045}[r.id];
+    if(gap<=120||confirmed){
       // The stored row is unchanged; Lens uses the true time when it loads.
-      assert.deepEqual(payload.trueMinutes[r.id][g.date],[g.seconds,r.id===1888?2409:r.after]);
+      assert.deepEqual(payload.trueMinutes[r.id][g.date],[g.seconds,confirmed??r.after]);
       assert.equal(now.secs,payload.trueMinutes[r.id][g.date][1]);
     }else{
       held++;
@@ -122,7 +124,7 @@ test('true minutes cover tracked and on-demand players and have an off switch',(
   }
   db.close();
   assert.equal(tracked2,35);
-  assert.equal(held,0); // the one row left on its box score (123 s) is not a tracked player-era
+  assert.equal(held,0); // 1.14.4: no row over two minutes is left on its box score
   // Bosh on 2005-03-11 was stored as 48:00 and played 43:24. Same band, so it
   // is not listed. Jacobsen was stored as 33:43 and played 28:00.
   assert.deepEqual(payload.trueMinutes[2418]['2005-02-13'],[2023,1680]);

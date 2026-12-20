@@ -80,7 +80,7 @@ class TrueMinutesTest(unittest.TestCase):
         self.assertEqual([k for k in self.rows if self.games[k][1] % 60], [('0020400752', 2418)])
         swapped = true_minutes.swapped(ROOT, self.games)
         found = true_minutes.resolve(swapped, self.games)
-        self.assertEqual(sum(len(d) for d in found.values()), 1214)
+        self.assertEqual(sum(len(d) for d in found.values()), 1215)
         self.assertEqual(found['2418']['2005-02-13'], [2023, 1680])
         self.assertEqual(json.loads((ROOT/'build/overlay-data.json').read_text())['trueMinutes'], found)
 
@@ -97,13 +97,15 @@ class TrueMinutesTest(unittest.TestCase):
         self.assertEqual(len({**self.rows, **over}), 1215)
         swapped = true_minutes.swapped(ROOT, self.games)
         self.assertEqual(sum(1 for v in gap(over).values() if v <= 120), 149)
-        self.assertEqual(set(over) - set(swapped), {('0020400723', 1800)})
+        self.assertEqual(set(over) - set(swapped), set())
         # Hamilton 40:09 (Basketball-Reference); the play-by-play has 40:10.
         self.assertEqual((self.games['0020400853', 1888], over['0020400853', 1888], swapped['0020400853', 1888]),
                          (('2005-03-03', 2280), 2410, 2409))
-        # The 123 s row has no second source: it keeps its box score and stops the build if listed.
-        with self.assertRaises(ValueError):
-            true_minutes.resolve({('0020400723', 1800): over['0020400723', 1800]}, self.games)
+        # 1.14.4: the 123 s row (Damon Jones) uses Basketball-Reference's 34:05; the
+        # play-by-play has 34:03. Unconfirmed, it would stop the build.
+        self.assertEqual((self.games['0020400723', 1800], over['0020400723', 1800], swapped['0020400723', 1800]),
+                         (('2005-02-09', 1920), 2043, 2045))
+        self.assertEqual(true_minutes.resolve(swapped, self.games)['1800']['2005-02-09'], [1920, 2045])
         for key, seconds in over.items():
             if key in swapped and key not in true_minutes.CONFIRMED:
                 self.assertEqual(swapped[key], seconds)

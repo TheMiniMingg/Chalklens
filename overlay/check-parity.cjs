@@ -21,7 +21,7 @@ assert.equal(data.roster.length,260);
 assert.equal(data.shootingSources.length,25);
 assert.equal(data.roster.reduce((n,p)=>n+p.games.length,0),90868);
 assert.deepEqual(data.nbaDefense,JSON.parse(read(root,'inputs/season_defense_nba_2020.json')));
-assert.equal(Object.values(data.trueMinutes).reduce((n,days)=>n+Object.keys(days).length,0),1214);
+assert.equal(Object.values(data.trueMinutes).reduce((n,days)=>n+Object.keys(days).length,0),1215);
 console.log('Exact HTML parity including inline model, JS, CSS and data');
 if(process.argv.includes('--app')){
   const resources=path.join(build,'ChalkLens.app/Contents/Resources');
