@@ -1,0 +1,20 @@
+{
+  "commit": "a1c2ffa4b5f84e15fbf2a6495b8624b468209e75",
+  "files": {
+    "model.cjs": {
+      "from": "overlay/model.cjs",
+      "sha256": "a13458ccc34584bdf9df70b6c8e3cb646856e485634932caae8270fa156903c1",
+      "bytes": 29426
+    },
+    "ladder.cjs": {
+      "from": "overlay/ladder.cjs",
+      "sha256": "fadc49f97d18c73363b48e9d87615f4dd1539440d02aa0dcea95e20c4a5857b0",
+      "bytes": 10784
+    },
+    "realistic.cjs": {
+      "from": "overlay/realistic.cjs",
+      "sha256": "83290c18a4cbeb5afa64ac97f50237963327cab96cb92ab454e9413091a24ad0",
+      "bytes": 7832
+    }
+  }
+}
