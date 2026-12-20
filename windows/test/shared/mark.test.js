@@ -59,3 +59,11 @@ test('contract validators', () => {
   assert.equal(V.cashTip({ title: 'Cash out $27.50', detail: 'Best 54% · needs 60%+', round: 4, line: 21.5 }), null);
   assert.match(V.cashTip({ title: 'x', detail: '', round: 1, line: 1 }), /round/);
 });
+
+test('fake native: client area defaults to the window rect', () => {
+  const { createFake } = require('../../app/native');
+  const n = createFake().add(5, { rect: { x: 10, y: 10, w: 400, h: 890 } }).add(6, { rect: { x: 0, y: 0, w: 400, h: 890 }, client: { x: 8, y: 38, w: 384, h: 844 } });
+  assert.deepEqual(n.clientRect(5), { x: 10, y: 10, w: 400, h: 890 });
+  assert.deepEqual(n.clientRect(6), { x: 8, y: 38, w: 384, h: 844 });
+  assert.equal(n.clientRect(7), null);
+});

@@ -137,6 +137,7 @@ reads its own badges.
 ## Native (`windows/app/native.js`, lead)
 
 `windowRect(hwnd)` -> `{x, y, w, h}` physical px (DWM extended frame bounds) or null;
+`clientRect(hwnd)` -> the client area (no title bar or borders) in physical screen px, or null;
 `dipRect(hwnd)` -> same in Electron DIP; `isMinimized(hwnd)`, `isVisible(hwnd)`,
 `foreground()` -> hwnd, `processName(hwnd)`, `title(hwnd)`. Off Windows (tests) it returns a
 fake you can drive.

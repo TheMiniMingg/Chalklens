@@ -5,6 +5,8 @@
 //   windowRect(hwnd)  physical px {x,y,w,h} of the visible frame (DWM extended
 //                     frame bounds, no drop shadow), or null if gone
 //   dipRect(hwnd)     the same in Electron DIP (per-monitor DPI), or null
+//   clientRect(hwnd)  physical px {x,y,w,h} of the client area in screen
+//                     coordinates (no title bar or borders), or null
 //   isWindow, isMinimized, isVisible (shown, not cloaked, not minimized)
 //   foreground()      hwnd of the foreground window
 //   title(hwnd), processName(hwnd)  ('scrcpy.exe'), dpi(hwnd) (96 = 100%)
@@ -21,10 +23,13 @@ function windows() {
   const dwmapi = koffi.load('dwmapi.dll');
   const kernel32 = koffi.load('kernel32.dll');
   const RECT = koffi.struct('LENS_RECT', { left: 'long', top: 'long', right: 'long', bottom: 'long' });
+  koffi.struct('LENS_POINT', { x: 'long', y: 'long' });
   const IsWindow = user32.func('bool __stdcall IsWindow(intptr_t hWnd)');
   const IsIconic = user32.func('bool __stdcall IsIconic(intptr_t hWnd)');
   const IsWindowVisible = user32.func('bool __stdcall IsWindowVisible(intptr_t hWnd)');
   const GetWindowRect = user32.func('bool __stdcall GetWindowRect(intptr_t hWnd, _Out_ LENS_RECT *rect)');
+  const GetClientRect = user32.func('bool __stdcall GetClientRect(intptr_t hWnd, _Out_ LENS_RECT *rect)');
+  const ClientToScreen = user32.func('bool __stdcall ClientToScreen(intptr_t hWnd, _Inout_ LENS_POINT *point)');
   const GetForegroundWindow = user32.func('intptr_t __stdcall GetForegroundWindow()');
   const GetWindowTextW = user32.func('int __stdcall GetWindowTextW(intptr_t hWnd, _Out_ void *text, int count)');
   const GetWindowThreadProcessId = user32.func('uint32_t __stdcall GetWindowThreadProcessId(intptr_t hWnd, _Out_ uint32_t *pid)');
@@ -44,6 +49,13 @@ function windows() {
     if (DwmRect(h, DWMWA_EXTENDED_FRAME_BOUNDS, r, koffi.sizeof(RECT)) !== 0 && !GetWindowRect(h, r)) return null;
     const w = r.right - r.left, hh = r.bottom - r.top;
     return w > 0 && hh > 0 ? { x: r.left, y: r.top, w, h: hh } : null;
+  }
+  function clientRect(h) {
+    if (!isWindow(h)) return null;
+    const r = {}, p = { x: 0, y: 0 };
+    if (!GetClientRect(h, r) || !ClientToScreen(h, p)) return null;
+    const w = r.right - r.left, hh = r.bottom - r.top;
+    return w > 0 && hh > 0 ? { x: p.x, y: p.y, w, h: hh } : null;
   }
   function cloaked(h) {
     const v = [0];
@@ -68,7 +80,7 @@ function windows() {
     } finally { CloseHandle(proc); }
   }
   return {
-    platform: 'win32', hwndOf, isWindow, windowRect, title, processName,
+    platform: 'win32', hwndOf, isWindow, windowRect, clientRect, title, processName,
     isMinimized: h => isWindow(h) && IsIconic(h),
     isVisible: h => isWindow(h) && IsWindowVisible(h) && !IsIconic(h) && !cloaked(h),
     foreground: () => Number(GetForegroundWindow()) || null,
@@ -83,7 +95,7 @@ function windows() {
   };
 }
 
-// A fake desktop for tests: fake.add(hwnd, {rect, title, process, minimized, visible, scale}).
+// A fake desktop for tests: fake.add(hwnd, {rect, client?, title, process, minimized, visible, scale}).
 function createFake() {
   const list = new Map();
   let front = null;
@@ -96,6 +108,7 @@ function createFake() {
     focus(h) { front = h === null ? null : Number(h); return fake; },
     isWindow: h => list.has(Number(h)),
     windowRect: h => (get(h) ? { ...get(h).rect } : null),
+    clientRect: h => (get(h) ? { ...(get(h).client || get(h).rect) } : null),
     dipRect(h) {
       const w = get(h);
       if (!w) return null;

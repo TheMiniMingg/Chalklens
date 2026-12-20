@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Chalk Lens for Windows: reads a phone mirror window of Chalkboard and shows the odds. For friends; separate from the Mac app.",
+  "author": "Chalk Lens",
   "main": "app/main.js",
   "license": "UNLICENSED",
   "engines": {
@@ -17,7 +18,8 @@
     "fetch-models": "node reader/fetch-models.cjs",
     "build-data": "node scripts/build-data.cjs",
     "scan": "node scripts/scan-build.cjs dist/win-unpacked",
-    "dist": "electron-builder --win zip --x64 --publish never"
+    "dist": "electron-builder --win zip --x64 --publish never",
+    "package": "node scripts/package-win.cjs"
   },
   "dependencies": {
     "koffi": "3.5.1",
@@ -25,6 +27,7 @@
   },
   "devDependencies": {
     "@electron/asar": "3.4.1",
+    "@electron/packager": "20.3.1",
     "electron": "45.8.2",
     "electron-builder": "26.18.0"
   },
