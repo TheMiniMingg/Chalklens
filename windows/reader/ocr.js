@@ -98,11 +98,27 @@ function createOcr({ modelsDir, threads, zoom = null } = {}) {
     });
   };
 
-  api.close = () => {
-    if (closed) return;
+  // Ending the worker thread while onnxruntime is inside a run aborts the
+  // whole process ("terminate called after throwing Napi::Error"), so close
+  // asks the worker to finish the run it is in, drop the queued ones and exit
+  // by itself. Returns a promise that settles once the worker is gone; quit
+  // only after it (terminate is the last resort, after waitMs).
+  let gone = null;
+  api.close = (waitMs = 15000) => {
+    if (gone) return gone;
     closed = true;
     api.isReady = false;
-    if (worker) worker.terminate();
+    if (!worker) return (gone = Promise.resolve());
+    const w = worker;
+    gone = new Promise((resolve) => {
+      let timer = null;
+      w.once('exit', () => { if (timer) clearTimeout(timer); resolve(); });
+      timer = setTimeout(() => w.terminate(), waitMs);
+      timer.unref();
+      w.ref(); // hold the process until the worker is gone
+      w.postMessage({ type: 'close' });
+    });
+    return gone;
   };
   return api;
 }
