@@ -18,7 +18,8 @@ import WebKit
             let marks=try scorer.score(boxes:boxes,extra:[],sample:"rs").marks
             values += marks.map {Int(($0.rate!*1000).rounded())}
         }
-        guard values == [895,882,875,786,944,897,800,833,875,903] else {throw CocoaError(.coderInvalidValue)}
+        // Card 4 is 733 (11/15) since the 2000-05 minutes fix moved a Cassell game into Med.
+        guard values == [895,882,875,733,944,897,800,833,875,903] else {throw CocoaError(.coderInvalidValue)}
         print("JSCore verified 10 bundled preview histories")
         _ = NSApplication.shared
         let config=WKWebViewConfiguration()

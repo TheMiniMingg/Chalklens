@@ -15,7 +15,8 @@ import ScreenCaptureKit
     private var window = NSWindow(contentRect: NSRect(x:0,y:0,width:340,height:384),
                                   styleMask:[.titled,.closable], backing:.buffered, defer:false)
     private let content = NSImageView()
-    private let expected = [[895,882],[875,786],[944,897],[800,833],[875,903]]
+    // 733 = Sam Cassell 11/15 after the 2000-05 minutes fix (was 11/14).
+    private let expected = [[895,882],[875,733],[944,897],[800,833],[875,903]]
     private var lastRead = ""
     private var reads = 0
     private var active = true
