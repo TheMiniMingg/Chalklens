@@ -52,6 +52,17 @@ the fitted zoom with the detector's size cap raised to match. On the one 70%
 frame where the line was missed it found the line (22.5) and all 4 cards; the
 same zoom without raising the cap, or half the zoom, did not. The retry only
 runs on a board frame with no badges (0 of 605 at full size, 1 of 605 at 70%).
+
+Read time (21 board frames each, the app's worker with 3 threads, 4 cloud
+cores, nothing else running): 403 x 718 phone screen (70% window) median
+1,074 ms (max 1,458), fixed 2x there 697 ms; 576 x 1,026 (Mac size) 951 ms
+(max 1,022); 806 x 1,436 (140%) 893 ms (max 1,151). The fitted zoom costs
+about half again on small windows, for the text size that was tested.
+
+Closing: `await ocr.close()` lets the read in progress finish, drops queued
+reads, frees the models and ends the worker. Ending the worker inside an
+onnxruntime run aborts the whole process (`terminate called after throwing an
+instance of 'Napi::Error'`), so the app quits only after `close()` settles.
 Models: `npm run fetch-models` (pinned URLs and SHA-256, never committed;
 packaging copies `reader/models` to `resources/models`).
 
@@ -141,6 +152,6 @@ for each read; `opts.windowRect`/`clientRect` or `opts.content` set the crop.
 - Whether the mouse pointer shows in the captured frames (`cursor: 'never'` is
   asked for; Chromium may ignore it). A pointer resting on the mirror does not
   matter; moving it over the cards can trigger extra reads.
-- Speed of a 2x read on a friend's PC (0.8 s on 4 cloud cores).
+- Speed of a read on a friend's PC (about 1 s on 4 cloud cores).
 - A minimized mirror window sends no frames: the live loop's 15 s watchdog
   reports a stale stream, as on the Mac.
