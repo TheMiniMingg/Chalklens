@@ -1,6 +1,6 @@
-# Chalk Lens 1.14.3
+# Chalk Lens 1.14.4
 
-Build 28.
+Build 29.
 
 [Matched shooting, data provenance, formula and holdout results](SHOOTING.md) explains the experimental estimate. The exact historical count remains primary.
 
@@ -23,6 +23,18 @@ The number of runs in the list includes partial runs. A first-round offer waits 
 Open the runs button when it says **Check**, after a break or a possible new run. The latest unlinked reading stays outside the count. Choose **Same as Run** when the previous unknown run continued, **Count as new** for a different played run or **Skip and wait for R1** to leave it out; an open run before it stays out of the count too. **Edit** corrects any run, including its round and outcome. **Remove…** asks again before renumbering. **Add run** records a missed run. Only enable **Follow this run** to keep updating an unknown entry. These controls only change the log.
 
 The list survives stopping Live, Reset and reloading the Lens window. Quitting Lens clears the list, but not the win rate. Saved evaluations use their existing separate History store. Preview, opened images, pastes, area captures and History do not add runs. See [the candidate notes](../CANDIDATE.md) for coverage and limits.
+
+## Capture, real odds and the tip on the game (1.14.4)
+
+**Result screens that animate are read.** Lens drops a reading that a newer frame replaced while Vision read it. The WINNER card, ROUND N CLEARED and the end screens animate, so on Dec 19 every reading of them was replaced: no WINNER card was read and Game Over was read on 41 of 254 games. Lens now passes a replaced reading on when it is a result screen (never a board, a badge or a status), to the Runs list and the ladder book only. Pick cards whose sentence wraps onto two lines, or that show no sentence, are read too. ROUND N CLEARED tells the ladder book every pick so far cleared.
+
+**Free play.** A free-play CASHED OUT shows the multiplier as its payout (1.25X, 2X …) and a full win shows 100X WINNER. They count now, as a cash-out at the rung whose multiplier it is, or as all eight won. A multiplier that is not the rung's, or one under GAME OVER, never counts. The ladder book marks free-play runs (the free_play column of the runs export).
+
+**Runs stay whole.** A lost reply for the live round ends the run in the ladder book, and a board two or three rounds on, within 30 seconds a round, continues the open run rather than starting another (a round's board can go unread).
+
+**Real odds** (a switch in the CARDS header, off at first) shows, from your ladder book, how often each round's board was cleared, the chance of reaching it and from how many games, counting every decided round since the book first saved a run's end. A round with fewer than 30 decided boards says **not enough yet**. Display only: no badge, ★, need or tip changes.
+
+**The cash-out tip shows on the game too**, next to the line to beat: **Cash out $27.50** and, when it fits, **Best 54% · needs 60%+**. It fires on the same rules as in the panel (all ten cards read and steady, cashing beats going on in the chosen mode) and comes down with any other frame. It sits in the empty part of the header left of the line's number and covers no card or hint; in a window too small for that, on the top edge.
 
 ## Live panel (1.14.3)
 

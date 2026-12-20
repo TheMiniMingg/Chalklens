@@ -1,3 +1,18 @@
+# Chalk Lens 1.14.4 · build 29
+
+## What is new since 1.14.3 (build 28)
+
+Made so the next long test can be parsed: the Dec 19 run of 254 games saved the picks on 272 of 746 rounds, read Game Over on 41 games and missed every free-play ending.
+
+* **Result screens that animate are read.** Lens dropped every Vision reading that a newer frame replaced while it was read. The WINNER card, ROUND N CLEARED and the end screens (GAME OVER, CASHED OUT, 100X WINNER) animate, so they were almost never kept: 0 WINNER cards on Dec 19. A replaced reading of a result screen (never a board) now goes to the Runs list and the ladder book, with no badge, status or panel frame. How many more this saves can only be measured live: the log never kept replaced frames.
+* **Picks.** Pick cards whose sentence wraps (*Ricky Davis scored 22* / *points on …*) or that show no sentence (the name above the matchup, the points under **Points**) are read. Replaying the Dec 19 End screens log: 859 pick-card readings parsed, 830 before (all 29 that failed). ROUND N CLEARED names every pick so far; the ladder book marks them cleared. A later round seen passes the earlier unknown ones.
+* **Free-play endings count.** CASHED OUT with a multiplier payout (1.25X, 2X, 3.25X …) is a cash-out at the rung of that multiplier, and 100X WINNER with 8 OF 8 is all eight won, in the Runs list, the run record and the ladder book (runs.free; free_play in the export). A multiplier that is not the rung's, or one under GAME OVER, never counts. Dec 19 replay: 0 → 4 counted (three cash-outs and the 100X win at 9:51 PM).
+* **Runs stay whole.** A lost reply for the live round ends the book's run; a board two or three rounds on within 30 seconds a round continues the open run. Dec 19 replay against the corrected audit table: games split 4 → 1, runs joining two games 2 → 0, round outcomes agreeing 722 → 742 of 746, games with no ending 24 → 7, picks fully saved 217 → 242 rounds.
+* **Real odds** (switch, off at first): per round, the share of boards cleared, the chance of reaching it and from how many games, from the ladder book, counting every decided round since its first saved run end; under 30 decided boards it says **not enough yet**. On the Dec 19 replay book: R1 78.5%, R2 64.1, R3 65.3, R4 63.0, R5 52.9 (the audit's table: 78.6, 64.5, 64.8, 62.2, 52.9). Display only.
+* **The cash-out tip on the game.** When the panel's tip fires (same rules: all ten cards read and steady, cashing beats going on in the chosen mode), the game shows **Cash out $X** and, when it fits, **Best N% · needs M%+**, in the empty header space left of the line to beat (found on 5,866 of 5,867 Dec 19 boards), clear of every card and hint. Any other frame, motion or reset takes it down. This replaces the 1.14.0 rule that the tip shows only in the panel.
+* **Damon Jones, 2005-02-09:** 34:05 (Basketball-Reference; play-by-play 34:03) instead of his 32:00 box score: 1,215 games on true time. On-demand only, so no tracked card's odds move. The 67 other band changes on the 1.14.3 audit's follow-up list stay on box minutes for now, so the long test runs on the same odds as 1.14.3.
+* **Unchanged:** every badge value, ★, ◆, need, cash-out threshold and the tip's firing rules.
+
 # Chalk Lens 1.14.3 · build 28
 
 ## What is new since 1.14.2 (build 27)

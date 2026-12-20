@@ -262,7 +262,7 @@ function recordBoard(group,kind,items,line,sample,round=null,live=null){
   });
   const revision=group.revision+1;
   const saved=journal.add({id:group.run+'-'+revision,run:group.run,revision,kind,source:'Local',
-    line,sample,round,time:Date.now(),offers,version:'1.14.3',data:archive.data,model:archive.model,
+    line,sample,round,time:Date.now(),offers,version:'1.14.4',data:archive.data,model:archive.model,
     archive:archive.archive});
   if(saved){
     group.signature=signature;group.revision=revision;selectedBoard=null;
