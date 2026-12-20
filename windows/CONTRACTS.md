@@ -3,7 +3,7 @@
 Owner of this file and of `windows/app/`: the lead thread ("Build Lens for friends' Windows PCs").
 Change a contract only through the lead; say what changed in the PR.
 
-Mac reference: `overlay/` at **fada535** (branch `lens-1.14.4-capture`, Lens 1.14.4 build 30: the cash-out math fixes; was a1c2ffa).
+Mac reference: `overlay/` at **de1a6c6** (branch `lens-1.14.4-capture`, Lens 1.14.4 build 30 fada535, the cash-out math fixes, plus a tooltip; was a1c2ffa).
 When Mac 1.14.4 merges, the pin moves to that merge commit (see `MAC_PIN`). The Windows code never
 imports from `overlay/` at run time: it copies what it needs into `windows/` with
 `scripts/sync-mac.cjs`, which records the source commit and file hashes.

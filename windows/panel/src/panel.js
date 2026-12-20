@@ -33,7 +33,7 @@ function realisticRate(value,w){
   if(value==null)return '';
   const thin=!w||w.small||w.rate==null;
   return '<small class="weighted realistic'+(thin?' gold':'')+'" title="H adjusted for this round. '+
-    'The hints can differ from ours by a band, and the game seems to pick its cards near a target for each round. Provisional. The ★ and the badges on the game use it; this list keeps the order of H.'+
+    'The hints can differ from ours by a band, and the game seems to pick its cards near a target for each round. Provisional. The ★ and the badges on the game use it. Cards with fewer than 5 matched games are not ranked by it.'+
     (thin?' Small sample.':'')+'">Typical this round: '+Realistic.whole(value)+'%</small>';
 }
 // The headline for a ranked card (5+ matched games): Typical, the number on its badge.

@@ -1,5 +1,5 @@
 {
-  "commit": "fada535e5a42476cd4749e5187cdc0fd8bf43b50",
+  "commit": "de1a6c6de5926a0493e34b2b7e14d26331251b5e",
   "files": {
     "panel.html": {
       "from": "overlay/panel.html",
@@ -13,8 +13,8 @@
     },
     "panel.js": {
       "from": "overlay/panel.js",
-      "sha256": "98e4477f16f19a4433db13b2b07e1cad2c6793f280bb906906bacd660f36033c",
-      "bytes": 102355
+      "sha256": "ab16e12b80418982a9cb46e80232d298dce004e2bcb7dbcead587a8ba9eadfcc",
+      "bytes": 102383
     },
     "scenario.js": {
       "from": "overlay/scenario.js",
