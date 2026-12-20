@@ -1,0 +1,12 @@
+node_modules/
+dist/
+out/
+# built or downloaded at build time, never committed
+engine/data/
+panel/build/
+reader/models/
+*.onnx
+league.zip
+*.sqlite*
+# Test fixtures from the user's recordings stay in project files
+test/fixtures/private/
