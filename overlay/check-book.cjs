@@ -35,7 +35,7 @@ function panel(saved={},lens=true){
     vm.runInContext(read(f),ctx,{filename:f});
   window.configureLens('1.14.0',true,true);
   const file=path.join(fs.mkdtempSync(path.join(os.tmpdir(),'book-')),'book.sqlite');
-  return {window,tick,el,messages,marks:[],file,run:code=>vm.runInContext(code,ctx),
+  return {window,tick,el,messages,marks:[],tips:[],file,run:code=>vm.runInContext(code,ctx),
     book:window.Book,live:()=>el('liveBook').innerHTML};
 }
 // Boards written straight to the book are in proven board order unless they say otherwise.
@@ -48,6 +48,7 @@ async function pump(p){
     while(p.messages.length){
       const m=p.messages.shift();
       if(m.action==='bookMarks')p.marks.push(m);
+      if(m.action==='cashTip')p.tips.push(m);
       if(m.action==='ladder')p.window.ladderReply(m.token,python(p.file,m.value));
     }
     await new Promise(r=>setImmediate(r));
@@ -959,13 +960,17 @@ test('the cash-out tip waits for the book and never speaks over a known answer',
   assert.equal(p.window.localStorage.getItem('chalk.lens.cashtip'),'ev');
   p.el('tipEV').checked=false;p.el('tipSafe').onchange();
   assert.equal(p.window.localStorage.getItem('chalk.lens.cashtip'),'safe');
-  // Only the book's own requests ever left the panel.
-  assert.ok(before);assert.deepEqual(p.messages,[]);assert.deepEqual(p.marks,[]);
+  // Only the book's own requests ever left the panel, and (1.14.4) the tip's
+  // words for the game, with this frame's round and line.
+  assert.ok(before);assert.deepEqual(p.messages.filter(m=>m.action!=='cashTip'),[]);assert.deepEqual(p.marks,[]);
+  assert.deepEqual(JSON.parse(JSON.stringify(p.messages)).map(m=>[m.round,m.line,m.title,m.detail]),
+    [[2,16.5,'Cash out $6.25','Best 40% · needs 47%+'],[2,16.5,'Cash out $6.25','Best 40% · needs 61%+']]);
   // SOLVED names a pick that clears this board. Nothing suggests cashing then.
   const s=await start({});
   read(s);await pump(s);read(s,6);
   assert.match(s.live(),/SOLVED<\/b> · pick Player 3/);
   assert.equal(tip(s),'');
+  assert.deepEqual([...s.tips,...s.messages].filter(m=>m.action==='cashTip'&&m.title),[]); // nor on the game
   assert.deepEqual(Object.keys(s.marks.at(-1)).sort(),['action','board','cards','generation','line','round']);
   // So does a conflict: it may be a pick that clears. A near match and an earlier miss
   // name none, so the rates decide.
@@ -978,6 +983,8 @@ test('the cash-out tip waits for the book and never speaks over a known answer',
       q.el('tipEV').checked=ev;q.el(ev?'tipEV':'tipSafe').onchange();
       if(why==='Conflict')assert.equal(tip(q),'',why);else assert.match(tip(q),ev?/Max EV/:/Play safe/,why);
     }
+    const game=[...q.tips,...q.messages].filter(m=>m.action==='cashTip'&&m.title);
+    if(why==='Conflict')assert.deepEqual(game,[],why);else assert.ok(game.length,why);
     assert.deepEqual(q.marks,[],why);
   }
   // Without an answer from the book, a known board cannot be ruled out.
