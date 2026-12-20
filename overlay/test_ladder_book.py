@@ -1,4 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor
+import csv
+import io
 import json
 import os
 import sqlite3
@@ -799,6 +801,101 @@ class GameScreensTest(unittest.TestCase):
         self.assertEqual((run['outcome'], run['won'], run['payout']), ('cashed', 3, 27.5))
         recent = self.call(op='recent')
         self.assertEqual(recent['run']['outcome'], 'cashed')
+
+    def test_free_play_cash_out_keeps_the_multiplier(self):
+        # 1.14.4: free play pays the rung's multiplier ("2X" after R2), stored as 2 with free=1.
+        self.play('A', 3)
+        self.assertIn('error', self.call(op='ended', run=dict(id='A'), won=2, outcome='cashed', payout=1.25, free=True))
+        out = self.call(op='ended', run=dict(id='A'), won=2, outcome='cashed', payout=2, free=True)
+        self.assertNotIn('error', out)
+        self.assertTrue(out['free'])
+        run = self.rows('SELECT * FROM runs')[0]
+        self.assertEqual((run['outcome'], run['won'], run['payout'], run['free']), ('cashed', 2, 2.0, 1))
+        self.assertEqual(self.outcomes('A'), {1: 'passed', 2: 'passed', 3: 'unknown'})
+        # All eight won pays 100X; a free loss pays nothing and is not marked free.
+        self.play('B', 8, 1000)
+        self.assertNotIn('error', self.call(op='ended', run=dict(id='B'), won=8, outcome='cashed', payout=100, free=True))
+        self.play('C', 2, 2000)
+        self.assertNotIn('error', self.call(op='ended', run=dict(id='C'), won=1, outcome='lost', payout=0, free=True))
+        self.assertEqual({r['id']: r['free'] for r in self.rows('SELECT id, free FROM runs')}, {'A': 1, 'B': 1, 'C': None})
+
+    def test_the_count_that_cleared_is_kept_without_the_list(self):
+        # 1.14.4: "+N See who won" on a miss (N+3) or "No other players cleared" (0):
+        # how many of the board cleared, saved even when the list is never opened.
+        self.play('A', 2)
+        r2 = board(2, 18.5, 100)
+        miss = {token(3, 100): dict(result='missed', points=15)}
+        out = self.call(op='screen', board=r2, run=dict(id='A'), picks=[token(3, 100)], results=miss, winners=5)
+        self.assertNotIn('error', out)
+        self.assertEqual(self.rows('SELECT winners FROM run_rungs WHERE round=2')[0]['winners'], 5)
+        # The first count stays; another one is noted and kept out.
+        again = self.call(op='screen', board=r2, run=dict(id='A'), results={}, winners=4)
+        self.assertIn('winners', again['kept'])
+        self.assertEqual(self.rows('SELECT winners FROM run_rungs WHERE round=2')[0]['winners'], 5)
+        # R1 has none yet; a count can't be over ten, negative or not a whole number.
+        self.assertIsNone(self.rows('SELECT winners FROM run_rungs WHERE round=1')[0]['winners'])
+        for bad in (11, -1, 2.5, True, '5'):
+            self.assertIn('error', self.call(op='screen', board=board(1, 17.5), run=dict(id='A'), results={}, winners=bad), bad)
+        # Fewer than the cards known to have cleared, or more than could have: misread.
+        self.play('B', 1, 1000)
+        r1 = board(1, 17.5, 0)
+        both = {token(i): dict(result='cleared', points=20) for i in (1, 2)}
+        self.call(op='screen', board=r1, run=dict(id='B'), picks=[token(1), token(2)], results=both)
+        self.assertIn('winners', self.call(op='screen', board=r1, run=dict(id='B'), results={}, winners=1)['kept'])
+        nine = {token(i): dict(result='missed') for i in range(3, 10)}
+        self.call(op='screen', board=r1, run=dict(id='B'), results=nine)
+        self.assertIn('winners', self.call(op='screen', board=r1, run=dict(id='B'), results={}, winners=4)['kept'])
+        self.assertIsNone(self.rows("SELECT winners FROM run_rungs WHERE run='B'")[0]['winners'])
+        self.assertNotIn('winners', self.call(op='screen', board=r1, run=dict(id='B'), results={}, winners=3)['kept'])
+        self.assertEqual(self.rows("SELECT winners FROM run_rungs WHERE run='B'")[0]['winners'], 3)
+        # The runs export has it as the last column.
+        db = book.connect(self.path)
+        try:
+            out = io.StringIO()
+            book.export_runs(db, out)
+        finally:
+            db.close()
+        rows = list(csv.reader(io.StringIO(out.getvalue())))
+        self.assertEqual(rows[0][-1], 'winners')
+        self.assertEqual(sorted(r[-1] for r in rows[1:]), ['', '3', '5'])
+
+    def test_a_later_round_passes_every_earlier_one(self):
+        # 1.14.4 keeps a run whole when Lens never read a round's board: R4 passes R1 and R2 too.
+        for n in (1, 2, 4):
+            self.assertNotIn('error', self.call(op='sight', board=board(n, 16.5 + n, 100 * (n - 1)), run=dict(id='A')))
+        self.assertEqual(self.outcomes('A'), {1: 'passed', 2: 'passed', 4: 'unknown'})
+
+    def test_real_odds_count_every_round_with_a_result_since_the_first_ended_run(self):
+        # Before any run has an end (Lens before 1.14.2 saved no loss), nothing counts.
+        self.play('old', 3, 10)
+        out = self.call(op='rounds')
+        self.assertIsNone(out['since'])
+        self.assertEqual([r['games'] for r in out['rounds']], [0] * 8)
+        self.assertEqual(out['minimum'], book.REAL_ODDS_MIN)
+        # Then: A lost R3, B cashed out after R2 (R3 never played), C still open at R2.
+        book.REAL_ODDS_MIN, minimum = 2, book.REAL_ODDS_MIN
+        try:
+            self.play('A', 3, 1000)
+            self.assertNotIn('error', self.call(op='ended', run=dict(id='A'), won=2, outcome='lost', payout=0))
+            self.play('B', 3, 2000)
+            self.assertNotIn('error', self.call(op='ended', run=dict(id='B'), won=2, outcome='cashed', payout=10))
+            self.play('C', 2, 3000)
+            live = self.call(op='rounds')
+            # Then D starts: C was left at R2 with no result.
+            self.play('D', 1, 4000)
+            out = self.call(op='rounds')
+        finally:
+            book.REAL_ODDS_MIN = minimum
+        rounds = {r['round']: r for r in out['rounds']}
+        self.assertEqual([(rounds[n]['passed'], rounds[n]['lost']) for n in (1, 2, 3)], [(3, 0), (2, 0), (0, 1)])
+        self.assertEqual((rounds[1]['rate'], rounds[2]['rate'], rounds[3]['rate']), (1.0, 1.0, None))
+        self.assertEqual((rounds[1]['reach'], rounds[3]['reach'], rounds[4]['reach']), (1.0, 1.0, None))
+        self.assertEqual(live['rounds'], out['rounds'])
+        # While C's R2 is on screen it is not done, so not left out (UI audit 1.14.4);
+        # once D starts it has no result. D's R1 on screen is not left out; B's unplayed
+        # R3 never is; the old run is before.
+        self.assertEqual((live['left_out'], out['left_out']), (0, 1))
+        self.assertIsNone(out['all8'])
 
     def test_a_payout_counting_up_turns_the_loss_into_a_cash_out(self):
         self.play('A', 3)

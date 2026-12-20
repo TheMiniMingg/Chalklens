@@ -54,14 +54,16 @@ struct SessionRuns {
     // a second frame agrees, unless the title says CASHED OUT or all eight
     // rounds were won. Until then the reading before it (the $0) is what
     // settles, if it had not counted yet.
-    private var latest:(key:[Int],row:Row,doubtful:Bool,payout:Double)?
-    private var held:(key:[Int],row:Row,payout:Double)?
+    private var latest:(key:[Int],row:Row,doubtful:Bool,payout:Double,free:Bool)?
+    private var held:(key:[Int],row:Row,payout:Double,free:Bool)?
     private var counted:[Int]?
     // The latest Game Over reading that counted, for the ladder book, whatever
     // the list made of it: rounds won, cashed out or not, the payout, and which
     // end screen it was read on (one number per screen, so a payout counting up
     // on the same screen keeps it). serial changes with every count.
-    struct End: Equatable {var screen:Int; var won:Int; var cashed:Bool; var payout:Double; var serial:Int}
+    // free: the payout is the free-play multiplier the screen showed ("2X" is 2),
+    // not dollars (1.14.4).
+    struct End: Equatable {var screen:Int; var won:Int; var cashed:Bool; var payout:Double; var serial:Int; var free=false}
     private(set) var lastEnd:End?
     private var screens=0
     // Counts every Game Over reading, so Lens can tell that a second passed
@@ -153,7 +155,16 @@ struct SessionRuns {
     // in view. Vision reads the zero as the letter O ("2OF8", "$O"). The
     // balance in the corner and the ladder's rung amounts are other dollar
     // amounts, so each value must sit on its label.
-    static func summary(_ boxes:[[String:Any]]) -> (won:Int,payout:Double,cashedOut:Bool,gameOver:Bool)? {
+    // Free play (End screens log, Dec 19, 1.14.4): a cash-out shows the rung's
+    // multiplier under Payout ("1 OF 8" and "1.25X", "2X") with PLAY AGAIN •
+    // FREE, and all eight won shows "100X WINNER" over "8 OF 8" and "100X". A
+    // GAME OVER still shows "$0". A multiplier counts only when it is the one
+    // the ladder pays for the rounds won, never under GAME OVER, and a WINNER
+    // title only with 8 of 8.
+    typealias Summary=(won:Int,payout:Double,cashedOut:Bool,gameOver:Bool,winner:Bool,free:Bool)
+    // What each rung pays in free play, R1 to R8.
+    static let multipliers:[Double]=[1.25,2,3.25,5.5,10,20,50,100]
+    static func summary(_ boxes:[[String:Any]]) -> Summary? {
         let read=boxes.compactMap { box -> (text:String,rect:CGRect)? in
             guard let raw=box["t"] as? String,let x=number(box["x"]),let y=number(box["y"]),
                   let w=number(box["w"]),let h=number(box["h"]),w>0,h>0 else {return nil}
@@ -162,7 +173,9 @@ struct SessionRuns {
             return (text,CGRect(x:x,y:y,width:w,height:h))
         }
         let titles=read.compactMap { $0.text.wholeMatch(of:#/(game over|cashed ?out)[!. ]*/#)?.1 }
-        guard !titles.isEmpty || read.contains(where:{ $0.text.hasPrefix("play again") }) else {return nil}
+        // "100X WINNER": all eight won. A pick card's own WINNER! has no amount.
+        let winner=read.contains { $0.text.wholeMatch(of:#/(?:[0-9][0-9.,]* ?[xх]|\$ ?[0-9][0-9.,]*) ?winner[!. ]*/#) != nil }
+        guard !titles.isEmpty || winner || read.contains(where:{ $0.text.hasPrefix("play again") }) else {return nil}
         let cashedOut=titles.contains { $0.hasPrefix("cashed") }
         let gameOver = !cashedOut && titles.contains("game over")
         func value<T>(_ label:String,_ parse:(String) -> T?) -> T? {
@@ -182,19 +195,30 @@ struct SessionRuns {
                 .replacingOccurrences(of:"i",with:"1").replacingOccurrences(of:"l",with:"1"))
         }
         // $0, $12.5, $1,250.00: only whether anything was paid matters.
-        let payout=value("payout") { text -> Double? in
+        // In free play the multiplier: "2X", "1.25X", "100X" (Vision: "1.25х").
+        let paidOut=value("payout") { text -> (Double,Bool)? in
+            if let m=text.wholeMatch(of:#/([0-9][0-9o]{0,2}(?:[.,][0-9o]{1,2})?) ?[xх]/#) {
+                let digits=String(m.1).replacingOccurrences(of:"o",with:"0").replacingOccurrences(of:",",with:".")
+                return Double(digits).map { ($0,true) }
+            }
             guard let m=text.wholeMatch(of:#/\$ ?([0-9o]{1,3}(?:[, ]?[0-9o]{3})*(?:[.,][0-9o]{1,2})?)/#) else {return nil}
             var digits=String(m.1).replacingOccurrences(of:"o",with:"0").replacingOccurrences(of:" ",with:"")
             if let cents=digits.firstMatch(of:#/[.,][0-9]{1,2}$/#) {
                 let whole=digits[..<cents.range.lowerBound].filter(\.isNumber)
                 digits=whole+"."+digits[cents.range].dropFirst()
             } else {digits=digits.filter(\.isNumber)}
-            return Double(digits)
+            return Double(digits).map { ($0,false) }
         }
-        guard let won,let payout else {return nil}
+        guard let won,let (payout,free)=paidOut else {return nil}
         // CASHED OUT over a $0 payout is a misread: no reading.
         if cashedOut && payout==0 {return nil}
-        return (won,payout,cashedOut,gameOver)
+        // The WINNER title is all eight won, and in free play pays 100X.
+        if winner && (won != 8 || gameOver || cashedOut || free && payout != 100) {return nil}
+        // A free-play multiplier must be what the ladder pays for the rounds won
+        // ("10F 8" with "1.25X"). GAME OVER shows "$0" in free play too, so a
+        // multiplier read under it is no reading.
+        if free && (gameOver || won<1 || payout != multipliers[won-1]) {return nil}
+        return (won,payout,cashedOut,gameOver,winner,free)
     }
 
     // What the end screen paid, for the run. A cash-out is only ever shown
@@ -202,7 +226,7 @@ struct SessionRuns {
     // below 8 of 8, so an amount read under that title is a misread of the $0
     // and the run is lost, however many frames agree ("$6" twice counted a
     // cash-out in 1.14.2). The raw reading stays in the end-screen log.
-    static func paid(_ end:(won:Int,payout:Double,cashedOut:Bool,gameOver:Bool)) -> Double {
+    static func paid(_ end:Summary) -> Double {
         end.gameOver && end.won<8 ? 0:end.payout
     }
 
@@ -254,16 +278,20 @@ struct SessionRuns {
             // but under CASHED OUT: Vision can read $0 as $8. All 8 won outside
             // CASHED OUT counts only once this run reached R8 here: Vision can read
             // "3 OF 8" as "8 OF 8" on the same frames as a paid misread.
+            // 1.14.4: the free-play WINNER screen names all eight won in its title
+            // and pays 100X, so it needs no R8 seen here (summary checks both).
             let reached=state.mode == .tracking && (state.rows.last?.round ?? 0)>=8
-            let unpaid=end?.cashedOut != true && paid>0 && (won<8 || !reached)
+            let titled=end?.cashedOut == true || end?.winner == true
+            let unpaid = !titled && paid>0 && (won<8 || !reached)
             let agreed=latest?.key==key && !unpaid
             readingsSeen+=1
-            let doubtful = unpaid || !agreed && end?.cashedOut != true && paid==8
+            let doubtful = unpaid || !agreed && !titled && paid==8
+            let free=end?.free == true && paid>0
             if doubtful {
-                if let prior=latest,!prior.doubtful {held=(prior.key,prior.row,prior.payout)}
+                if let prior=latest,!prior.doubtful {held=(prior.key,prior.row,prior.payout,prior.free)}
             } else {held=nil}
-            latest=(key,event,doubtful,paid)
-            if agreed {count(event,key,paid)}
+            latest=(key,event,doubtful,paid,free)
+            if agreed {count(event,key,paid,free:free)}
             return
         }
         // After any Game Over on show has counted: a board ends a run that missed.
@@ -355,13 +383,13 @@ struct SessionRuns {
     // under GAME OVER does not: the reading before it does, if there was one.
     mutating func settle(after mark:Int?=nil) {
         guard mark == nil || mark==readingsSeen,let latest=latest else {return}
-        if !latest.doubtful {count(latest.row,latest.key,latest.payout)}
-        else if let held {count(held.row,held.key,held.payout)}
+        if !latest.doubtful {count(latest.row,latest.key,latest.payout,free:latest.free)}
+        else if let held {count(held.row,held.key,held.payout,free:held.free)}
     }
 
     // A reading of the Game Over on show counts. The first one settles the run;
     // a later one only matters as a payout counting up (see accept).
-    private mutating func count(_ row:Row,_ key:[Int],_ payout:Double) {
+    private mutating func count(_ row:Row,_ key:[Int],_ payout:Double,free:Bool=false) {
         guard key != counted else {return}
         let same=onSummary
         let again=resumed
@@ -370,7 +398,7 @@ struct SessionRuns {
         counted=key
         if !same {screens+=1}
         if let won=row.won {
-            lastEnd=End(screen:screens,won:won,cashed:row.outcome == .cashed,payout:payout,serial:(lastEnd?.serial ?? 0)+1)
+            lastEnd=End(screen:screens,won:won,cashed:row.outcome == .cashed,payout:payout,serial:(lastEnd?.serial ?? 0)+1,free:free)
         }
         let before=state
         // A Game Over read after a MISSED card settles the run as before. One
@@ -921,12 +949,16 @@ enum GameScreens {
             return ["winner":"cleared","missed":"missed","just missed":"missed"][t]
         })
         guard verdicts.count==1,let verdict=verdicts.first else {return nil}
+        // A long name wraps the sentence: "Shai Gilgeous-Alexander scored 18" over
+        // "points on 7-of-20 …", or "Karl-Anthony Towns scored 17 points" over
+        // "on …" (29 cards unread on Dec 19, 1.14.4).
         let sentences=read.compactMap { b -> (String,Int)? in
-            guard let m=b.text.firstMatch(of:#/^([A-Za-zÀ-ÿĀ-žА-я'’.\- ]{3,40}?) scored (\d{1,3}) points? on\b/#),
+            guard let m=b.text.firstMatch(of:#/^([A-Za-zÀ-ÿĀ-žА-я'’.\- ]{3,40}?) scored (\d{1,3})(?: points?)?(?: on\b|$)/#),
                   let points=Int(m.2) else {return nil}
             return (String(m.1).trimmingCharacters(in:.whitespaces),points)
         }
-        guard sentences.count==1,let (name,points)=sentences.first,points<=200 else {return nil}
+        let sentence=read.contains { $0.text.contains(" scored ") }
+        guard let (name,points)=sentences.count==1 ? sentences.first : sentence ? nil : layout(read),points<=200 else {return nil}
         var info:[String:Any]=["kind":"pick","name":name,"points":points,"verdict":verdict]
         if let n=headerRound(raw) {info["round"]=n}
         // The line printed beside the name, just above "Points".
@@ -955,7 +987,48 @@ enum GameScreens {
             line[key]=value
         }
         if !line.isEmpty {info["box"]=line}
+        // 1.14.4: how many cleared, from the card itself, so a board is not lost
+        // when See who won is never opened. "No other players cleared": nobody
+        // but this card's player (2 boards on Dec 19). On a miss, "+N" left of
+        // "See who won" is N more than the three faces shown: N+3 of the board
+        // cleared (152 of 152 Dec 19 misses followed by their list). With fewer
+        // than four there is no "+N", and then the card gives no count.
+        if read.contains(where:{ $0.text.lowercased().trimmingCharacters(in:CharacterSet(charactersIn:"!. "))=="no other players cleared" }) {
+            info["others"]=0
+        } else if verdict=="missed" {
+            let see=read.filter {$0.text.lowercased()=="see who won"}
+            let more=see.count==1 ? read.compactMap { b -> Int? in
+                guard abs(b.rect.midY-see[0].rect.midY)<0.03,b.rect.maxX<=see[0].rect.minX+0.005,
+                      let m=b.text.trimmingCharacters(in:.whitespaces).wholeMatch(of:#/\+([1-6])/#) else {return nil}
+                return Int(m.1)
+            }:[]
+            if more.count==1 {info["winners"]=more[0]+3}
+        }
         return info
+    }
+
+    // A card with no sentence at all (a game without a free throw, Dec 19):
+    // the name sits just above the matchup ("Elton Brand" over "LAC vs LAL")
+    // and the points alone below the line and "Points", above the MIN and FG
+    // labels, right of the middle. Exactly one of each, or nothing.
+    private static func layout(_ read:[Box]) -> (String,Int)? {
+        let matchups=read.filter { $0.text.wholeMatch(of:#/[A-Z]{2,4} (?:vs\.?|@) [A-Z]{2,4}/#) != nil }
+        let labels=read.filter { $0.text=="Points" }
+        let row=read.filter { ["MIN","FG"].contains($0.text) }
+        guard matchups.count==1,labels.count==1,!row.isEmpty,let matchup=matchups.first,let label=labels.first else {return nil}
+        let names=read.filter { b in
+            let gap=matchup.rect.minY-b.rect.maxY
+            return gap > -0.005 && gap < 0.03 && abs(b.rect.minX-matchup.rect.minX)<0.03 &&
+                b.text.wholeMatch(of:#/[A-Za-zÀ-ÿĀ-žА-я'’.\- ]{3,40}/#) != nil
+        }
+        let top=row.map(\.rect.minY).min() ?? 0
+        let points=read.compactMap { b -> Int? in
+            guard b.rect.minY>label.rect.maxY-0.005,b.rect.maxY<top+0.005,b.rect.minX>0.4,
+                  b.text.wholeMatch(of:#/\d{1,3}/#) != nil else {return nil}
+            return Int(b.text)
+        }
+        guard names.count==1,points.count==1 else {return nil}
+        return (names[0].text,points[0])
     }
 
     // See who won. Each name sits just above its "NN PTS".
@@ -997,11 +1070,78 @@ enum GameScreens {
         return info
     }
 
-    // Game Over or Cashed Out: the picks named on each rung of the ladder.
+    // "ROUND 5 CLEARED": the screen after each round passed, before the next
+    // board. Its ladder names every pick so far (1.14.4).
+    static func cleared(_ raw:[[String:Any]]) -> Int? {
+        let titles=Set(boxes(raw).compactMap { b -> Int? in
+            guard let m=b.text.lowercased().wholeMatch(of:#/round ?([1-8]) ?cleared[!. ]*/#) else {return nil}
+            return Int(m.1)
+        })
+        return titles.count==1 ? titles.first:nil
+    }
+
+    // The game's own result screens: a pick card, See who won, a round cleared
+    // or the end of the run. Never a board.
+    static func result(_ raw:[[String:Any]]) -> Bool {
+        let read=boxes(raw)
+        guard !read.contains(where:{ $0.text.lowercased()=="line to beat" }) else {return false}
+        return read.contains { b in
+            let t=b.text.lowercased().trimmingCharacters(in:CharacterSet(charactersIn:"!.®© "))
+            return ["winner","missed","just missed","rounds won","payout"].contains(t) ||
+                t.wholeMatch(of:#/game over|cashed ?out|round ?[1-8] ?(?:cleared|winners)|(?:[0-9][0-9.,]* ?[xх]|\$ ?[0-9][0-9.,]*) ?winner|play again.*/#) != nil
+        }
+    }
+
+    // 1.14.4: where the cash-out tip goes on the game. The board's pinned
+    // header has three columns: "Make 1 pick" over the pick slot (the picture
+    // of the player just tapped, which Vision does not read, so the tip stays
+    // out of that column), the line to beat with its number ("19.5 pts") under
+    // it, and "Next payout" with the multiplier ("2X") under it. The tip goes
+    // over the next payout, right of the line: cover is that label and
+    // multiplier, which the tip hides whole ("Round 2 for 2x" above still
+    // shows the multiplier); area is where it may grow, from the line's number
+    // to the right edge, as tall as the header row, and touches no other box
+    // read on this frame, so it can never cover a card, a hint or the line.
+    // Normalized, top-left origin, as the boxes are. nil without a clear spot.
+    static func tipSpot(_ raw:[[String:Any]]) -> (area:CGRect,cover:CGRect)? {
+        let read=boxes(raw)
+        let number=#/[0-9]{1,2}(?:[.,][0-9])? ?(?:pts?)?/#
+        // Vision reads each label and the number or multiplier under it apart
+        // (a spot on 5,867 of 5,867 boards on Dec 19); anything else gets none.
+        let labels=read.filter {$0.text.lowercased().hasPrefix("line to beat")}
+        guard labels.count==1,let label=labels.first,label.text.lowercased()=="line to beat",label.rect.maxY<0.4 else {return nil}
+        func under(_ top:CGRect,_ fits:(String) -> Bool) -> [Box] {
+            read.filter { b in
+                let gap=b.rect.minY-top.maxY
+                return gap > -0.005 && gap < 0.03 && b.rect.minX<top.maxX && b.rect.maxX>top.minX && fits(b.text.lowercased())
+            }
+        }
+        let values=under(label.rect) {$0.wholeMatch(of:number) != nil}
+        guard values.count==1,let value=values.first else {return nil}
+        // "pts" read on its own, beside the number.
+        let pts=read.filter { ["pt","pts"].contains($0.text.lowercased()) && $0.rect.minX>value.rect.minX &&
+            $0.rect.midY>value.rect.minY && $0.rect.midY<value.rect.maxY }
+        let line=([label.rect.maxX,value.rect.maxX]+pts.map(\.rect.maxX)).max()!
+        let payouts=read.filter { $0.text.lowercased()=="next payout" && $0.rect.minX>line && abs($0.rect.midY-label.rect.midY)<0.02 }
+        guard payouts.count==1,let payout=payouts.first else {return nil}
+        // "2X", "1.25X", "100X"; Vision sometimes reads the X as Cyrillic or twice.
+        let multipliers=under(payout.rect) {$0.wholeMatch(of:#/[0-9]{1,3}(?:[.,][0-9]{1,2})? ?[xх×]{1,2}/#) != nil}
+        guard multipliers.count==1,let multiplier=multipliers.first else {return nil}
+        let cover=payout.rect.union(multiplier.rect)
+        // Hints of a card scrolled up to the header can sit 0.01 under the number.
+        let top=min(label.rect.minY,cover.minY)-0.01, bottom=max(value.rect.maxY,cover.maxY)+0.005
+        let area=CGRect(x:line+0.015,y:top,width:0.99-line-0.015,height:bottom-top)
+        guard area.width>=cover.width+0.02,area.contains(cover) else {return nil}
+        guard !read.contains(where:{ $0.rect.intersects(area) && $0.rect != payout.rect && $0.rect != multiplier.rect }) else {return nil}
+        return (area,cover)
+    }
+
+    // Game Over, Cashed Out, the WINNER screen or a round cleared: the picks
+    // named on each rung of the ladder.
     static func ladder(_ raw:[[String:Any]]) -> [[String:Any]] {
         let read=boxes(raw)
         // The end screen itself, not the pick card still fading out over it.
-        guard read.contains(where:{ $0.text.lowercased().wholeMatch(of:#/(game over|cashed ?out)[!. ]*/#) != nil }),
+        guard read.contains(where:{ $0.text.lowercased().wholeMatch(of:#/(game over|cashed ?out|round ?[1-8] ?cleared|(?:[0-9][0-9.,]* ?[xх]|\$ ?[0-9][0-9.,]*) ?winner)[!. ]*/#) != nil }),
               !read.contains(where:{ $0.text.contains(#/scored \d{1,3} points?/#) }) else {return []}
         let rungs=read.compactMap { b -> (Int,CGRect)? in
             guard let m=b.text.wholeMatch(of:#/R([1-8])/#),let n=Int(m.1) else {return nil}
@@ -1024,19 +1164,37 @@ enum GameScreens {
     }
 }
 
-// A plain record of every result and end screen Lens read: the text Vision
-// found with its place on screen, what Lens made of it and what the run list
-// did. One JSON line per changed frame, one file per day, beside the ladder
-// book, so a missed or misread end screen can be looked at afterwards. No
-// images. A day's file stops at 50 MB.
+// A plain record of every result and end screen Lens read, and of the boards
+// (their header says "Next payout"): the text Vision found with its place on
+// screen, what Lens made of it and what the run list did. One JSON line per
+// changed frame, one file per day, beside the ladder book, so a missed or
+// misread end screen can be looked at afterwards. No images. A day's file
+// holds up to 200 MB; past that the day goes on in end-screens-DAY_2.jsonl,
+// _3 and so on (1.14.4; before, the rest of the day was dropped).
 final class EndScreenLog {
     let folder:URL
+    let limit:Int
     private let queue=DispatchQueue(label:"design.minime.chalklens.endscreens")
     private var last=""
-    // About 70 KB a run (Dec 15 recordings), so about 2,800 runs a day.
+    private var part=(day:"",number:1)
+    // About 50 KB a game with positions to 3 decimals (Dec 19: 104 KB with
+    // 17-digit ones), so about 4,000 games a file.
     static let limit=200_000_000
+    // Enough for 10 GB a day; past it lines are dropped.
+    static let parts=50
 
-    init(folder:URL=EndScreenLog.location()) {self.folder=folder}
+    init(folder:URL=EndScreenLog.location(),limit:Int=EndScreenLog.limit) {self.folder=folder;self.limit=limit}
+
+    static func name(_ day:String,_ number:Int) -> String {
+        number==1 ? "end-screens-\(day).jsonl" : "end-screens-\(day)_\(number).jsonl"
+    }
+    // A place on screen to 3 decimals, written as just that: a Double is
+    // written with 17 digits (0.099000000000000005), half of every line.
+    static func place(_ v:Double) -> NSDecimalNumber {
+        let thousandths=(v*1000).rounded()
+        guard thousandths.isFinite,abs(thousandths)<1e15 else {return NSDecimalNumber.zero}
+        return NSDecimalNumber(mantissa:UInt64(abs(thousandths)),exponent:-3,isNegative:thousandths<0)
+    }
 
     static func location() -> URL {
         if let custom=ProcessInfo.processInfo.environment["CHALK_END_LOG"],!custom.isEmpty {
@@ -1050,7 +1208,9 @@ final class EndScreenLog {
             .appendingPathComponent("Library/Application Support/Chalk Lens/End screens",isDirectory:true)
     }
 
-    // Result, See who won and end screens. Boards are left out.
+    // Result, See who won and end screens, and boards: the board header's
+    // "Next payout" matches "payout" (Dec 19: 86% of the bytes). The boards
+    // are kept on purpose; the cash-out tip's spot was worked out from them.
     static func relevant(_ raw:[[String:Any]]) -> Bool {
         let text=raw.compactMap { ($0["t"] as? String)?.lowercased() }.joined(separator:" ")
         return text.contains(#/game over|cashed ?out|rounds won|payout|winners|scored \d{1,3} points|see who won|players who cleared|round ?[1-8] ?cleared|winner!|missed|play again/#)
@@ -1059,9 +1219,8 @@ final class EndScreenLog {
     func note(_ raw:[[String:Any]],_ parsed:[String:Any],now:Date=Date()) {
         let boxes=raw.compactMap { box -> [Any]? in
             guard let t=box["t"] as? String else {return nil}
-            let n={ (k:String) -> Double in
-                let v=(box[k] as? NSNumber)?.doubleValue ?? (box[k] as? Double) ?? 0
-                return (v*1000).rounded()/1000
+            let n={ (k:String) -> NSDecimalNumber in
+                Self.place((box[k] as? NSNumber)?.doubleValue ?? (box[k] as? Double) ?? 0)
             }
             return [t,n("x"),n("y"),n("w"),n("h")]
         }
@@ -1072,19 +1231,30 @@ final class EndScreenLog {
         let line:[String:Any]=["time":stamp,"boxes":boxes,"read":parsed,"retry":raw.last?["priorTerms"] != nil]
         guard JSONSerialization.isValidJSONObject(line),var data=try? JSONSerialization.data(withJSONObject:line,options:[.sortedKeys]) else {return}
         data.append(0x0a)
-        let day=String(stamp.prefix(10))
+        let day=String(stamp.prefix(10)), bytes=data
         queue.async {
-            let file=self.folder.appendingPathComponent("end-screens-\(day).jsonl")
             do {
                 try FileManager.default.createDirectory(at:self.folder,withIntermediateDirectories:true)
-                if !FileManager.default.fileExists(atPath:file.path) {
-                    try data.write(to:file)
-                    return
+                // A relaunch goes on in the day's last part, not in the slack of
+                // a full earlier one, so the parts stay in time order (upgrade recheck R1).
+                if self.part.day != day {
+                    let parts=(1...Self.parts).filter {FileManager.default.fileExists(atPath:self.folder.appendingPathComponent(Self.name(day,$0)).path)}
+                    self.part=(day,parts.last ?? 1)
                 }
-                let handle=try FileHandle(forWritingTo:file)
-                defer {try? handle.close()}
-                guard try handle.seekToEnd()+UInt64(data.count) <= UInt64(Self.limit) else {return}
-                try handle.write(contentsOf:data)
+                while self.part.number<=Self.parts {
+                    let file=self.folder.appendingPathComponent(Self.name(day,self.part.number))
+                    if !FileManager.default.fileExists(atPath:file.path) {
+                        try bytes.write(to:file)
+                        return
+                    }
+                    let handle=try FileHandle(forWritingTo:file)
+                    defer {try? handle.close()}
+                    if try handle.seekToEnd()+UInt64(bytes.count) <= UInt64(self.limit) {
+                        try handle.write(contentsOf:bytes)
+                        return
+                    }
+                    self.part.number+=1
+                }
             } catch {}
         }
     }

@@ -12,9 +12,11 @@ and its independent review found the game uses exact playing time (275 of 275
 revealed games) and Basketball-Reference agreed with the play-by-play on every
 OVER row checked, so 1.14.3 swaps in OVER rows up to MOST (two minutes) too:
 149 more games. Of the two rows beyond that, Richard Hamilton's 40:09 on
-2005-03-03 is confirmed by Basketball-Reference; the other (123 s) is not, so it
-keeps its box score. Zydrunas Ilgauskas on 2004-03-27 is on neither list: his
-play-by-play loses a quarter, and his box score's 44:00 is right.
+2005-03-03 is confirmed by Basketball-Reference. The other (123 s), Damon Jones
+on 2005-02-09, kept its box score until the 1.14.3 audit found Basketball-
+Reference's 34:05 for it (play-by-play 34:03); 1.14.4 uses that. Zydrunas
+Ilgauskas on 2004-03-27 is on neither list: his play-by-play loses a quarter,
+and his box score's 44:00 is right.
 """
 from overlay import history
 
@@ -25,6 +27,7 @@ MOST = 120  # seconds (60 until 1.14.2)
 CONFIRMED = {
     ('0020400752', 2418): 1680,  # Jacobsen 28:00: his team had 5:43 over 240 as stored
     ('0020400853', 1888): 2409,  # Hamilton 40:09 (Basketball-Reference; play-by-play 40:10)
+    ('0020400723', 1800): 2045,  # Damon Jones 34:05 (Basketball-Reference; play-by-play 34:03), 1.14.4
 }
 
 

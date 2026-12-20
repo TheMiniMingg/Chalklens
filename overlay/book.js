@@ -10,8 +10,9 @@
 // only when both readings started at the top of the board. Anything less is a
 // near match and never names a player.
 window.Book=(()=>{
-  const none={tag:()=>'',sightLive(){},sightBoard(){},holdLive(){},progress(){},glimpse(){},status:()=>'',unsolved:()=>true,seenRound(){},strangers(){},interrupted(){},gameOver(){},
-    screen(){},ladder(){},ended(){},shown(){},players:()=>Promise.resolve({error:'The ladder book is off.'})};
+  const none={tag:()=>'',sightLive(){},sightBoard(){},holdLive(){},progress(){},glimpse(){},status:()=>'',unsolved:()=>true,answer:()=>null,seenRound(){},strangers(){},interrupted(){},gameOver(){},
+    screen(){},ladder(){},cleared(){},ended(){},shown(){},players:()=>Promise.resolve({error:'The ladder book is off.'}),
+    rounds:()=>Promise.resolve({error:'The ladder book is off.'})};
   if(!bridge)return none;
   const token=c=>c.pid+'@'+c.era+':'+[c.pace,c.defense==='Med'?'Avg':c.defense,c.minutes].join('/');
   const keyOf=b=>'R'+b.round+'|'+b.line+'|'+b.cards.map(token).sort().join(',');
@@ -55,7 +56,7 @@ window.Book=(()=>{
       const id='L'+(++calls);
       const done=reply=>{
         // What is only kept beside the boards (odds, results and end screens) never decides it.
-        if(reply.error==='Ladder book unavailable.')fails+=['recent','odds','screen','ended','players'].includes(value.op)?0:1;else{fails=0;works=true;}
+        if(reply.error==='Ladder book unavailable.')fails+=['recent','odds','screen','ended','players','rounds'].includes(value.op)?0:1;else{fails=0;works=true;}
         tell(reply);
       };
       waiting.set(id,done);
@@ -155,6 +156,15 @@ window.Book=(()=>{
   // round itself differs. Then the frame changes nothing: a differing round is
   // misread, and a differing board asks the player which reading is right. A
   // round that reads the same way twice was misread before, and starts a new run.
+  // A round or two whose board Lens never read is still the same game when the
+  // run is open, nothing broke or restarted since, and the board came within the
+  // time those rounds take (1.14.4: four games split on Dec 19, after gaps of
+  // 14 to 48 s). A loss or cash-out always ends the run, and so does a MISSED
+  // card or a See who won list for the run's round, even one whose name did not
+  // match (capture audit L1: the lost R1 would be marked passed).
+  const gapTime=30000; // ms per round, about twice a round's pace on Dec 19
+  const skipped=b=>!run.lost&&!run.cashed&&!restarted&&!cut&&run.missed!==run.round&&b.round>run.round+1&&b.round<=run.round+3&&
+    Date.now()-(run.at??0)<=gapTime*(b.round-run.round);
   function liveRun(b,key){
     const fresh=!run||broken||over&&b.round===1,same=run?.key===key;
     if(!fresh&&!same&&b.cards.filter(c=>run.pids.includes(c.pid)).length>=8){
@@ -165,10 +175,11 @@ window.Book=(()=>{
         if(!other){question(run,b.round,{board:b,key});differs={board:b,key,run};}
         return null;
       }
-    }else if(fresh||run.lost&&(gone||!same)||!same&&b.round!==run.round+1){
+    }else if(fresh||run.lost&&(gone||!same)||!same&&b.round!==run.round+1&&!skipped(b)){
       run=startRun(b,key);
     }
     if(run.key!==key){Object.assign(run,rung(b,key));run.keys.set(b.round,key);}
+    run.at=Date.now();
     gone=over=broken=cut=ended=restarted=false;odd='';
     const keep=[run.id,reviewed?.id,past?.id,ending?.run.id,...offered()];
     for(const [at,s] of states)if(!keep.includes(s.run))states.delete(at);
@@ -211,7 +222,7 @@ window.Book=(()=>{
       steady(!held);
       if(held){show(slot);mark(slot);return;}
       strange=back=0;lapse=false;
-      if(run?.key===key)question(run,b.round); // read as recorded
+      if(run?.key===key){question(run,b.round);run.at=Date.now();} // read as recorded
     }
     if(state?.key===key&&state.reading===reading){
       if(state.need!==need||wasHeld){state.need=need;show(slot);}
@@ -317,6 +328,9 @@ window.Book=(()=>{
     settled[reply.conflicts?.length||verdict(s).cleared.length?'add':'delete'](s.key);
     const r=runOf(s.run),now=reply.current?.outcome;
     if(r?.passed&&now)r.passed[now==='passed'?'add':'delete'](s.board.round);
+    // The book has the run's own round lost (a MISSED pick card): that game is
+    // over, as when it is logged with Record (1.14.4).
+    if(r&&now==='lost'&&r.round===s.board.round&&r.keys?.get(s.board.round)===s.key)r.lost=true;
   }
   // Only the newest request may answer. A reply read before a saved entry
   // would bring back an answer that the entry has just contradicted.
@@ -488,6 +502,15 @@ window.Book=(()=>{
     const x=live.reply;
     return x?.cards?!x.conflicts?.length&&!verdict(live).cleared.length:off()&&!settled.has(live.key);
   }
+  // Why the live board has no need line: 'solved' (the banner gives the
+  // answer), 'conflict' (the book has two answers), or null (not settled yet,
+  // or unsolved). 1.14.4, UI audit S1.
+  function answer(){
+    if(!live||held||partial)return null;
+    const x=live.reply;
+    if(!x?.cards)return null;
+    return x.conflicts?.length?'conflict':verdict(live).cleared.length?'solved':null;
+  }
   // Per-card flag for the current board. Never derived from a rate.
   function tag(card,slot){
     const x=current(slot)?.reply;
@@ -612,14 +635,18 @@ window.Book=(()=>{
   }
   // Tell the book only what it has not heard for this board. A refusal is not
   // asked again: the same reading would be refused again.
-  function tell(s,picks,results){
+  // winners (1.14.4): how many of the board's cards cleared, as the game said it.
+  function tell(s,picks,results,winners=null){
     s.told??=new Map();
     const fresh={},news=picks.filter(t=>!s.told.has('pick:'+t));
     for(const [t,v] of Object.entries(results)){const j=JSON.stringify(v);if(s.told.get(t)!==j){fresh[t]=v;s.told.set(t,j);}}
     for(const t of news)s.told.set('pick:'+t,true);
-    if(!news.length&&!Object.keys(fresh).length)return;
+    const count=Number.isInteger(winners)&&!s.told.has('winners')?winners:null;
+    if(count!=null)s.told.set('winners',true);
+    if(!news.length&&!Object.keys(fresh).length&&count==null)return;
     const turn=s.turn=(s.turn||0)+1;
-    whenLinked(()=>ask({op:'screen',board:strip(s.board),run:{id:s.run=idNow(s.run)},need:s.need,picks:news,results:fresh}).then(reply=>{
+    whenLinked(()=>ask({op:'screen',board:strip(s.board),run:{id:s.run=idNow(s.run)},need:s.need,picks:news,results:fresh,
+      ...count!=null?{winners:count}:{}}).then(reply=>{
       if(reply.error||s.turn!==turn)return;
       hear(s,reply);
       for(const slot of ['live','board'])if(current(slot)===s)update(slot);
@@ -634,24 +661,54 @@ window.Book=(()=>{
     if(!s?.run)return;
     const b=s.board,over=p=>Number.isInteger(p)&&p>b.line;
     if(info.line!=null&&info.line!==b.line)return;
+    // A miss or a winners list for the live round, read or not: no gap rule after it.
+    if(r===run&&b.round===run.round&&(info.kind==='pick'&&info.verdict!=='cleared'||info.kind==='winners'&&info.round===b.round))run.missed=run.round;
+    const w=()=>s.winners??={cleared:new Map(),strange:new Set(),count:null};
     if(info.kind==='pick'){
       const c=nameMatch(info.name,b.cards);
       if(!c||!Number.isInteger(info.points)||(info.verdict==='cleared')!==over(info.points))return;
-      const t=token(c);
-      tell(s,[t],{[t]:{result:info.verdict,points:info.points,date:info.date??null,matchup:info.matchup??null,box:info.box??null,from:'pick'}});
+      const t=token(c),results={[t]:{result:info.verdict,points:info.points,date:info.date??null,matchup:info.matchup??null,box:info.box??null,from:'pick'}};
+      // 1.14.4: how many cleared, from the card itself, so a board is not lost
+      // when See who won is never opened. "No other players cleared": every
+      // other card missed. "+N See who won" on a miss: N+3 cleared.
+      const count=info.others===0?(info.verdict==='cleared'?1:0):info.verdict==='missed'&&Number.isInteger(info.winners)?info.winners:null;
+      if(info.others===0)for(const o of b.cards)if(token(o)!==t)results[token(o)]={result:'missed',from:'pick'};
+      if(count!=null)w().count??=count;
+      tell(s,[t],{...allRead(s),...results},count);
     }else if(info.kind==='winners'&&info.round===b.round){
-      const w=s.winners??={cleared:new Map(),strange:new Set(),count:null};
-      if(Number.isInteger(info.count))w.count=info.count;
+      const list=w();
+      if(Number.isInteger(info.count))list.count=info.count;
       for(const p of info.players||[]){
         const c=nameMatch(p.name,b.cards);
-        if(!c||!over(p.points)){w.strange.add(p.name);continue;}
-        w.cleared.set(token(c),{result:'cleared',points:p.points,date:p.date??null,from:'winners'});
+        if(!c||!over(p.points)){list.strange.add(p.name);continue;}
+        list.cleared.set(token(c),{result:'cleared',points:p.points,date:p.date??null,from:'winners'});
       }
-      const results=Object.fromEntries(w.cleared);
-      // Once every winner is read, every other card of the board missed.
-      if(w.count!=null&&w.cleared.size===w.count&&!w.strange.size)
-        for(const c of b.cards)if(!w.cleared.has(token(c)))results[token(c)]={result:'missed',from:'winners'};
-      tell(s,[],results);
+      tell(s,[],{...allRead(s),...Object.fromEntries(list.cleared)},list.count);
+    }
+  }
+  // Once every winner is read, every other card of the board missed.
+  function allRead(s){
+    const w=s.winners,results={};
+    if(w&&w.count!=null&&w.cleared.size===w.count&&!w.strange.size)
+      for(const c of s.board.cards)if(!w.cleared.has(token(c)))results[token(c)]={result:'missed',from:'winners'};
+    return results;
+  }
+  // ROUND N CLEARED (1.14.4): its ladder names every pick of the run so far,
+  // and each of them cleared. A rung's names count when they fit exactly as
+  // many of its cards as it asks for. Only for the live run at round N, so a
+  // screen Lens read after the next board never reaches back.
+  function cleared(info){
+    const n=info?.round;
+    if(!Number.isInteger(n)||!Ladder.board(n))return;
+    const r=[run,last].find(r=>r&&r.round===n&&!r.lost&&!r.cashed&&states.get(r.id+'/'+n)?.run===r.id);
+    if(!r)return;
+    for(const {round,names} of info.ladder||[]){
+      if(!Number.isInteger(round)||round<1||round>n)continue;
+      const s=states.get(r.id+'/'+round);
+      if(!s?.run||s.key!==r.keys.get(round))continue;
+      const found=[...new Set((names||[]).map(x=>nameMatch(x,s.board.cards)).filter(Boolean).map(token))];
+      if(found.length!==s.need)continue;
+      tell(s,found,Object.fromEntries(found.map(t=>[t,{result:'cleared',from:'ladder'}])));
     }
   }
   // The end screen's ladder: the names on each rung, gathered over its frames.
@@ -665,7 +722,8 @@ window.Book=(()=>{
     const end=ending;
     if(!end||end.screen!=null&&end.screen!==e.screen)return;
     end.screen=e.screen;
-    end.result={won:e.won,outcome:e.cashed?'cashed':'lost',payout:e.payout};
+    // free: the payout is the free-play multiplier ("2X" is 2), not dollars.
+    end.result={won:e.won,outcome:e.cashed?'cashed':'lost',payout:e.payout,...e.free?{free:true}:{}};
     sendEnd(end);
   }
   function sendEnd(end){
@@ -723,7 +781,7 @@ window.Book=(()=>{
   return {
     tag,
     status,
-    unsolved,
+    unsolved,answer,
     sightLive:(cards,line,round,picks,ordered)=>sight('live',{cards,line,round,picks,ordered}),
     sightBoard:(cards,line,round,picks,review)=>{const b={cards,line,round,picks,review:!!review};sight('board',review?asLive(b):b);},
     // A changed or unreadable frame takes the claim down until it is read again.
@@ -760,10 +818,13 @@ window.Book=(()=>{
     },
     screen,
     ladder,
+    cleared,
     ended:counted,
     shown,
     nameMatch,
     // Your picks by player and era, and how you broke ties (read only).
     players:()=>new Promise(done=>whenLinked(()=>ask({op:'players'}).then(done))),
+    // Your real odds by round (read only, 1.14.4).
+    rounds:()=>new Promise(done=>whenLinked(()=>ask({op:'rounds'}).then(done))),
   };
 })();

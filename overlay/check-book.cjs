@@ -35,7 +35,7 @@ function panel(saved={},lens=true){
     vm.runInContext(read(f),ctx,{filename:f});
   window.configureLens('1.14.0',true,true);
   const file=path.join(fs.mkdtempSync(path.join(os.tmpdir(),'book-')),'book.sqlite');
-  return {window,tick,el,messages,marks:[],file,run:code=>vm.runInContext(code,ctx),
+  return {window,tick,el,messages,marks:[],tips:[],file,run:code=>vm.runInContext(code,ctx),
     book:window.Book,live:()=>el('liveBook').innerHTML};
 }
 // Boards written straight to the book are in proven board order unless they say otherwise.
@@ -48,6 +48,7 @@ async function pump(p){
     while(p.messages.length){
       const m=p.messages.shift();
       if(m.action==='bookMarks')p.marks.push(m);
+      if(m.action==='cashTip')p.tips.push(m);
       if(m.action==='ladder')p.window.ladderReply(m.token,python(p.file,m.value));
     }
     await new Promise(r=>setImmediate(r));
@@ -953,19 +954,24 @@ test('the cash-out tip waits for the book and never speaks over a known answer',
   read(p);assert.equal(tip(p),'');
   const before=p.messages.length;await pump(p);
   assert.match(p.live(),/New board/);
-  assert.match(tip(p),/^<b>Cash-out tip: take the \$6\.25<\/b><small>Play safe needs 61%\+ · best 40% · 1\.25x<\/small>$/);
+  assert.match(tip(p),/^<b>Cash-out tip: take the \$6\.25<\/b><small>Play safe needs 62%\+ · best 40% · 1\.25x<\/small>$/);
   p.el('tipEV').checked=true;p.el('tipEV').onchange();
-  assert.match(tip(p),/^<b>Cash-out tip: take the \$6\.25<\/b><small>Max EV needs 47%\+ · best 40%/);
+  assert.match(tip(p),/^<b>Cash-out tip: take the \$6\.25<\/b><small>Max EV needs 57%\+ · best 40%/);
   assert.equal(p.window.localStorage.getItem('chalk.lens.cashtip'),'ev');
   p.el('tipEV').checked=false;p.el('tipSafe').onchange();
   assert.equal(p.window.localStorage.getItem('chalk.lens.cashtip'),'safe');
-  // Only the book's own requests ever left the panel.
-  assert.ok(before);assert.deepEqual(p.messages,[]);assert.deepEqual(p.marks,[]);
+  // Only the book's own requests ever left the panel, and (1.14.4) the tip's
+  // words for the game, with this frame's round and line.
+  assert.ok(before);assert.deepEqual(p.messages.filter(m=>m.action!=='cashTip'),[]);assert.deepEqual(p.marks,[]);
+  assert.deepEqual(JSON.parse(JSON.stringify(p.messages)).map(m=>[m.round,m.line,m.title,m.detail]),
+    [[2,16.5,'Cash out $6.25','Best 40% · needs 57%+'],[2,16.5,'Cash out $6.25','Best 40% · needs 62%+']]);
   // SOLVED names a pick that clears this board. Nothing suggests cashing then.
   const s=await start({});
   read(s);await pump(s);read(s,6);
   assert.match(s.live(),/SOLVED<\/b> · pick Player 3/);
   assert.equal(tip(s),'');
+  assert.equal(s.el('liveWait').textContent,''); // 1.14.4 (UI audit S1): the banner has the answer, no endless wait
+  assert.deepEqual([...s.tips,...s.messages].filter(m=>m.action==='cashTip'&&m.title),[]); // nor on the game
   assert.deepEqual(Object.keys(s.marks.at(-1)).sort(),['action','board','cards','generation','line','round']);
   // So does a conflict: it may be a pick that clears. A near match and an earlier miss
   // name none, so the rates decide.
@@ -978,6 +984,9 @@ test('the cash-out tip waits for the book and never speaks over a known answer',
       q.el('tipEV').checked=ev;q.el(ev?'tipEV':'tipSafe').onchange();
       if(why==='Conflict')assert.equal(tip(q),'',why);else assert.match(tip(q),ev?/Max EV/:/Play safe/,why);
     }
+    const game=[...q.tips,...q.messages].filter(m=>m.action==='cashTip'&&m.title);
+    if(why==='Conflict')assert.deepEqual(game,[],why);else assert.ok(game.length,why);
+    if(why==='Conflict')assert.equal(q.el('liveWait').textContent,'Conflict board · no need line or tip',why); // 1.14.4 (S1)
     assert.deepEqual(q.marks,[],why);
   }
   // Without an answer from the book, a known board cannot be ruled out.
@@ -996,7 +1005,9 @@ test('the book keeps the PPG read most often and a blank never erases it',async(
   const see=async v=>{scroll(p,ppg(v),0);await pump(p);return /SOLVED/.test(p.live());};
   assert.equal(await see(null),true);
   p.el('viewStats').onclick(); // the PPG read is one of the Stats (1.14.3)
-  assert.match(p.el('liveRows').innerHTML,/Player 1<\/b>.*?15\.0 PPG/);
+  assert.match(p.el('liveRows').innerHTML,/Player 1<\/span><\/b>.*?15\.0 PPG/);
+  // 1.14.4 (UI audit S2): the book tag follows the name that is cut short, so a long name never hides it.
+  assert.match(p.el('liveRows').innerHTML,/<b class="name"><span class="nm">Player 3<\/span><span class="bookTag cleared"/);
   assert.equal(await see(15.4),false);  // 15 and 15.4 once each: a conflict
   assert.match(p.live(),/PPG not read/);
   assert.equal(await see(15),true);     // 15 twice
@@ -1298,8 +1309,9 @@ test('the cash-out tip works with the ladder book off and keeps every other rule
   assert.match(tip(p),weak);
   // Asking again on later frames does not make it blink.
   for(let i=0;i<3;i++){read(p,{times:1});assert.match(tip(p),weak);await down(p);assert.match(tip(p),weak);}
-  // Max EV wants 40% here, so 40% is no reason to cash: the need line stands instead.
-  p.el('tipEV').checked=true;p.el('tipEV').onchange();assert.equal(tip(p),'Holding $100 · Max EV needs 40%+');
+  // Max EV wants 40% here, so 40% is no reason to cash: the need line stands instead,
+  // saying from R5 that no tip doesn’t mean go on (1.14.4).
+  p.el('tipEV').checked=true;p.el('tipEV').onchange();assert.equal(tip(p),'Holding $100 · Max EV needs 40%+<small class="quiet">From R5 the top badge runs 6–9 pts high: no tip doesn’t mean go on</small>');
   p.el('tipEV').checked=false;p.el('tipSafe').onchange();assert.match(tip(p),weak);
   assert.deepEqual(p.marks.filter(m=>m.cards.length),[]);
   // The other rules still hold: a steady read, ten cards, every PPG and a round after R1.
@@ -1633,6 +1645,50 @@ test('a loss: pick cards, See who won and the Game Over ladder all reach the boo
   // Every message to the book went through, and none was refused.
   assert.equal(p.messages.length,0);
 });
+test('how many cleared, from the pick card: No other players cleared, and +N See who won on a miss',async()=>{
+  // 1.14.4: a board where nobody else cleared has no list to open. Every other card missed.
+  const p=panel();
+  await ready(p);
+  const [,r2]=await played(p,2);
+  p.book.screen({kind:'pick',name:'Hassan Whiteside',points:15,verdict:'missed',round:2,others:0});
+  await pump(p);
+  const results=q=>Object.fromEntries(sql(q,"SELECT token,result FROM card_results WHERE source='screen'").map(r=>[r.token,r.result]));
+  assert.equal(Object.keys(results(p)).length,10);
+  assert.ok(Object.values(results(p)).every(r=>r==='missed'));
+  assert.equal(sql(p,'SELECT winners FROM run_rungs WHERE round=2')[0].winners,0);
+  assert.equal(results(p)[token(r2[1])],'missed');
+  // "+2 See who won" on a miss: 5 cleared. The count is kept without the list,
+  // and a list of exactly five with no header then marks the other cards missed.
+  const q=panel();
+  await ready(q);
+  const [,b2]=await played(q,2);
+  q.book.screen({kind:'pick',name:'Hassan Whiteside',points:15,verdict:'missed',round:2,winners:5});
+  await pump(q);
+  assert.equal(sql(q,'SELECT winners FROM run_rungs WHERE round=2')[0].winners,5);
+  assert.deepEqual(Object.values(results(q)),['missed']);
+  const five=['Brandon Ingram','Kevin Garnett','Shawn Marion','Anthony Edwards','Andre Iguodala'].map(name=>({name,points:25}));
+  q.book.screen({kind:'winners',round:2,line:17.5,players:five.slice(0,3)});
+  await pump(q);
+  assert.equal(Object.keys(results(q)).length,4); // three read, nothing inferred yet
+  q.book.screen({kind:'winners',round:2,line:17.5,players:five});
+  await pump(q);
+  assert.equal(Object.keys(results(q)).length,10);
+  assert.equal(Object.values(results(q)).filter(r=>r==='cleared').length,5);
+  assert.equal(results(q)[token(b2[1])],'missed');
+  // On a WINNER card the +N count is not used; No other players cleared there means only the pick cleared.
+  const w=panel();
+  await ready(w);
+  await played(w,2);
+  w.book.screen({kind:'pick',name:'Brandon Ingram',points:25,verdict:'cleared',round:2,winners:5});
+  await pump(w);
+  assert.equal(sql(w,'SELECT winners FROM run_rungs WHERE round=2')[0].winners,null);
+  w.book.screen({kind:'pick',name:'Brandon Ingram',points:25,verdict:'cleared',round:2,others:0});
+  await pump(w);
+  assert.equal(sql(w,'SELECT winners FROM run_rungs WHERE round=2')[0].winners,1);
+  assert.equal(Object.values(results(w)).filter(r=>r==='cleared').length,1);
+  assert.equal(Object.values(results(w)).filter(r=>r==='missed').length,9);
+  for(const x of [p,q,w])assert.equal(x.messages.length,0);
+});
 test('a cash-out passes the rounds won and leaves the next board unplayed',async()=>{
   const p=panel();
   await ready(p);
@@ -1737,4 +1793,102 @@ test('the odds shown are kept with the board, once per change',async()=>{
   // Another board's odds are never filed under this one.
   p.book.shown(odds,1,17.5,'Typical',0.33);
   assert.equal(p.messages.length,0);
+});
+
+// 1.14.4: run capture for the 1,000-run test.
+test('ROUND N CLEARED: the ladder picks of the live run are cleared, never another run\'s',async()=>{
+  const p=panel();
+  await ready(p);
+  const [r1,r2]=await played(p,2);
+  // R2 cleared: R1's two surnames and R2's pick, as the screen prints them.
+  p.book.cleared({round:2,ladder:[{round:1,names:['Wade','Westbrook']},{round:2,names:['H. Whiteside']},{round:3,names:['A. Jamison']}]});
+  await pump(p);
+  const picks=n=>JSON.parse(sql(p,'SELECT picks FROM run_rungs WHERE round=?',n)[0].picks).sort();
+  assert.deepEqual(picks(1),[token(r1[2]),token(r1[3])].sort());
+  assert.deepEqual(picks(2),[token(r2[1])]);
+  assert.deepEqual(sql(p,'SELECT round,outcome FROM run_rungs ORDER BY round').map(r=>r.outcome),['passed','passed']);
+  assert.deepEqual(sql(p,"SELECT result,detail FROM card_results WHERE source='screen'").map(r=>[r.result,JSON.parse(r.detail).from]),
+    [['cleared','ladder'],['cleared','ladder'],['cleared','ladder']]);
+  // A rung whose names fit fewer cards than it asks for, or another round's
+  // screen, adds nothing.
+  const q=panel();
+  await ready(q);
+  await played(q,2);
+  q.book.cleared({round:2,ladder:[{round:1,names:['Wade']},{round:2,names:['Nobody Here']}]});
+  q.book.cleared({round:3,ladder:[{round:1,names:['Wade','Westbrook']}]});
+  await pump(q);
+  assert.equal(sql(q,"SELECT COUNT(*) n FROM run_rungs WHERE picks!='[]'")[0].n,0);
+});
+test('free play: the end screen\'s multiplier is the payout, and must be the rung\'s',async()=>{
+  const p=panel();
+  await ready(p);
+  await played(p,3);
+  p.book.gameOver();
+  p.book.ended({screen:1,won:2,cashed:true,payout:2,free:true});
+  await pump(p);
+  assert.deepEqual(sql(p,'SELECT outcome,won,payout,free FROM runs'),[{outcome:'cashed',won:2,payout:2,free:1}]);
+  // 1.25X is what R1 pays, not R2: refused.
+  const q=panel();
+  await ready(q);
+  await played(q,3);
+  q.book.gameOver();
+  q.book.ended({screen:1,won:2,cashed:true,payout:1.25,free:true});
+  await pump(q);
+  assert.deepEqual(sql(q,'SELECT outcome,won,free FROM runs'),[{outcome:'unknown',won:null,free:null}]);
+});
+test('a round or two Lens never read keeps the run whole, but not after a loss or a long gap',async()=>{
+  const boards=[named(first),named(second,50),named(first,100),named(second,150),named(first,200)];
+  // R1, R2, then R4: one run, R3 never read, R1 and R2 passed.
+  const p=panel();
+  await ready(p);
+  await see(p,boards[0],16.5,1,[]);
+  await see(p,boards[1],17.5,2,[]);
+  await see(p,boards[3],21.5,4,[]);
+  assert.deepEqual(sql(p,'SELECT run,round,outcome FROM run_rungs ORDER BY round').map(r=>[r.round,r.outcome]),[[1,'passed'],[2,'passed'],[4,'unknown']]);
+  assert.equal(new Set(sql(p,'SELECT run FROM run_rungs').map(r=>r.run)).size,1);
+  // A MISSED pick card lost R2: the next game's R3 (its start unread) is a new run.
+  const q=panel();
+  await ready(q);
+  await see(q,boards[0],16.5,1,[]);
+  await see(q,boards[1],17.5,2,[]);
+  q.book.screen({kind:'pick',name:'Hassan Whiteside',points:15,verdict:'missed',round:2});
+  await pump(q);
+  await see(q,boards[2],19.5,3,[]);
+  assert.equal(new Set(sql(q,'SELECT run FROM run_rungs').map(r=>r.run)).size,2);
+  // Capture audit L1: a MISSED card whose name was misread, or only See who won,
+  // for R1: the next game's R3 is a new run and R1 is never marked passed.
+  for(const shown of [{kind:'pick',name:'Blake Grittin',points:12,verdict:'missed',round:1},
+    {kind:'winners',round:1,count:3,players:[{name:'Nobody Read',points:25}]}]){
+    const m=panel();
+    await ready(m);
+    await see(m,boards[0],16.5,1,[]);
+    m.book.screen(shown);
+    await pump(m);
+    await see(m,boards[2],19.5,3,[]);
+    assert.equal(new Set(sql(m,'SELECT run FROM run_rungs').map(r=>r.run)).size,2,shown.kind);
+    assert.deepEqual(sql(m,"SELECT round FROM run_rungs WHERE outcome='passed'"),[],shown.kind);
+  }
+  // A WINNER card for R2 keeps the gap rule: R4 still joins.
+  const v=panel();
+  await ready(v);
+  await see(v,boards[0],16.5,1,[]);
+  await see(v,boards[1],17.5,2,[]);
+  v.book.screen({kind:'pick',name:'Blake Griffin',points:30,verdict:'cleared',round:2});
+  await pump(v);
+  await see(v,boards[3],21.5,4,[]);
+  assert.equal(new Set(sql(v,'SELECT run FROM run_rungs').map(r=>r.run)).size,1);
+  // R4 more than a minute after R2: a new run, as in 1.14.3.
+  const s=panel();
+  await ready(s);
+  await see(s,boards[0],16.5,1,[]);
+  await see(s,boards[1],17.5,2,[]);
+  s.run('{const now=Date.now();Date.now=()=>now+61000;}');
+  await see(s,boards[3],21.5,4,[]);
+  assert.equal(new Set(sql(s,'SELECT run FROM run_rungs').map(r=>r.run)).size,2);
+  // Four rounds ahead is never the same run.
+  const t=panel();
+  await ready(t);
+  await see(t,boards[0],16.5,1,[]);
+  await see(t,boards[4],23.5,5,[]);
+  assert.equal(new Set(sql(t,'SELECT run FROM run_rungs').map(r=>r.run)).size,2);
 });

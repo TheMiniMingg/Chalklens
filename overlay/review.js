@@ -87,7 +87,7 @@ function calculation(c,r,line,sample,cut,date){
     (date?' Only earlier completed seasons in this era.':' Full era, retrospective.')+'</p>'+
     '<div class="funnel">'+path+'</div>'+
     (!old&&c.era===2020?'<p><b>Opp Def: NBA.com rating (2020–25).</b> The opponent’s official season defensive rating, the one the cards follow in these years.</p>':'')+
-    (!old&&c.era===2000&&C.trueMinutes?'<p><b>Minutes: true playing time.</b> Used for the 2000–05 games that were stored in whole minutes, where true time is within two minutes of the box score and moves the game to another band (two bigger fixes confirmed by a second source). Bigger gaps keep the box score.</p>':'')+
+    (!old&&c.era===2000&&C.trueMinutes?'<p><b>Minutes: true playing time.</b> Used for the 2000–05 games that were stored in whole minutes, where true time is within two minutes of the box score and moves the game to another band (three bigger fixes confirmed by a second source). Bigger gaps keep the box score.</p>':'')+
     '<p>Minutes use seconds ÷ 60. Pace estimates possessions per 48 minutes. Defense uses season points allowed per 100 '+(!old&&c.era===2020?'':'estimated ')+'possessions. Lower boundaries are inclusive. Hints are reconstructed and may differ from the card.</p>'+
     '<h4>H · observed clear rate</h4><p>One count per exact match. Points must exceed '+line+' ('+(Math.floor(line)+1)+'+). Ties stay in n.</p>'+
     '<p class="equation">'+(x.n?'H = '+ratio(x)+(tooFew(r.count)?' · small sample':' = '+pct(x.rate)):'H unavailable · no matches')+'</p>'+
@@ -262,7 +262,7 @@ function recordBoard(group,kind,items,line,sample,round=null,live=null){
   });
   const revision=group.revision+1;
   const saved=journal.add({id:group.run+'-'+revision,run:group.run,revision,kind,source:'Local',
-    line,sample,round,time:Date.now(),offers,version:'1.14.3',data:archive.data,model:archive.model,
+    line,sample,round,time:Date.now(),offers,version:'1.14.4',data:archive.data,model:archive.model,
     archive:archive.archive});
   if(saved){
     group.signature=signature;group.revision=revision;selectedBoard=null;
