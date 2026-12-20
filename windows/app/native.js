@@ -101,7 +101,18 @@ function x11() {
   const { execFileSync } = require('node:child_process');
   const fs = require('node:fs');
   const sh = (cmd, args) => { try { return execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 2000 }); } catch { return null; } };
-  function info(h) {
+  // Each call spawns a process; the overlay polls at 20 Hz, so answers are
+  // reused for 100 ms (Win32 calls take microseconds and need no cache).
+  const TTL = 100, cache = new Map();
+  const cached = (key, get) => {
+    const now = Date.now(), hit = cache.get(key);
+    if (hit && now - hit.at < TTL) return hit.value;
+    const value = get();
+    cache.set(key, { at: now, value });
+    return value;
+  };
+  const info = h => cached('info:' + h, () => readInfo(h));
+  function readInfo(h) {
     const out = h ? sh('xwininfo', ['-id', String(h)]) : null;
     if (!out) return null;
     const num = re => { const m = re.exec(out); return m ? Number(m[1]) : null; };
@@ -114,7 +125,7 @@ function x11() {
     isWindow: h => !!info(h),
     isMinimized: h => { const i = info(h); return !!i && !i.viewable; },
     isVisible: h => { const i = info(h); return !!i && i.viewable; },
-    foreground: () => Number((sh('xdotool', ['getactivewindow']) || sh('xdotool', ['getwindowfocus']) || '').trim()) || null,
+    foreground: () => cached('foreground', () => Number((sh('xdotool', ['getactivewindow']) || sh('xdotool', ['getwindowfocus']) || '').trim()) || null),
     title: h => (sh('xdotool', ['getwindowname', String(h)]) || '').trim(),
     processName(h) {
       const pid = (sh('xdotool', ['getwindowpid', String(h)]) || '').trim();

@@ -51,11 +51,22 @@ function host() {
 }
 
 function capture() {
-  const c = { stamp: 0, clocks: [], stopped: false };
-  const start = (source, cb) => { c.source = source; c.cb = cb; return { get stamp() { return c.stamp; }, setClock: (b, t) => c.clocks.push(t), stop: () => { c.stopped = true; } }; };
+  // clockOnly: tokens of frames that changed only inside the clock (frames.History).
+  const c = { stamp: 0, clocks: [], stopped: false, clockOnly: new Set(), withCurrent: true };
+  const current = (boxes, token) => {
+    for (let t = token + 1; t <= c.stamp; t++) if (!c.clockOnly.has(t)) return false;
+    return true;
+  };
+  const start = (source, cb) => {
+    c.source = source; c.cb = cb;
+    const cap = { get stamp() { return c.stamp; }, setClock: (b, t) => c.clocks.push(t), stop: () => { c.stopped = true; } };
+    if (c.withCurrent) cap.current = current;
+    return cap;
+  };
   c.start = start;
-  c.frame = (id, extra = {}) => {
+  c.frame = (id, extra = {}, { clockOnly = false } = {}) => {
     c.stamp++;
+    if (clockOnly) c.clockOnly.add(c.stamp);
     c.cb.onActivity(Date.now());
     c.cb.onFrame({ token: c.stamp, image: { id, width: 2, height: 2, data: new Uint8Array(16), format: 'rgba' },
       content: { x: 0, y: 30, w: 400, h: 860 }, frameSize: { w: 400, h: 890 }, at: Date.now(), ...extra });
