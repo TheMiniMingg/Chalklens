@@ -4,27 +4,31 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const Chalk=require('./model.cjs'),Journal=require('./journal.cjs'),clock=require('./check-clock.cjs');
-function panel(granted){
-  const elements={}, messages=[], classes=new Set();
+function panel(granted,storage){
+  const elements={}, messages=[], classes=new Set(), listeners={}, style={};
   const getElementById=id=>elements[id]??={
     textContent:'',innerHTML:'',value:'',lastChild:{},disabled:false,
-    classList:{remove(){},toggle(){}},add(){},setAttribute(){},querySelectorAll(){return [];}
+    classList:{remove(){},toggle(){}},add(){},setAttribute(){},querySelectorAll(){return [];},
+    on:{},addEventListener(type,f){this.on[type]=f;}
   };
   getElementById('sample').value='rs';
   getElementById('sheet').showModal=()=>{};
   getElementById('timeline').lastElementChild={dataset:{game:0},setAttribute(){}};
   getElementById('data').textContent=JSON.stringify(require('../build/overlay-data.json'));
   getElementById('evaluations').textContent=JSON.stringify(require('../build/evaluations.json'));
-  const window={webkit:{messageHandlers:{lens:{postMessage:m=>messages.push(m)}}},addEventListener(){}};
+  const window={webkit:{messageHandlers:{lens:{postMessage:m=>messages.push(m)}}},addEventListener(type,f){(listeners[type]??=[]).push(f);}};
+  if(storage)window.localStorage=storage;
   const document={getElementById,body:{classList:{add:(...keys)=>keys.forEach(k=>classes.add(k)),remove:k=>classes.delete(k),
-    contains:k=>classes.has(k),toggle:(k,on)=>on?classes.add(k):classes.delete(k)}}};
+    contains:k=>classes.has(k),toggle:(k,on)=>on?classes.add(k):classes.delete(k)}},
+    documentElement:{style:{setProperty:(k,v)=>{style[k]=v;}}}};
   const {tick,...timers}=clock();
   const ctx=vm.createContext({window,document,Chalk,Journal,Ladder:require("./ladder.cjs"),Realistic:require("./realistic.cjs"),Option:class{},...timers});
   vm.runInContext(fs.readFileSync(__dirname+'/panel.js','utf8'),ctx);
   vm.runInContext(fs.readFileSync(__dirname+'/scenario.js','utf8'),ctx);
   vm.runInContext(fs.readFileSync(__dirname+'/review.js','utf8'),ctx);
   window.configureLens('test',true,granted);
-  return {window,tick,el:getElementById,messages,run:code=>vm.runInContext(code,ctx),detail:ctx.detail,calculation:ctx.calculation};
+  const fire=(type,e)=>(listeners[type]||[]).forEach(f=>f(e));
+  return {window,tick,el:getElementById,messages,style,fire,run:code=>vm.runInContext(code,ctx),detail:ctx.detail,calculation:ctx.calculation};
 }
 test('denied access is visible on both surfaces, preserves cards and never retries',()=>{
   const {window,el,messages}=panel(false);
@@ -87,16 +91,17 @@ test('live cards accumulate across scrolling, reject a line glitch and reset on 
   el('attach').onclick();
   window.choosingWindow();
   window.overlayStatus('Connected · Reading Chalkboard…');
+  el('viewStats').onclick(); // 1.14.3: over/n is one of the Stats
   for(let i=0;i<10;i+=2){
     window.liveFrame(rows.slice(i,i+2),1,false);
     window.liveFrame(rows.slice(i,i+2),1,false);
-    assert.match(el('liveTitle').textContent,new RegExp('^'+(i+2)+' / 10'));
+    assert.match(el('liveTitle').textContent,i<8?new RegExp('^'+(i+2)+' / 10'):/^Line 15\.5$/); // all ten: just the line (1.14.3)
   }
   for(const r of rows){
     assert.ok(el('liveRows').innerHTML.includes(r.card.name));
     assert.ok(el('liveRows').innerHTML.includes(r.over+'/'+r.n));
   }
-  assert.match(el('liveTitle').textContent,/10 rated/);
+  assert.equal(el('liveTitle').textContent,'Line 15.5');
   window.liveFrame(rows.slice(0,2),2,false);
   assert.match(el('liveTitle').textContent,/^2 \/ 10/);
   const previous=el('liveRows').innerHTML;
@@ -131,7 +136,7 @@ test('a conflicting hint suppresses just that rate, excludes it from review and 
   assert.match(el('liveTitle').textContent,/10 \/ 10.*9 rated.*check hints/);
   assert.doesNotMatch(el('liveRows').innerHTML,/34\/38/);
   window.liveFrame([rows[0]],1,false);
-  assert.match(el('liveTitle').textContent,/10 rated/);
+  assert.equal(el('liveTitle').textContent,'Line 15.5');
   window.liveFrame([{...bad,reason:'Check hints',n:0,rate:null}],1,false);
   el('reviewLive').onclick();
   window.overlayEnded();
@@ -188,7 +193,7 @@ test('a clipped PPG, payout text or a brief OCR gap cannot erase or inflate the 
                     {...rows[1],card:{...rows[1].card,name:'2X',pid:null}}],1,false);
   // The unreadable card is skipped. It does not send the other nine back, and
   // one such frame is not worth a note.
-  assert.match(el('liveTitle').textContent,/10 \/ 10.*10 rated/);
+  assert.equal(el('liveTitle').textContent,'Line 15.5');
   assert.doesNotMatch(el('liveTitle').textContent,/rescan|unreadable/);
   assert.doesNotMatch(el('liveRows').innerHTML,/2X|14\.3 PPG/);
   assert.match(el('liveRows').innerHTML,/Check PPG/);
@@ -206,8 +211,8 @@ test('a clipped PPG, payout text or a brief OCR gap cannot erase or inflate the 
 });
 
 // Board 3 with a place for each card, two per row, as the reader reports them.
-function connected(board=3){
-  const p=panel(false),{roster,boards}=Chalk.prepare(require('../build/overlay-data.json'));
+function connected(board=3,storage){
+  const p=panel(false,storage),{roster,boards}=Chalk.prepare(require('../build/overlay-data.json'));
   p.rows=boards[board].cards.map((card,i)=>{
     const {exact,assessment}=Chalk.analyze(roster,card,15.5);
     card={...card,ppg:Number(Chalk.findPlayer(roster,card.name,card.era).ppg.toFixed(1))};
@@ -243,7 +248,7 @@ test('a close call at the top gives each card in the band its tie-break line, sa
     const html=p.html(),rows=html.split('<div class="liveRow"').slice(1);
     const band=rows.filter(r=>/^ data-rank="(top|near)"/.test(r));
     assert.ok(band.length>=2,'board '+b+' has a close call');
-    assert.match(html,new RegExp('^<div class="closeCall"[^>]*><b>(Close call: '+band.length+' cards within 2% of the top|Tie: [0-9]+ cards at [0-9]+%[^<]*)\\.</b> Near coin flips\\. The line under each is context, not proven to pick better\\.</div>'));
+    assert.match(html,new RegExp('^<div class="closeCall" title="[^"]*Near coin flips\\. The line under each card is context, not proven to pick better[^"]*"><b>('+band.length+' within 2% of the top|Tie at [0-9]+%[^<]*)</b> · tie-breaks unproven</div>'));
     assert.equal(html.match(/class="closeCall"/g).length,1);
     for(const row of rows){
       const r=p.rows.find(r=>row.includes(r.card.name));
@@ -265,9 +270,9 @@ test('a close call at the top gives each card in the band its tie-break line, sa
   }
   // The note's words for a tie.
   const p=panel(false);
-  assert.match(p.run("closeNote({band:2,tied:2,top:67,metric:'Typical'})"),/<b>Tie: 2 cards at 67%\.<\/b>/);
-  assert.match(p.run("closeNote({band:3,tied:2,top:67,metric:'Typical'})"),/<b>Tie: 2 cards at 67%, 1 more within 2%\.<\/b>/);
-  assert.match(p.run("closeNote({band:2,tied:1,top:71.2,metric:'H'})"),/<b>Close call: 2 cards within 5% of the top\.<\/b>/);
+  assert.match(p.run("closeNote({band:2,tied:2,top:67,metric:'Typical'})"),/<b>Tie at 67%<\/b> · tie-breaks unproven/);
+  assert.match(p.run("closeNote({band:3,tied:2,top:67,metric:'Typical'})"),/<b>Tie at 67% \(\+1 within 2%\)<\/b>/);
+  assert.match(p.run("closeNote({band:2,tied:1,top:71.2,metric:'H'})"),/<b>2 within 5% of the top<\/b> · tie-breaks unproven/);
   assert.equal(p.run('closeNote(null)'),'');
   assert.equal(p.run("cushion([{points:20},{points:16}],17.5)").margin,0.5);
   assert.equal(p.run("cushion([{points:12},{points:16},{points:30}],17.5)").margin,-1.5);
@@ -275,7 +280,8 @@ test('a close call at the top gives each card in the band its tie-break line, sa
 });
 test('one unreadable frame changes nothing, a lasting one shows one steady note',()=>{
   const p=connected(),clean=p.html(),title=p.title(),note=/ · 1 card unreadable · rescanning/g;
-  assert.match(title,/^10 \/ 10 seen.*10 rated · R1$/);
+  assert.equal(title,'Line 15.5');
+  assert.equal(p.el('liveMove').textContent,'R1');
   // A single bad frame, and bad frames that alternate with clean ones.
   times(10,i=>{p.frame(i%2?{}:{9:p.unnamed});assert.deepEqual([p.title(),p.html()],[title,clean]);});
   // Three in a row show it once. It then stays the same on every frame.
@@ -341,7 +347,7 @@ test('a known card with a field missing keeps its last reading and is the only o
   // Nothing readable at all on screen: the list is kept, with the same note.
   const r=connected();
   times(3,()=>r.window.liveFrame([r.unnamed],1,false));
-  assert.equal(r.title(),'Last read · 10 / 10 · >15.5 · 1 card unreadable · rescanning');
+  assert.equal(r.title(),'Last read · 10 / 10 · Line 15.5 · 1 card unreadable · rescanning');
   r.frame();
   assert.doesNotMatch(r.html(),/Rescan</);
   // After a break a missing PPG still withholds Est.
@@ -353,8 +359,8 @@ test('a known card with a field missing keeps its last reading and is the only o
 });
 // A board offered over another line in a later round, with a ladder book that
 // knows nothing about it.
-function offered(round,line,board=3){
-  const p=connected(board),roster=Chalk.prepare(require('../build/overlay-data.json')).roster;
+function offered(round,line,board=3,storage){
+  const p=connected(board,storage),roster=Chalk.prepare(require('../build/overlay-data.json')).roster;
   p.book={known:false};
   p.window.Book={unsolved:()=>!p.book.known,sightLive(){},glimpse(){},progress(){},holdLive(){},seenRound(){},strangers(){},interrupted(){},status:()=>'',tag:()=>''};
   p.rows=p.rows.map(r=>{
@@ -376,11 +382,11 @@ test('the cash-out tip appears in the panel after a steady read of all ten, in e
   times(2,()=>{p.show();assert.equal(p.tip(),'');});
   p.show();
   // The need reads as on the need line it replaces: dollars held ($5 a 1x), rounded up.
-  const words=(mode,hold,chance,needs)=>'<b>'+mode+': suggest cashing out at '+hold+'x.</b> Best pick is about '+chance+'% (typical this round). Holding $'+5*hold+', '+mode+' goes on at '+needs+'%+.<small>Only a suggestion.</small>';
+  const words=(mode,hold,chance,needs)=>'<b>Cash-out tip: take the $'+5*hold+'</b><small>'+mode+' needs '+needs+'%+ · best '+chance+'% · '+hold+'x</small>';
   assert.equal(p.tip(),words('Play safe',50,22,70));
   // The chance in the tip is the highest one on show, the starred headline.
   assert.equal(Math.max(...[...p.html().matchAll(/class="typical"[^>]*>(\d+)%</g)].map(m=>Number(m[1]))),22);
-  assert.match(p.html(),/data-rank="top"><div><b><span class="rank"[^>]*>★<\/span>[^]*?class="typical"[^>]*>22%</);
+  assert.match(p.html(),/data-rank="top" data-slot="\d"[^>]*><div class="who"><b class="name"><span class="rank"[^>]*>★<\/span>[^]*?class="typical"[^>]*>22%</);
   const said=p.tip(),html=p.html();
   times(8,i=>{p.show({},p.rows.slice(i%4*2,i%4*2+4));assert.equal(p.tip(),said);}); // scrolling
   assert.equal(p.html(),html);
@@ -393,7 +399,7 @@ test('the cash-out tip appears in the panel after a steady read of all ten, in e
   // At 25.5 points the best is 53%, so only Play safe speaks.
   const some=offered(8,25.5);
   times(3,()=>some.show());assert.equal(some.tip(),words('Play safe',50,53,70));
-  some.choose(true);assert.equal(some.tip(),'Holding $250 · Max EV goes on at 50%+');
+  some.choose(true);assert.equal(some.tip(),'Holding $250 · Max EV needs 50%+');
   const seventh=offered(7,25.5,2);
   times(3,()=>seventh.show());assert.equal(seventh.tip(),words('Play safe',20,49,56));
   // A board the tip does not fire on shows what the chosen mode needs instead.
@@ -401,8 +407,8 @@ test('the cash-out tip appears in the panel after a steady read of all ten, in e
   for(const round of [2,7,8]){
     const good=offered(round,15.5),[held,safe,ev]=need[round];
     times(5,()=>good.show());
-    assert.equal(good.tip(),'Holding '+held+' · Play safe goes on at '+safe+'%+');
-    good.choose(true);assert.equal(good.tip(),'Holding '+held+' · Max EV goes on at '+ev+'%+');
+    assert.equal(good.tip(),'Holding '+held+' · Play safe needs '+safe+'%+');
+    good.choose(true);assert.equal(good.tip(),'Holding '+held+' · Max EV needs '+ev+'%+');
   }
 });
 test('the need line: every round 2+ board the tip could speak on, the tip in its place when it fires',()=>{
@@ -414,18 +420,18 @@ test('the need line: every round 2+ board the tip could speak on, the tip in its
     assert.ok(shown>=100*x-1e-9&&shown-1<100*x,mode+round);
     const p=offered(round,15.5);p.choose(mode==='ev');times(5,()=>p.show());
     if(/suggest/.test(p.tip()))continue;
-    assert.match(p.tip(),new RegExp('^Holding \\$[0-9.]+ · '+(mode==='safe'?'Play safe':'Max EV')+' goes on at '+shown+'%\\+$'),mode+round);
+    assert.match(p.tip(),new RegExp('^Holding \\$[0-9.]+ · '+(mode==='safe'?'Play safe':'Max EV')+' needs '+shown+'%\\+$'),mode+round);
     assert.equal(p.tip(),p.run('needText('+JSON.stringify(mode)+','+round+')'));
   }
   assert.deepEqual([2,3,4,5,6,7,8].map(r=>offered(r,15.5).run('dollars(Ladder.cash['+(r-1)+'])')),['$6.25','$10','$16.25','$27.50','$50','$100','$250']);
   // Hidden while the tip could not speak.
-  const hidden=(p,frame,why)=>{times(8,()=>frame(p));p.tick(5000);for(const ev of [false,true]){p.choose(ev);assert.doesNotMatch(p.tip(),/goes on at|suggest/,why);}};
+  const hidden=(p,frame,why)=>{times(8,()=>frame(p));p.tick(5000);for(const ev of [false,true]){p.choose(ev);assert.doesNotMatch(p.tip(),/needs \d+%|Cash-out tip/,why);}};
   hidden(offered(2,15.5),p=>p.show({},p.rows.slice(0,9)),'nine cards');
   hidden(offered(2,15.5),p=>p.show({3:{...p.rows[3],card:{...p.rows[3].card,ppg:null}}}),'a PPG to check');
   hidden(offered(2,15.5),p=>p.show({},p.rows,2,{}),'pick count never read');
   hidden(offered(2,15.5),p=>p.show({},p.rows,2,{picks:[2]}),'two picks on R2');
   const known=offered(2,15.5);known.book.known=true;hidden(known,p=>p.show(),'SOLVED or Conflict');
-  const unknown=offered(2,15.5);times(3,()=>unknown.show());assert.match(unknown.tip(),/goes on at/);
+  const unknown=offered(2,15.5);times(3,()=>unknown.show());assert.match(unknown.tip(),/needs \d+%/);
   unknown.el('livePlan').value='other';unknown.el('livePlan').onchange();hidden(unknown,p=>p.show(),'plan Unknown');
   // An unsteady reading: one frame, or two boards in turn.
   const once=offered(2,15.5);once.show();assert.equal(once.tip(),'');
@@ -434,10 +440,10 @@ test('the need line: every round 2+ board the tip could speak on, the tip in its
   assert.doesNotMatch(turns.tip(),/^Holding/);
   // R1 shows the both-clear chance instead, never a need.
   const first=offered(1,15.5);times(5,()=>first.show({},first.rows,1,{picks:[2]}));
-  assert.doesNotMatch(first.tip(),/goes on at|suggest/);
+  assert.doesNotMatch(first.tip(),/needs \d+%|Cash-out tip/);
   // A tip that fires replaces the line.
   const fire=offered(8,35.5);times(3,()=>fire.show());
-  assert.match(fire.tip(),/^<b>Play safe: suggest cashing out at 50x/);assert.doesNotMatch(fire.tip(),/^Holding/);
+  assert.match(fire.tip(),/^<b>Cash-out tip: take the \$250<\/b><small>Play safe needs/);assert.doesNotMatch(fire.tip(),/^Holding/);
 });
 test('R1: the both-clear chance of the two starred cards, from their Typical',()=>{
   const roster=Chalk.prepare(require('../build/overlay-data.json')).roster,Realistic=require('./realistic.cjs'),L=require('./ladder.cjs');
@@ -452,25 +458,31 @@ test('R1: the both-clear chance of the two starred cards, from their Typical',()
   const tenths=v=>Number((100*v).toFixed(1).replace('.',''));
   cards.sort((a,b)=>L.whole(b.t)-L.whole(a.t)||tenths(b.h)-tenths(a.h)||a.slot-b.slot);
   const both=Realistic.whole(cards[0].t*cards[1].t);
-  assert.equal(p.tip(),'<b>Both clear: about '+both+'%</b> · the two top cards, typical this round.<small>Both must clear and be on different teams. Only a guide.</small>');
+  assert.equal(p.tip(),'<b>Pick 2 · both must clear · different teams</b><small>Top two both clear ≈ '+both+'%</small>');
   // The first of the two carries the star.
   const rows=p.html().split('<div class="liveRow"').slice(1);
-  assert.match(rows[cards[0].slot],/^ data-rank="top"/);
+  assert.match(rows.find(r=>r.includes(' data-slot="'+cards[0].slot+'"')),/^ data-rank="top"/);
+  assert.match(rows[0],/^ data-rank="top"/); // 1.14.3: the starred card heads the list
   // Not on R2, and not without a round.
-  const later=offered(2,15.5);times(5,()=>later.show());assert.doesNotMatch(later.tip(),/Both clear/);
-  p.show({},p.rows,0);assert.doesNotMatch(p.tip(),/Both clear/);
+  const later=offered(2,15.5);times(5,()=>later.show());assert.doesNotMatch(later.tip(),/both clear/);
+  p.show({},p.rows,0);assert.doesNotMatch(p.tip(),/both clear/);
 });
 test('Typical heads each ranked card in whole percent, H below, the star on the best Typical, nothing sent out',()=>{
   const roster=Chalk.prepare(require('../build/overlay-data.json')).roster,Realistic=require('./realistic.cjs'),L=require('./ladder.cjs');
   const p=offered(4,20.5);
   times(3,()=>p.show());
+  // 1.14.3: the essentials only, best first; Raw match and over/n wait under Stats.
+  assert.doesNotMatch(p.html(),/Raw match|statLine/);
+  p.el('viewStats').onclick();
   const rows=p.html().split('<div class="liveRow"').slice(1);
   assert.equal(rows.length,10);
   const shown=[];
-  for(const [i,row] of rows.entries()){
+  for(const row of rows){
+    const i=Number(row.match(/^(?: data-rank="\w+")? data-slot="(\d)"/)[1]);
     const {card}=p.rows[i],r=Chalk.analyze(roster,card,20.5),x=r.exact,value=Realistic.whole(Realistic.rate(r.player,card,20.5,4));
     if(x.n>=L.leastMatches){
-      assert.match(row,new RegExp('<b class="typical" title="Typical this round: [^"]*">'+value+'%</b><small>Raw match '+(100*x.rate).toFixed(1)+'%</small><small>'+x.over+'/'+x.n+'</small>'));
+      assert.match(row,new RegExp('<b class="typical" title="[^"]*Typical this round: [^"]*">'+value+'%</b>'));
+      assert.match(row,new RegExp('<small class="statLine">Raw match '+(100*x.rate).toFixed(1)+'% · '+x.over+'/'+x.n+'</small>'));
       assert.doesNotMatch(row,/Typical this round: \d/);
       shown.push(value);
     }else{
@@ -478,6 +490,8 @@ test('Typical heads each ranked card in whole percent, H below, the star on the 
       shown.push(-1);
     }
   }
+  // Best first: each ranked headline at most the one above it, unranked cards last.
+  assert.deepEqual(shown,[...shown].sort((a,b)=>b-a));
   // Under 5 matched games the headline is the count, as on the badge, never a percentage.
   assert.equal(p.run('historical({n:4,over:3,rate:.75},40)'),'3 / 4');
   assert.equal(p.run('historical({n:5,over:3,rate:.6},40)'),'60.0%');
@@ -553,20 +567,20 @@ test('the cash-out tip waits for all ten cards, a PPG on each and a round after 
     never(at(8,35.5),p=>p.show({3:{...p.rows[3],card:{...p.rows[3].card,ppg:null}}}),'a PPG never read');
     never(at(8,35.5),p=>p.show({3:{...p.rows[3],over:p.rows[3].over+1}}),'a rate that does not match');
     const full=at(8,35.5);full.show();assert.equal(full.tip(),'','one frame');
-    times(4,()=>full.show());assert.match(full.tip(),/^<b>Play safe: suggest cashing out at 50x/);
+    times(4,()=>full.show());assert.match(full.tip(),/^<b>Cash-out tip: take the \$250<\/b><small>Play safe needs/);
   }
   const known=offered(8,35.5);known.book.known=true;never(known,p=>p.show(),'a board the book may have solved');
   // Cards with fewer than 5 matched games say nothing either way, and a tip needs one that does.
   // The need line still stands there: only the tip's own condition fails.
   const change=(p,code)=>p.run('cashCards=(old=>()=>{const c=old();if(c){'+code+'}return c;})(cashCards)');
-  const speaks=(p,why)=>{for(const ev of [false,true]){p.choose(ev);assert.match(p.tip(),/^Holding \$250 · (Play safe|Max EV) goes on at \d+%\+$/,why);}};
+  const speaks=(p,why)=>{for(const ev of [false,true]){p.choose(ev);assert.match(p.tip(),/^Holding \$250 · (Play safe|Max EV) needs \d+%\+$/,why);}};
   const thin=offered(8,35.5);change(thin,'c.forEach(x=>{x.n=4;});');never(thin,p=>p.show(),'every card with 4 games');speaks(thin,'4 games');
   const none2=offered(8,35.5);change(none2,'c.forEach(x=>{x.chance=null;});');never(none2,p=>p.show(),'no card with a Realistic');speaks(none2,'no Realistic');
   const strong=offered(8,35.5);change(strong,'c[2].chance=.8;c[2].n=5;');never(strong,p=>p.show(),'one strong card with 5 games');speaks(strong,'strong');
   for(const code of ['c[2].chance=.8;c[2].n=4;','c[2].chance=null;']){
     const full=offered(8,35.5);change(full,code);
     times(4,()=>full.show());
-    for(const ev of [false,true]){full.choose(ev);assert.match(full.tip(),/suggest cashing out at 50x/,code);}
+    for(const ev of [false,true]){full.choose(ev);assert.match(full.tip(),/Cash-out tip: take the \$250<\/b><small>(Play safe|Max EV) needs \d+%\+ · best \d+% · 50x/,code);}
   }
 });
 
@@ -617,6 +631,7 @@ test('Finishers is review-only and never silently changes live or imported rates
     window.liveFrame([{card,line:16.5,...reading}],3,false);
     window.overlayStatus('Connected · 1 rate over 16.5');
     assert.match(el('notice').textContent,/Live.*Regular season · 5\+ min/);
+    el('viewStats').onclick(); // over/n is one of the Stats (1.14.3)
     assert.match(el('liveRows').innerHTML,/9\/12/);
     el('reviewLive').onclick();window.overlayEnded();
     assert.equal(el('sample').value,'rs');
@@ -669,14 +684,15 @@ test('Kenyon Martin shows the same-minutes mean without rounding the model, arch
     const {card,result:r}=Journal.reconstruct(Chalk,roster,{...offer,ppg},board.line);
     const before=JSON.stringify(r);
     const html=calculation(card,r,board.line,'rs',thresholds[card.era],'');
-    assert.match(html,/Same-minutes mean · 136 games.*≈ 15\.77 PPG/);
+    // 1.14.3: one more of his 2000–05 games is on true playing time and in his Med minutes (136 games, 15.77 before).
+    assert.match(html,/Same-minutes mean · 137 games.*≈ 15\.79 PPG/);
     assert.match(html,/≈ means approximate/);
-    assert.doesNotMatch(html,/15\.772058/);
+    assert.doesNotMatch(html,/15\.788321/);
     assert.equal(r.base.mean,15.172804532577903);
-    assert.equal(r.assessment.ppg,15.772058823529411);
+    assert.equal(r.assessment.ppg,15.788321167883211);
     // With or without the printed PPG, Est is the same.
-    assert.match(html,/Used by Est · same minutes.*≈ 15\.77 PPG/);
-    assert.equal(r.assessment.rate,0.7331421357429541);
+    assert.match(html,/Used by Est · same minutes.*≈ 15\.79 PPG/);
+    assert.equal(r.assessment.rate,0.7333147004534335);
     assert.match(html,/W = Σ\(weight × cleared\) \/ Σ\(weight\) = 70\.7%/);
     assert.match(html,/SD 2\.9 for pace and 0\.4 for defense/);
     assert.match(html,/true playing time/);assert.doesNotMatch(html,/NBA\.com rating/);
@@ -722,7 +738,7 @@ test('no go-on verdict and no tick, the need line on the Board view, Est only wh
   const verdict=/Favors (climb|cash)|Break-even ·|top (H|Est|Typical) |Assessed only/;
   const html=fs.readFileSync(__dirname+'/panel.html','utf8');
   assert.doesNotMatch(html,/confirmLive|confirmOffers|All 10 are current/);
-  assert.match(html,/title="Est is experimental\. On live round 2-4 picks it ran about 10 points above results\."/);
+  assert.match(html,/title="Est is experimental and ranks the cards by itself\. On live round 2-4 picks it ran about 10 points above results\."/);
   // Live, every round and both modes: nothing in the status, and no Est on the rows.
   for(let round=1;round<=8;round++)for(const ev of [false,true]){
     const p=offered(round,15.5);p.choose(ev);
@@ -734,7 +750,7 @@ test('no go-on verdict and no tick, the need line on the Board view, Est only wh
   }
   const est=offered(2,15.5);est.el('liveEst').checked=true;times(4,()=>est.show());
   const rows=est.html().split('<div class="liveRow"').slice(1);
-  assert.ok(rows.every(r=>/· Est /.test(r)));
+  assert.ok(rows.every(r=>/class="experimental [^"]*">Est /.test(r)));
   assert.match(est.el('liveKey').textContent,/★ Best Est/);
   // Status texts that hold no % stay.
   const unknown=offered(2,15.5);times(3,()=>unknown.show({},unknown.rows,0));
@@ -746,7 +762,7 @@ test('no go-on verdict and no tick, the need line on the Board view, Est only wh
   const math=offered(2,15.5);times(4,()=>math.show());
   math.el('liveMath').onclick();
   const sheet=math.el('sheet').innerHTML;
-  assert.match(sheet,/<b>Play safe goes on at 61%\+<\/b>\. Max EV goes on at 47%\+\./);
+  assert.match(sheet,/<b>Play safe needs 61%\+<\/b>\. Max EV needs 47%\+\./);
   assert.match(sheet,/One step only: \$6\.25 ÷ \$10 = 62\.5%\. This ignores later rounds\./);
   assert.match(sheet,/Typical matched live round 2-4 results \(64\.6% shown, 64\.9% passed\)\. H and Est ran about 10 points high\./);
   assert.doesNotMatch(sheet,/Suppose p equals|calibrated odds|Confirm all 10/);
@@ -763,9 +779,9 @@ test('no go-on verdict and no tick, the need line on the Board view, Est only wh
   el('dashboard').onclick();
   const raw=boards[3].cards.map(c=>c.name+' '+c.era+'-'+(c.era+5)+' '+c.pace+' '+c.defense+' '+c.minutes).join('\n');
   window.lensResult({text:'Round 2 CASH OUT 1.25X Next payout 2X Make 1 pick\nLine 15.5\n'+raw});
-  assert.equal(el('step').textContent,'Holding $6.25 · Play safe goes on at 61%+');
+  assert.equal(el('step').textContent,'Holding $6.25 · Play safe needs 61%+');
   el('tipEV').checked=true;el('tipSafe').checked=false;el('tipEV').onchange();
-  assert.equal(el('step').textContent,'Holding $6.25 · Max EV goes on at 47%+');
+  assert.equal(el('step').textContent,'Holding $6.25 · Max EV needs 47%+');
   assert.doesNotMatch(el('step').textContent+el('basis').textContent,verdict);
   el('plan').value='other';el('plan').onchange();
   assert.equal(el('step').textContent,'Schedule unverified or changed · unavailable');
@@ -774,4 +790,221 @@ test('no go-on verdict and no tick, the need line on the Board view, Est only wh
   el('offerRound').value='9';el('offerRound').onchange();
   assert.equal(el('step').textContent,'R8 banked · ladder complete');
   assert.equal(run("typeof $('confirmOffers').onchange"),'undefined');
+});
+
+// 1.14.3: the live panel reads best first, with the rest a switch away.
+const memory=()=>{const m=new Map();return {getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k),
+  key:i=>[...m.keys()][i]??null,get length(){return m.size;},clear:()=>m.clear(),map:m};};
+const slots=html=>html.split('<div class="liveRow"').slice(1).map(r=>Number(r.match(/^(?: data-rank="\w+")? data-slot="(\d)"/)[1]));
+test('best first: the rows follow the star, Board order brings back the read order and is remembered',()=>{
+  const roster=Chalk.prepare(require('../build/overlay-data.json')).roster,Realistic=require('./realistic.cjs'),L=require('./ladder.cjs');
+  for(const [round,line] of [[1,15.5],[2,15.5],[4,20.5],[5,25.5],[8,35.5]]){
+    const store=memory(),p=offered(round,line,3,store);
+    times(3,()=>p.show({},p.rows,round,{picks:[round===1?2:1]}));
+    // The star's own order, worked out here: whole Typical, then H in tenths, then the card read first.
+    const tenths=v=>Number((100*v).toFixed(1).replace('.',''));
+    const keys=p.rows.map(r=>{
+      const a=Chalk.analyze(roster,r.card,line),t=Realistic.rate(a.player,r.card,line,round);
+      return a.exact.n>=L.leastMatches&&L.probability(a.exact.rate)&&L.probability(t)?[L.whole(t),tenths(a.exact.rate)]:null;
+    });
+    const want=keys.map((k,i)=>i).sort((a,b)=>!keys[a]||!keys[b]?(keys[a]?-1:keys[b]?1:a-b):keys[b][0]-keys[a][0]||keys[b][1]-keys[a][1]||a-b);
+    assert.deepEqual(slots(p.html()),want,'R'+round);
+    assert.match(p.html().split('<div class="liveRow"')[1],/^ data-rank="top"/);
+    // The same marks and values as in board order; only the order changes.
+    const sorted=p.html().split('<div class="liveRow"').slice(1).sort((a,b)=>slots('<div class="liveRow"'+a)[0]-slots('<div class="liveRow"'+b)[0]);
+    p.el('viewOrder').onclick();
+    assert.deepEqual(slots(p.html()),[0,1,2,3,4,5,6,7,8,9]);
+    assert.deepEqual(p.html().split('<div class="liveRow"').slice(1),sorted);
+    assert.equal(JSON.parse(store.getItem('chalk.lens.view')).order,true);
+    // A new panel keeps it.
+    const q=offered(round,line,3,store);times(3,()=>q.show({},q.rows,round,{picks:[round===1?2:1]}));
+    assert.deepEqual(slots(q.html()),[0,1,2,3,4,5,6,7,8,9]);
+    q.el('viewOrder').onclick();
+    assert.deepEqual(slots(q.html()),want);
+  }
+  // A card that cannot be ranked goes last, whatever its place on the board.
+  const p=offered(2,15.5);
+  times(3,()=>p.show({0:{...p.rows[0],card:{...p.rows[0].card,pace:Chalk.bands.pace.find(v=>v!==p.rows[0].card.pace)}}}));
+  assert.equal(slots(p.html()).at(-1),0);
+  assert.match(p.html(),/data-slot="0"[^>]*>[^]*Score mismatch<\/b><\/div><\/div>$/);
+});
+test('the strip: what it waits for, the best pick against the need, and Needs with every round',()=>{
+  const roster=Chalk.prepare(require('../build/overlay-data.json')).roster,Realistic=require('./realistic.cjs'),L=require('./ladder.cjs');
+  const p=offered(2,15.5);
+  p.show({},p.rows.slice(0,4));
+  assert.equal(p.el('liveWait').hidden,false);
+  assert.equal(p.el('liveWait').textContent,'Reading 4 of 10 cards');
+  assert.equal(p.el('liveBest').innerHTML,'');assert.equal(p.el('liveMeter').hidden,true);
+  p.show();
+  assert.equal(p.el('liveWait').textContent,'Checking the board…'); // one frame of ten is not yet steady
+  times(2,()=>p.show());
+  assert.equal(p.el('liveWait').hidden,true);
+  assert.equal(p.tip(),'Holding $6.25 · Play safe needs 61%+');
+  // Best: the highest Typical among cards with 5+ matched games, the starred headline.
+  const best=Math.max(...p.rows.map(r=>{const a=Chalk.analyze(roster,r.card,15.5);
+    return a.exact.n>=L.leastMatches?Realistic.whole(Realistic.rate(a.player,r.card,15.5,2)):-1;}));
+  assert.equal(p.el('liveBest').innerHTML,'Best <b>'+best+'%</b>');
+  assert.equal(p.el('liveMeter').hidden,false);
+  assert.match(p.html().split('<div class="liveRow"')[1],new RegExp('class="typical"[^>]*>'+best+'%<'));
+  // A PPG not read yet is named as the wait.
+  const q=offered(2,15.5);times(3,()=>q.show({3:{...q.rows[3],card:{...q.rows[3].card,ppg:null}}}));
+  assert.equal(q.tip(),'');assert.match(q.el('liveWait').textContent,/^A PPG is not read yet/);
+  assert.match(q.html(),/class="ppgTag">Check PPG/);
+  // Needs: both modes against the best, and the needs of every round.
+  assert.equal(p.el('liveNeeds').hidden,true);
+  const sent=p.messages.length;
+  p.el('viewNeeds').onclick();
+  assert.equal(p.el('liveNeeds').hidden,false);
+  const needs=p.el('needsBody').innerHTML,gap=n=>best===n?' · best is at the need':' · best is '+Math.abs(best-n)+(best>n?' above':' short');
+  assert.ok(needs.includes('Play safe needs <b>61%+</b>'+gap(61)),needs);
+  assert.ok(needs.includes('Max EV needs <b>47%+</b>'+gap(47)),needs);
+  assert.ok(needs.includes('<th>Max EV (pure math)</th>'),needs);
+  const want={safe:[61,62,62,60,59,56,70],ev:[47,49,51,50,43,40,50]},held=['$6.25','$10','$16.25','$27.50','$50','$100','$250'];
+  for(let r=2;r<=8;r++)assert.ok(needs.includes('<tr'+(r===2?' class="now"':'')+'><td>R'+r+'</td><td>'+held[r-2]+'</td><td>'+want.safe[r-2]+'%</td><td>'+want.ev[r-2]+'%</td></tr>'),'R'+r);
+  assert.equal(p.messages.length,sent); // a switch sends nothing out
+  // The tip still names its mode, and the chosen mode is marked in Needs.
+  p.choose(true);assert.match(p.el('needsBody').innerHTML,/needRow chosen"><i class="key ev">/);
+  // R1: the table only, no mode to choose, the both-clear line instead of a need.
+  const first=offered(1,15.5);first.el('viewNeeds').onclick();times(3,()=>first.show({},first.rows,1,{picks:[2]}));
+  assert.equal(first.el('cashTip').hidden,true);assert.equal(first.el('liveMeter').hidden,true);
+  assert.match(first.tip(),/^<b>Pick 2 · both must clear/);
+  assert.match(first.el('needsBody').innerHTML,/^<p class="needRow">R1 pays nothing yet/);
+});
+test('My picks: from the ladder book by player and era, asked once, never per frame',async()=>{
+  const p=offered(2,15.5),[a,b]=p.rows.map(r=>r.card);
+  let asked=0;
+  p.window.Book.players=()=>{asked++;return Promise.resolve({players:[{pid:a.pid,era:a.era,picked:3,passed:2,failed:1,open:0},
+    {pid:b.pid,era:b.era,picked:1,passed:0,failed:0,open:1}]});};
+  times(3,()=>p.show());
+  assert.doesNotMatch(p.html(),/You:/);
+  p.el('viewMine').onclick();
+  assert.equal(asked,1);
+  await new Promise(r=>setImmediate(r));
+  const row=c=>p.html().split('<div class="liveRow"').find(r=>r.includes('>'+c.name.replace(/'/g,'&#39;')+'<')||r.includes('>'+c.name.replace(/'/g,'&#39;')));
+  assert.match(row(a),/class="mine" title="You picked [^"]+ 3 times: 2 cleared, 1 missed\. [^"]*">You: 3 picks · 2✓ 1✗</);
+  assert.match(row(b),/>You: 1 pick · 0✓ 0✗ 1 open</);
+  assert.equal((p.html().match(/>You: —</g)||[]).length,8);
+  times(20,()=>p.show());
+  assert.equal(asked,1);
+  // After results it asks again a few seconds later, at most once a minute.
+  p.window.liveFrame([],0,true);p.tick(5000);assert.equal(asked,1);
+  p.run('picks.at=0');p.window.liveFrame([],0,true);p.tick(3000);assert.equal(asked,1);p.tick(1000);assert.equal(asked,2);
+  // A book that is off says so on each card.
+  const q=offered(2,15.5);q.window.Book.players=()=>Promise.resolve({error:'The ladder book is off.'});
+  times(3,()=>q.show());q.el('viewMine').onclick();await new Promise(r=>setImmediate(r));
+  assert.equal((q.html().match(/>You: unavailable</g)||[]).length,10);
+});
+test('text size: steps from 85% to 140%, 110% to start, remembered, with ⌘+ ⌘− and ⌘0',()=>{
+  const store=memory(),p=panel(true,store);
+  assert.equal(p.style['--text'],'1.1');assert.equal(p.el('textSize').textContent,'110%');
+  p.el('textBigger').onclick();p.el('textBigger').onclick();
+  assert.equal(p.style['--text'],'1.3');assert.equal(store.getItem('chalk.lens.textsize'),'1.3');
+  const key=(k,mods={})=>{let stopped=false;p.fire('keydown',{key:k,metaKey:true,...mods,preventDefault:()=>{stopped=true;}});return stopped;};
+  assert.equal(key('='),true);assert.equal(p.el('textSize').textContent,'140%');
+  key('+');key('+');assert.equal(p.style['--text'],'1.4');assert.equal(p.el('textBigger').disabled,true);
+  key('0');assert.equal(p.style['--text'],'1.1');
+  for(let i=0;i<6;i++)key('-');
+  assert.equal(p.style['--text'],'0.85');assert.equal(p.el('textSmaller').disabled,true);
+  // Other keys and other modifiers are left alone.
+  assert.equal(key('='),true);assert.equal(key('r'),false);assert.equal(key('=',{altKey:true}),false);
+  assert.equal(p.style['--text'],'0.92');
+  const q=panel(true,store);assert.equal(q.style['--text'],'0.92');assert.equal(q.el('textSize').textContent,'92%');
+  // A stored value that is not one of the steps is ignored.
+  store.setItem('chalk.lens.textsize','3');assert.equal(panel(true,store).style['--text'],'1.1');
+});
+test('the ⋯ menu and the switches: no frame needed, Escape closes it, Stop closes it',()=>{
+  const p=offered(2,15.5);times(3,()=>p.show());
+  p.el('liveMore').onclick();assert.equal(p.el('liveMenu').hidden,false);
+  p.fire('keydown',{key:'Escape',preventDefault(){}});assert.equal(p.el('liveMenu').hidden,true);
+  p.el('liveMore').onclick();p.window.overlayEnded();assert.equal(p.el('liveMenu').hidden,true);
+  // Stats brings back the details 1.14.2 showed on every card.
+  const q=offered(4,20.5);times(3,()=>q.show());
+  for(const id of ['viewStats','viewMine','viewNeeds','viewOrder'])assert.equal(q.run('view')[id.slice(4).toLowerCase()],false);
+  q.el('viewStats').onclick();
+  assert.match(q.html(),/class="meta">[^<]+ · [0-9.]+ PPG · <span class="hints">/);
+  assert.match(q.html(),/Pts SD/);
+  q.el('viewStats').onclick();
+  assert.doesNotMatch(q.html(),/Pts SD|class="meta"/);
+});
+
+// 1.14.3: click a live card and its badge blinks on the game (the overlay
+// finds the card itself and checks its marks are on screen).
+test('click a live card to find it on the game: one message, nothing else changes',()=>{
+  const p=offered(2,15.5);times(3,()=>p.show());
+  const before=p.html();
+  const row=slot=>{const r={dataset:{slot:String(slot)},offsetWidth:0,added:[],
+    classList:{remove(){},add:c=>r.added.push(c),contains:c=>c==='liveRow'}};return r;};
+  const click=(r,inButton=false)=>p.el('liveRows').on.pointerdown({target:{closest:sel=>sel.startsWith('button')?(inButton?{}:null):r}});
+  p.messages.length=0;
+  const four=row(4);click(four);
+  assert.deepEqual(p.messages.map(m=>m.action),['flashCard']);
+  const c=p.rows[4].card;
+  assert.deepEqual(JSON.parse(JSON.stringify(p.messages[0].card)),{name:c.name,pace:c.pace,defense:c.defense,minutes:c.minutes,era:c.era,pid:c.pid,ppg:c.ppg});
+  assert.deepEqual([...four.added],['found']);
+  click(row(4),true);
+  assert.equal(p.messages.length,1,'a button inside the card is not a find');
+  click(null);click(row(12));
+  assert.equal(p.messages.length,1,'outside a card, or no such card');
+  const two=row(2);
+  p.el('liveRows').on.keydown({key:'Enter',preventDefault(){},target:two});
+  assert.equal(p.messages.at(-1).card.name,p.rows[2].card.name);
+  assert.equal(p.html(),before,'the list itself does not change');
+  assert.match(before,/data-slot="4" tabindex="0" title="[^"]+\nClick to find it on the game"/);
+  // An identical frame leaves the rows as they are, so a press or a Tab focus survives it.
+  const list=p.el('liveRows');let shown=list.innerHTML,writes=0;
+  Object.defineProperty(list,'innerHTML',{configurable:true,get:()=>shown,set:v=>{writes++;shown=v;}});
+  p.show();
+  assert.equal(writes,0,'the same frame writes nothing');
+  p.window.invalidateLive(p.run('liveGeneration')+1);
+  click(row(4));
+  assert.equal(p.messages.filter(m=>m.action==='flashCard').length,2,'a paused list finds nothing');
+});
+
+test('Compact list: under ⋯, the ★ and ◆ cards keep their marks and numbers, remembered',()=>{
+  const storage=memory(),p=offered(5,25.5,3,storage);times(3,()=>p.show());
+  const before=p.html();
+  p.el('viewCompact').onclick();
+  assert.equal(p.run('view').compact,true);
+  assert.equal(JSON.parse(storage.getItem('chalk.lens.view')).compact,true);
+  assert.equal(p.html(),before,'only the CSS changes: same rows, marks and numbers');
+  const q=offered(5,25.5,3,storage);
+  assert.equal(q.run('view').compact,true,'remembered on the next launch');
+  q.el('viewCompact').onclick();
+  assert.equal(JSON.parse(storage.getItem('chalk.lens.view')).compact,false);
+});
+
+// 1.14.3: Who is he. Teams, minutes and points by season in this era, from the
+// card's own regular-season games of 5+ minutes. Off by default, also on hover.
+test('Who: teams, minutes and PPG by season from the card’s own games, remembered',()=>{
+  const storage=memory(),p=offered(5,25.5,3,storage);
+  p.el('eraPoints').textContent=JSON.stringify(require('../build/era-points.json')); // as packaged
+  times(3,()=>p.show());
+  assert.doesNotMatch(p.html(),/class="whoLine"/);
+  const {roster}=Chalk.prepare(require('../build/overlay-data.json'));
+  const expected=c=>{
+    const player=roster.find(r=>r.id===c.pid&&r.era===c.era);
+    const games=player.games.filter(g=>g.phase==='RS'&&g.secs>=300);
+    const by=new Map();for(const g of games)by.set(g.end,[...(by.get(g.end)||[]),g.points]);
+    const ppg=[...by].sort((a,b)=>a[0]-b[0]).map(([,v])=>Math.round(v.reduce((s,x)=>s+x,0)/v.length));
+    return {minutes:Math.round(games.reduce((s,g)=>s+g.secs,0)/games.length/60),ppg,teams:new Set(games.map(g=>g.team))};
+  };
+  // On hover without the switch.
+  for(const r of p.rows){
+    const e=expected(r.card),title=p.html().match(new RegExp('data-slot="'+p.rows.indexOf(r)+'"[^>]*title="([^"]*)"'))[1];
+    assert.match(title,new RegExp(' · '+e.minutes+' min · PPG by season '+e.ppg.join(' · ')+'\n'),r.card.name);
+  }
+  p.el('viewWho').onclick();
+  assert.equal(JSON.parse(storage.getItem('chalk.lens.view')).who,true);
+  const lines=[...p.html().matchAll(/data-slot="(\d)"[\s\S]*?<small class="whoLine">([^<]+)<\/small>/g)].map(([a,slot,text])=>[a,slot,text.replace(/&amp;/g,"&")]);
+  assert.equal(lines.length,10);
+  for(const [,slot,text] of lines){
+    const e=expected(p.rows[+slot].card);
+    const [teams,minutes,ppg]=text.split(' · ').reduce((a,part,i)=>i<2?[...a,part]:[a[0],a[1],(a[2]?a[2]+' · ':'')+part],[]);
+    assert.equal(minutes,e.minutes+' min');
+    assert.equal(ppg,'PPG by season '+e.ppg.join(' · '));
+    for(const t of teams.replace(/ \+\d+ more$/,'').split(', '))assert.ok(e.teams.has(t.slice(0,3)),t);
+    assert.match(teams,/^[A-Z]{3} \d{4}–\d{2}( & \d{4}–\d{2})*(, [A-Z]{3} \d{4}–\d{2}( & \d{4}–\d{2})*){0,2}( \+\d+ more)?$/);
+  }
+  // A player who left and came back shows both stretches (Allen Iverson, PHI).
+  assert.match(p.html(),/Allen Iverson[\s\S]*?PHI 2005–07 &amp; 2009–10/);
 });

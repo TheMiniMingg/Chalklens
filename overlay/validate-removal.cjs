@@ -70,5 +70,6 @@ assert.equal(outside.filter(r=>r.recomputedPaired).length,1);
 assert.deepEqual([ids.size,rows.length,legacy.length,rebuilt.length,a.length,b.length,
     changed.length,summary.changedOnCommon,lost.length,gained.length],[310,279,171,170,169,169,22,20,2,1]);
 assert.equal(summary.storedGrades.combined.historyBrier.toFixed(5),'0.19740');
-assert.equal(summary.storedGrades.combined.estBrier.toFixed(5),'0.18455');
+// 1.14.3: 0.18455 before 35 more tracked 2000–05 games went on true playing time.
+assert.equal(summary.storedGrades.combined.estBrier.toFixed(5),'0.18454');
 console.log(JSON.stringify(summary,null,2));

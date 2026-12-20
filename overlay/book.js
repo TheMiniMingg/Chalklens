@@ -397,7 +397,7 @@ window.Book=(()=>{
     const a=s.run===run?.id?run.offer:null;
     if(!a)return s.run===run?.id&&run.refused?'<br><small><b class="gold">Kept as a new run</b> · '+esc(run.refused)+'</small>':'';
     const prior=states.get(a.id+'/'+a.round),picks=names(pickNames(prior));
-    return '<br><b class="gold">Continue previous run?</b> · R'+a.round+(prior?' · >'+prior.board.line:'')+(picks?' · you picked '+picks:' · picks not logged')+
+    return '<br><b class="gold">Continue previous run?</b> · R'+a.round+(prior?' · Line '+prior.board.line:'')+(picks?' · you picked '+picks:' · picks not logged')+
       '<br><button class="link" id="liveJoin">Yes, continue</button> · <button class="link" id="liveSplit">No, new run</button>';
   }
   function summary(s){
@@ -429,6 +429,7 @@ window.Book=(()=>{
     if(slot==='live'&&partial){
       el.hidden=false;
       el.innerHTML='<div class="flex"><b>Ladder book</b> · '+partial.read+' of 10 cards read · '+prompt()+'</div>';
+      el.classList?.toggle('quiet',false);
       return;
     }
     if(slot==='live'&&held&&differs){
@@ -437,6 +438,7 @@ window.Book=(()=>{
       el.innerHTML='<div class="flex"><b class="gold">Ladder book</b> · Differs from the board you recorded<br><small>Check the hints below. If this reading is right, re-record it. Your picks move with it.</small></div>'+
         '<button class="link" id="liveRerecord">Re-record this board</button>';
       $('liveRerecord').onclick=()=>rerecord(d);
+      el.classList?.toggle('quiet',false);
       return;
     }
     const hide=!s||slot==='live'&&held;
@@ -457,6 +459,11 @@ window.Book=(()=>{
       unsettled.map(n=>'<br>R'+n+' re-recorded · <button class="link" id="'+slot+'Confirm'+n+'">Confirm R'+n+' result</button>').join('')+
       '</div><button class="link" id="'+slot+'Record">Record</button>';
     $(slot+'Record').onclick=()=>recordSheet(slot,s);
+    // 1.14.3: a plain new board, saved, with nothing to answer, says nothing in
+    // Live. The pick card logs the picks; Record is also under ⋯.
+    const x=s.reply,v=x&&!x.error?verdict(s):null;
+    el.classList?.toggle('quiet',slot==='live'&&(!x||!!v&&!x.conflicts.length&&!v.solved&&!v.cleared.length&&!v.missed.length&&!v.near&&
+      !x.earlier&&!!x.current&&!noPPG(s)&&!offer&&!open&&!differing.length&&!missing.length&&!unsettled.length&&!(s.run===run?.id&&run.refused)));
     if(offer&&run.offer){$('liveJoin').onclick=join;$('liveSplit').onclick=split;}
     if(open)$('liveLast').onclick=()=>recordSheet(slot,open);
     for(const n of missing)$(slot+'Log'+n).onclick=()=>recordSheet(slot,at(n));
@@ -499,7 +506,7 @@ window.Book=(()=>{
     // filled in only when the player says it is the same game.
     const earlier=mine.picks.length?null:(runOf(s.run)?.from||[]).map(id=>s.reply?.history?.find(h=>h.run===id&&h.picks.length&&h.outcome==='unknown')).find(Boolean);
     const named=earlier?s.board.cards.filter(c=>earlier.picks.includes(token(c))).map(c=>c.name):[];
-    startSheet((s.run===past?.id?'Last run':'Ladder book')+' · R'+s.board.round+' · >'+s.board.line,
+    startSheet((s.run===past?.id?'Last run':'Ladder book')+' · R'+s.board.round+' · Line '+s.board.line,
       '<p>Mark your pick'+(s.need>1?'s ('+s.need+')':'')+' and the result. If you lost, mark who would have cleared from the reveal. '+
       (s.board.round<8&&s.run!==past?.id&&!doubtOf(s.run).includes(s.board.round)?'If you leave the result at Unknown, Lens marks this round passed only once it sees the next round.':'Lens will not mark this round passed by itself, so choose the result.')+'</p>'+
       (named.length?'<p class="gold">Same game? You already picked '+names(named)+' on this board. <button class="link" id="bookUsePicks">Use these picks</button></p>':'')+

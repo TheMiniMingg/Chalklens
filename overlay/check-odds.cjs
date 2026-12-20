@@ -45,7 +45,7 @@ test('NBA.com ratings replace ours for 2020-25 only, and nothing stored changes'
   const db=corrected();
   const moved=db.prepare(`SELECT t.era,count(*) n,sum(t.defense<>g.defense) defense,sum(t.minutes<>g.minutes) minutes,
     sum(t.defense<>g.defense AND t.phase='PO') po FROM temp.games t JOIN main.games g USING(game_id,player_id) GROUP BY 1`).all();
-  assert.deepEqual(moved.map(r=>[r.era,r.defense,r.minutes,r.po]),[[2000,0,257,moved[0].po],[2005,0,0,0],[2010,0,0,0],[2015,0,0,0],[2020,4295,0,303]]);
+  assert.deepEqual(moved.map(r=>[r.era,r.defense,r.minutes,r.po]),[[2000,0,292,moved[0].po],[2005,0,0,0],[2010,0,0,0],[2015,0,0,0],[2020,4295,0,303]]); // 2000-05 true minutes: 257 tracked games until 1.14.2, 35 more in 1.14.3
   const teams=db.prepare(`SELECT DISTINCT t.season_end,t.opponent FROM temp.games t JOIN main.games g USING(game_id,player_id)
     WHERE t.defense<>g.defense`).all();
   db.close();
@@ -78,8 +78,9 @@ test('revealed cards: defense 71 of 72 in 2020-25, minutes 44 of 44 in 2000-05, 
 });
 test('true minutes cover tracked and on-demand players and have an off switch',()=>{
   const listed=Object.entries(payload.trueMinutes).flatMap(([id,dates])=>Object.entries(dates).map(([date,[before,after]])=>({id:Number(id),date,before,after})));
-  assert.equal(listed.length,1064);
-  // Changes of more than a minute stay at their box score, in a file of their own.
+  assert.equal(listed.length,1214);
+  // Changes of more than a minute are in a file of their own. 1.14.3 swaps in
+  // those up to two minutes and Hamilton's confirmed 40:09; one 123 s row stays.
   const over=fs.readFileSync(path.join(root,'inputs/minutes_overlay_2000_05_over60.txt'),'utf8').trim().split(';').flatMap(part=>{
     const [game,players]=part.split(':');
     return players.split(',').map(item=>({game,id:Number(item.split('=')[0]),after:Number(item.split('=')[1])}));
@@ -97,22 +98,31 @@ test('true minutes cover tracked and on-demand players and have an off switch',(
     moved+=C.gradeMinutes(r.before,cut)!==g.minutes;
     if(tracked.has(r.id))assert.equal(find(off,r).secs,r.before);
   }
-  assert.equal(moved,1064);
-  assert.deepEqual(listed.filter(r=>Math.abs(r.after-r.before)>60).map(r=>r.id),[2418]);
+  assert.equal(moved,1214);
+  assert.equal(listed.filter(r=>Math.abs(r.after-r.before)>60).length,151);
+  assert.deepEqual(listed.filter(r=>Math.abs(r.after-r.before)>120).map(r=>r.id).sort(),[1888,2418]);
   const db=new DatabaseSync(path.join(root,'build/nba.sqlite'),{readOnly:true});
   const row=db.prepare('SELECT date,seconds,minutes FROM games WHERE game_id=? AND player_id=? AND era=2000');
-  let held=0;
+  let tracked2=0,held=0;
   for(const r of over){
     assert.ok(everyone.some(p=>p.id===r.id&&p.era===2000));
     const g=row.get(r.game,r.id);if(!g)continue; // not tracked
-    held++;
-    const now=find(roster,{id:r.id,date:g.date});
-    assert.deepEqual([now.secs,now.minutes],[g.seconds,g.minutes]);
-    assert.ok(Math.abs(g.seconds-r.after)>60);
-    assert.equal(payload.trueMinutes[r.id]?.[g.date],undefined);
+    tracked2++;
+    const now=find(roster,{id:r.id,date:g.date}),gap=Math.abs(g.seconds-r.after);
+    assert.ok(gap>60);
+    if(gap<=120||r.id===1888){
+      // The stored row is unchanged; Lens uses the true time when it loads.
+      assert.deepEqual(payload.trueMinutes[r.id][g.date],[g.seconds,r.id===1888?2409:r.after]);
+      assert.equal(now.secs,payload.trueMinutes[r.id][g.date][1]);
+    }else{
+      held++;
+      assert.deepEqual([now.secs,now.minutes],[g.seconds,g.minutes]);
+      assert.equal(payload.trueMinutes[r.id]?.[g.date],undefined);
+    }
   }
   db.close();
-  assert.equal(held,35);
+  assert.equal(tracked2,35);
+  assert.equal(held,0); // the one row left on its box score (123 s) is not a tracked player-era
   // Bosh on 2005-03-11 was stored as 48:00 and played 43:24. Same band, so it
   // is not listed. Jacobsen was stored as 33:43 and played 28:00.
   assert.deepEqual(payload.trueMinutes[2418]['2005-02-13'],[2023,1680]);
@@ -185,7 +195,9 @@ test('a one-match card keeps its rate and flag but never gets the star, on the b
   const live=panel(true);
   live.window.overlayStatus('Connected');
   live.window.liveFrame(rows,2,false,{picks:[1]},0);
-  const [a,b]=live.el('liveRows').innerHTML.split('class="liveRow"').slice(1);
+  // 1.14.3: best first, so the starred card heads the list and the unranked one follows.
+  const [b,a]=live.el('liveRows').innerHTML.split('class="liveRow"').slice(1);
+  assert.match(b,/Iguodala/);
   assert.match(a,/Stoudemire/);assert.match(a,/1 \/ 1/);assert.match(a,/gold/);
   assert.doesNotMatch(a,/data-rank|★|◆/);
   assert.match(b,/data-rank="top"/);assert.match(b,/★/);

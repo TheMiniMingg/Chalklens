@@ -18,7 +18,8 @@ import WebKit
             let marks=try scorer.score(boxes:boxes,extra:[],sample:"rs").marks
             values += marks.map {Int(($0.rate!*1000).rounded())}
         }
-        guard values == [895,882,875,786,944,897,800,833,875,903] else {throw CocoaError(.coderInvalidValue)}
+        // Card 4 is 733 (11/15) since the 2000-05 minutes fix moved a Cassell game into Med.
+        guard values == [895,882,875,733,944,897,800,833,875,903] else {throw CocoaError(.coderInvalidValue)}
         print("JSCore verified 10 bundled preview histories")
         _ = NSApplication.shared
         let config=WKWebViewConfiguration()
@@ -58,19 +59,24 @@ import WebKit
           window.overlayStatus('Connected · Waiting for cards');
           for(let k=0;k<120;k++)window.liveFrame([],0,false);
           check($('liveRows').hidden&&$('liveScenario').hidden,'no card disclosures while idle');
-          check($('attach').getBoundingClientRect().bottom<=80&&$('attach').offsetHeight>0,'stop visible during idle');
+          // 1.14.3: Stop overlay is under ⋯, which sits in the fixed top bar.
+          check($('liveMore').getBoundingClientRect().bottom<=36&&$('liveMore').offsetHeight>0&&$('liveStop'),'stop reachable during idle');
           const rows=boards[3].cards.map(card=>{
             const r=C.analyze(roster,card,15.5);
             return {card,line:15.5,...r.exact,estimate:r.assessment.rate};
           });
           window.liveFrame(rows,1,false);
-          check($('liveCoverage').innerText.includes('10 rated'),'live coverage');
-          check($('liveRows').getBoundingClientRect().top>=76,'rates below controls');
+          check($('liveCoverage').textContent.includes('10 rated'),'live coverage');
+          check($('liveBody').getBoundingClientRect().top>=36&&$('liveRows').getBoundingClientRect().top>=36,'rates below the top bar');
+          // 1.14.3: Pts SD is one of the Stats, off by default.
+          check(!document.querySelector('.liveRow .pointsSD'),'base live list without Stats');
+          $('viewStats').click();
           const visibleSD=[...document.querySelectorAll('.liveRow .pointsSD b')];
           check(visibleSD.length===10&&visibleSD.every(x=>x.innerText.startsWith('Pts SD ')&&x.offsetHeight>0),'live points SD');
           check(visibleSD[0].getBoundingClientRect().bottom<innerHeight,'first live SD in viewport');
+          $('viewStats').click();
           window.invalidateLive(1);
-          check($('liveRows').hidden&&$('liveScenario').hidden&&$('attach').offsetHeight>0,'clear retains controls');
+          check($('liveRows').hidden&&$('liveScenario').hidden&&$('liveMore').offsetHeight>0,'clear retains controls');
           window.liveFrame(rows,1,false,{},1);
           check(!$('liveRows').innerText.includes('Est '),'Est default');
           $('liveEst').click();

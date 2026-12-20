@@ -123,7 +123,7 @@ test('actual journal survives panel reconstruction and fresh launch without a ru
   assert.equal(storage.size,1);
   const original=[...storage.entries()];
   assert.match(original[0][0],/^chalk\.lens\.evaluation\.1\./);
-  assert.equal(JSON.parse(original[0][1]).version,'1.14.2');
+  assert.equal(JSON.parse(original[0][1]).version,'1.14.3');
   for(const state of [example,example,{revision:0,rows:[],mode:'ready'}]){
     const {window:w,el,writes,run}=panel(storage);
     w.sessionRuns(state,false,null);
@@ -220,7 +220,8 @@ test('Picks by player shows each player and era from the ladder book, and how ti
     {pid:204,era:2005,name:'Fox',boards:2,picked:0,passed:0,failed:0,open:0,skipped:2,skipped_cleared:1,skipped_missed:0,typical:null}],
     tie_breaks:{boards:1,star:0,star_shown:1,higher_h:0,h_differs:1,higher_ppg:0,ppg_differs:1,higher_cushion:0,cushion_differs:1,left:1,passed:0,failed:1},
     ties:[{round:2,tied:true,top:67,need:1,cards:[{name:'P5',era:2015,slot:5,ppg:12,typical:67,h:60,star:false,cushion:1.5,picked:true,result:'missed'},
-      {name:'P6',era:2005,slot:6,ppg:14,typical:67,h:75,star:true,cushion:3,picked:false,result:'cleared'}]}]};
+      {name:'P6',era:2005,slot:6,ppg:14,typical:67,h:75,star:true,cushion:3,picked:false,result:'cleared'},
+      {name:'P7',era:2010,slot:7,ppg:null,typical:67,h:58,star:false,cushion:null,picked:false,result:null}]}]};
   let asked=0;
   w.Book={players:()=>{asked++;return Promise.resolve(reply);}};
   el('boardRuns').onclick();
@@ -234,6 +235,9 @@ test('Picks by player shows each player and era from the ladder book, and how ti
   assert.match(html,/You took the starred card 0 of 1, the higher H 0 of 1, the higher PPG 0 of 1, the card usually further over the line 0 of 1 and the card further left 1 of 1/);
   assert.match(html,/1 pick was below the top badge/);
   assert.match(html,/<b>P5 2015–19 · H 60 · 12 PPG · \+1\.5 vs line · slot 5 · missed<\/b><br>P6 2005–09 ★ · H 75 · 14 PPG · \+3 vs line · slot 6/);
+  // A card whose PPG was never read says so with a dash, not "null" (1.14.3).
+  assert.match(html,/P7 2010–14 · H 58 · – PPG · slot 7/);
+  assert.doesNotMatch(html,/null/);
   // Live updates while it is open leave it alone; Back returns to the runs.
   w.sessionRuns({...example,revision:3},false,null);
   assert.match(el('runLog').innerHTML,/Picks by player<\/b>/);

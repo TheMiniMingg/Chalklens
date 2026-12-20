@@ -37,7 +37,7 @@ import WebKit
         let write=CommandLine.arguments[1]=="write"
         let result=try await view.evaluateJavaScript("""
           (()=>{
-            const restart=!($('offerRound').value||/goes on at|Favors/.test($('step').textContent));
+            const restart=!($('offerRound').value||/needs [0-9]+%|Favors/.test($('step').textContent));
             if(!restart)return 'restored a board decision';
             if (\(write)) {
               if(journal.records.length) return 'expected empty test store';
@@ -53,7 +53,7 @@ import WebKit
             $('close').click();$('activeView').click();showBoard(boards[3]);
             $('offerRound').value='2';$('offerRound').onchange();
             // 1.14.1: the Board view shows the need line, never a verdict or a tick.
-            if(!/^Holding \\$6\\.25 · (Play safe goes on at 61|Max EV goes on at 47)%\\+$/.test($('step').innerText))return 'unexpected need line '+$('step').innerText;
+            if(!/^Holding \\$6\\.25 · (Play safe needs 61|Max EV needs 47)%\\+$/.test($('step').innerText))return 'unexpected need line '+$('step').innerText;
             if($('confirmOffers')||$('confirmLive'))return 'tick still present';
             return 'ok';
           })()

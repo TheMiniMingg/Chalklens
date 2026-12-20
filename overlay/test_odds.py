@@ -78,40 +78,53 @@ class TrueMinutesTest(unittest.TestCase):
         self.assertEqual(len(self.rows), 1064)
         self.assertFalse([k for k in self.rows if k not in self.games])
         self.assertEqual([k for k in self.rows if self.games[k][1] % 60], [('0020400752', 2418)])
-        found = true_minutes.resolve(self.rows, self.games)
-        self.assertEqual(sum(len(d) for d in found.values()), 1064)
+        swapped = true_minutes.swapped(ROOT, self.games)
+        found = true_minutes.resolve(swapped, self.games)
+        self.assertEqual(sum(len(d) for d in found.values()), 1214)
         self.assertEqual(found['2418']['2005-02-13'], [2023, 1680])
         self.assertEqual(json.loads((ROOT/'build/overlay-data.json').read_text())['trueMinutes'], found)
 
-    def test_changes_over_a_minute_keep_the_box_score_and_stay_on_file(self):
+    def test_changes_up_to_two_minutes_are_swapped_in_and_bigger_ones_kept(self):
+        # 1.14.3: the game uses exact time and Basketball-Reference agreed with the
+        # play-by-play on every OVER row checked, so MOST went from 60 s to 120 s.
         gap = lambda rows: {k: abs(seconds-self.games[k][1]) for k, seconds in rows.items()}
         over = true_minutes.supplied(ROOT, true_minutes.OVER)
         kept = gap(self.rows)
         self.assertEqual({k: v for k, v in kept.items() if v > 60}, {('0020400752', 2418): 343})
         self.assertEqual(sum(v == 60 for v in kept.values()), 7)
-        self.assertEqual((len(over), min(gap(over).values())), (151, 61))
+        self.assertEqual((len(over), min(gap(over).values()), max(gap(over).values())), (151, 61, 130))
         # The two files share no row and together hold the whole rebuilt list.
         self.assertEqual(len({**self.rows, **over}), 1215)
+        swapped = true_minutes.swapped(ROOT, self.games)
+        self.assertEqual(sum(1 for v in gap(over).values() if v <= 120), 149)
+        self.assertEqual(set(over) - set(swapped), {('0020400723', 1800)})
+        # Hamilton 40:09 (Basketball-Reference); the play-by-play has 40:10.
+        self.assertEqual((self.games['0020400853', 1888], over['0020400853', 1888], swapped['0020400853', 1888]),
+                         (('2005-03-03', 2280), 2410, 2409))
+        # The 123 s row has no second source: it keeps its box score and stops the build if listed.
+        with self.assertRaises(ValueError):
+            true_minutes.resolve({('0020400723', 1800): over['0020400723', 1800]}, self.games)
         for key, seconds in over.items():
-            with self.assertRaises(ValueError):
-                true_minutes.resolve({key: seconds}, self.games)
+            if key in swapped and key not in true_minutes.CONFIRMED:
+                self.assertEqual(swapped[key], seconds)
 
     def test_play_by_play_gaps_are_left_out_and_stop_the_build(self):
         # Ilgauskas 44:00 and Foster 39:00 lost a quarter to a missed substitution.
+        swapped = true_minutes.swapped(ROOT, self.games)
         for key, seconds in ((('0020301050', 980), 1906), (('0020400330', 1902), 1592)):
-            self.assertNotEqual(self.rows.get(key), seconds)
+            self.assertNotEqual(swapped.get(key), seconds)
             with self.assertRaises(ValueError):
                 true_minutes.resolve({key: seconds}, self.games)
         # Basketball-Reference has 43:46 and 38:33. Only Foster's changes the hint.
-        self.assertNotIn(('0020301050', 980), self.rows)
-        self.assertEqual(self.rows['0020400330', 1902], 2313)
+        self.assertNotIn(('0020301050', 980), swapped)
+        self.assertEqual(swapped['0020400330', 1902], 2313)
         # Nocioni's row is ordinary rounding, 33:00 to 32:46.
         self.assertEqual(self.games['0020400609', 2804][1]-self.rows['0020400609', 2804], 14)
 
     def test_unexpected_rows_stop_the_build(self):
         key = next(iter(self.rows))
         with self.assertRaises(ValueError):
-            true_minutes.resolve({key: self.games[key][1]-61}, self.games)
+            true_minutes.resolve({key: self.games[key][1]-121}, self.games)
         with self.assertRaises(ValueError):
             true_minutes.resolve({('0029999999', 1): 1000}, self.games)
 

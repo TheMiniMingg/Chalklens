@@ -89,7 +89,7 @@
       (mode==='review'?'<button class="link" id="skipReading">Skip and wait for R1</button>'+
         '<p>Skip leaves this reading'+(rows.at(-1)?.outcome==='unknown'?' and the open run':'')+' out of the count. Add a run by hand if you played it.</p>':'')+
       '<ol aria-label="Runs this launch">'+items+'</ol>'+
-      '<p>Live tracks visible rounds. Offered means the board was shown. The game\'s Game Over summary sets the outcome: $0 payout is Lost, any payout is Cashed out. Use Edit for missed results.</p>';
+      '<p>Live tracks visible rounds. Offered means the board was shown. On the game\'s summary, Cashed Out is a cash-out and Game Over is a loss, whatever payout is read. A MISSED pick card is a loss in that round, also when no Game Over is read. Use Edit for missed results.</p>';
     $('addRun').onclick=()=>edit(-1);
     $('playerLog').onclick=players;
     $('resetRecord').onclick=()=>{
@@ -145,7 +145,7 @@
     const recent=(r.ties||[]).filter(e=>e.tied).slice(-8).reverse();
     if(recent.length)html+='<ol class="ties" aria-label="Recent ties">'+recent.map(e=>'<li><div><b>R'+e.round+'</b> · tied at '+e.top+'%<small>'+
       e.cards.filter(c=>c.typical===e.top).map(c=>(c.picked?'<b>':'')+esc(c.name)+' '+era(c.era)+(c.star?' ★':'')+
-        ' · H '+(c.h??'–')+' · '+c.ppg+' PPG'+(c.cushion==null?'':' · '+(c.cushion>0?'+':'')+c.cushion+' vs line')+
+        ' · H '+(c.h??'–')+' · '+(c.ppg??'–')+' PPG'+(c.cushion==null?'':' · '+(c.cushion>0?'+':'')+c.cushion+' vs line')+
         ' · slot '+c.slot+(c.result?' · '+c.result:'')+(c.picked?'</b>':'')).join('<br>')+
       '</small></div></li>').join('')+'</ol>';
     return html+back;

@@ -1,5 +1,5 @@
 // For the checks: a read-only copy of the stored games with the two load-time
-// corrections applied in SQL. It does not use model.cjs, so the two can disagree.
+// corrections applied in SQL (true minutes: see true_minutes.py). It does not use model.cjs, so the two can disagree.
 // The stored tables are never written. TEMP tables live in memory.
 const fs=require('node:fs'),path=require('node:path');
 const {DatabaseSync}=require('node:sqlite');
@@ -22,12 +22,19 @@ module.exports=function corrected(file='nba.sqlite'){
   const time=db.prepare(`UPDATE temp.games SET seconds=?1,
       minutes=CASE WHEN ?1<?2 THEN 'Low' WHEN ?1<?3 THEN 'Med' ELSE 'High' END
     WHERE game_id=?4 AND player_id=?5 AND era=2000`);
-  for(const part of fs.readFileSync(path.join(root,'inputs/minutes_overlay_2000_05.txt'),'utf8').trim().split(';')){
+  const rows=name=>fs.readFileSync(path.join(root,'inputs',name),'utf8').trim().split(';').flatMap(part=>{
     const [game,players]=part.split(':');
-    for(const item of players.split(',')){
-      const [pid,seconds]=item.split('=');
-      time.run(Number(seconds),m.min_med*60,m.min_high*60,game,Number(pid));
-    }
+    return players.split(',').map(item=>{const [pid,seconds]=item.split('=');return {game,pid:Number(pid),seconds:Number(seconds)};});
+  });
+  for(const r of rows('minutes_overlay_2000_05.txt'))time.run(r.seconds,m.min_med*60,m.min_high*60,r.game,r.pid);
+  // 1.14.3: the bigger changes too, up to two minutes from the stored seconds,
+  // and Richard Hamilton's 40:09 on 2005-03-03 (Basketball-Reference).
+  const stored=db.prepare('SELECT seconds FROM main.games WHERE game_id=? AND player_id=? AND era=2000');
+  for(const r of rows('minutes_overlay_2000_05_over60.txt')){
+    const was=stored.get(r.game,r.pid)?.seconds;
+    if(r.game==='0020400853'&&r.pid===1888)r.seconds=2409;
+    else if(was==null||Math.abs(r.seconds-was)>120)continue;
+    time.run(r.seconds,m.min_med*60,m.min_high*60,r.game,r.pid);
   }
   return db;
 };

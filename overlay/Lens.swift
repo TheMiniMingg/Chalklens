@@ -427,6 +427,13 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
                   let line=body["line"] as? Double,
                   let cards=Self.liveCards(body["cards"]), let board=Self.liveCards(body["board"]) else {return}
             overlay?.showSolved(cards,of:board,round:round,line:line)
+        case "flashCard":
+            // 1.14.3: a card clicked in the live panel blinks its badge on the
+            // game. Only while this frame's marks are on screen.
+            guard liveStatus != nil, presentation.exposed,
+                  let value=body["card"] as? [String:Any],
+                  let card=Self.liveCards([value])?.first else {return}
+            overlay?.flash(card)
         case "pin":
             pinned = body["value"] as? Bool == true
             window.level = pinned ? .floating : .normal
@@ -623,11 +630,12 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
         let key=session
         LiveTrace.active?.note("clear gen=\(generation) visible=\(window.isVisible)")
         if readingCover==nil,window.isVisible {
-            // In Live the fixed, non-scrolling first 76 points hold only
-            // the brand and controls. The summary, ratings and live Math
-            // dialog are constrained below that strip in panel.css.
+            // In Live the fixed, non-scrolling first 36 points hold only the
+            // top bar: the round, the status, Runs and the ⋯ menu (1.14.3).
+            // The strip, the cards and the live Math dialog start below it
+            // in panel.css.
             var area=web.bounds
-            let strip=min(76,area.height)
+            let strip=min(36,area.height)
             area.size.height-=strip
             if web.isFlipped {area.origin.y+=strip}
             let cover=NSView(frame:area)
@@ -891,10 +899,10 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
         return true
     }
     func applicationWillTerminate(_ notification:Notification) {
-        // A Game Over read only once still counts when Lens quits on it.
-        if runs.unsettled {
+        // A Game Over read only once, or a MISSED card, still counts when Lens quits on it.
+        if runs.unsettled || runs.missPending {
             let revision=runs.state.revision
-            runs.settle()
+            runs.quit()
             if runs.state.revision != revision {sendRuns()}
         }
         area.cancel()

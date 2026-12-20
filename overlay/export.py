@@ -101,8 +101,8 @@ def export():
     # game rows above keep our values.
     official = json.loads((ROOT / 'inputs/season_defense_nba_2020.json').read_text())
     # The same for true playing time in 2000-05.
-    minutes = true_minutes.resolve(true_minutes.supplied(ROOT),
-                                   true_minutes.stored(ROOT) if league else tracked, complete=bool(league))
+    games = true_minutes.stored(ROOT) if league else tracked
+    minutes = true_minutes.resolve(true_minutes.swapped(ROOT, games), games, complete=bool(league))
     data = dict(shootingSources=sources, roster=list(directory.values()), boards=boards, thresholds=thresholds,
                 nbaDefense=official, trueMinutes=minutes,
                 candidates=[dict(id=p['id'], era=p['era'], name=p['name']) for p in index])

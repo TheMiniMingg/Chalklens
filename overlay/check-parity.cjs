@@ -21,7 +21,7 @@ assert.equal(data.roster.length,260);
 assert.equal(data.shootingSources.length,25);
 assert.equal(data.roster.reduce((n,p)=>n+p.games.length,0),90868);
 assert.deepEqual(data.nbaDefense,JSON.parse(read(root,'inputs/season_defense_nba_2020.json')));
-assert.equal(Object.values(data.trueMinutes).reduce((n,days)=>n+Object.keys(days).length,0),1064);
+assert.equal(Object.values(data.trueMinutes).reduce((n,days)=>n+Object.keys(days).length,0),1214);
 console.log('Exact HTML parity including inline model, JS, CSS and data');
 if(process.argv.includes('--app')){
   const resources=path.join(build,'ChalkLens.app/Contents/Resources');
@@ -34,12 +34,12 @@ if(process.argv.includes('--app')){
 if(process.argv.includes('--app')){
   const contents=path.join(build,'ChalkLens.app/Contents');
   assert.equal(read(contents,'Info.plist'),read(__dirname,'Info.plist'));
-  assert.match(read(contents,'Info.plist'),/CFBundleShortVersionString<\/key><string>1\.14\.1</);
-  assert.match(read(contents,'Info.plist'),/CFBundleVersion<\/key><string>26</);
+  assert.match(read(contents,'Info.plist'),/CFBundleShortVersionString<\/key><string>1\.14\.3</);
+  assert.match(read(contents,'Info.plist'),/CFBundleVersion<\/key><string>28</);
   assert.equal(data.candidates.length,3935);
   for(let page=1;page<=5;page++)for(const ext of ['json','png']){
     assert(fs.readFileSync(path.join(contents,'Resources','Preview-'+page+'.'+ext))
       .equals(fs.readFileSync(path.join(build,'test-pages','page-'+page+'.'+ext))));
   }
-  console.log('1.14.1 build 26, 3935 candidates and all 5 preview pairs match');
+  console.log('1.14.3 build 28, 3935 candidates and all 5 preview pairs match');
 }

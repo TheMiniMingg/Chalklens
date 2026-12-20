@@ -147,7 +147,7 @@ def as_graded(db):
     official=json.loads((ROOT/'inputs/season_defense_nba_2020.json').read_text())
     tracked={(gid,pid):(date,seconds) for gid,pid,date,seconds in
              db.execute('SELECT game_id,player_id,date,seconds FROM games WHERE era=2000')}
-    minutes=true_minutes.resolve(true_minutes.supplied(ROOT),tracked,complete=False)
+    minutes=true_minutes.resolve(true_minutes.swapped(ROOT,tracked),tracked,complete=False)
     graded={}
     for pid,era,date,end,opp,pace,drtg,seconds in db.execute('''SELECT player_id,era,date,season_end,
             opponent,pace_est,opponent_drtg,seconds FROM games WHERE era IN (2000,2020)'''):

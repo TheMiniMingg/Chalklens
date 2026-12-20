@@ -45,8 +45,7 @@ import Foundation
         }
         print(failures==0 ? "PASS \(assertions) screen readings":"FAIL \(failures) of \(assertions) screen readings")
 
-        // End screens: each one that counts reaches the book once, with its payout,
-        // and a payout counting up on the same screen keeps that screen's number.
+        // End screens: each one that counts reaches the book once, with its payout.
         func tiles(_ title:String,_ won:String,_ payout:String) -> [[String:Any]] {
             [["t":title,"x":0.25,"y":0.198,"w":0.5,"h":0.051],["t":won,"x":0.135,"y":0.295,"w":0.118,"h":0.024],
              ["t":"Rounds won","x":0.1,"y":0.334,"w":0.188,"h":0.018],["t":payout,"x":0.444,"y":0.295,"w":0.08,"h":0.028],
@@ -62,50 +61,63 @@ import Foundation
         expect(runs.lastEnd==SessionRuns.End(screen:1,won:2,cashed:false,payout:0,serial:1),"loss: \(String(describing:runs.lastEnd))")
         runs.observe(tiles("GAME OVER","20F8","$O"),offer:false)
         expect(runs.lastEnd?.serial==1,"the same reading again counts once")
-        // A GAME OVER pays nothing: a paid amount read once on it is a misread
-        // (Vision on the last still frame), and the loss stands.
+        // A GAME OVER pays nothing: a paid amount read on it is a misread of the
+        // $0 (Vision on the last still frame), and the loss stands.
         runs.observe(tiles("GAME OVER","20F8","$6"),offer:false)
-        expect(!runs.unsettled,"a lone paid reading waits for nothing")
+        expect(!runs.unsettled,"a paid reading under GAME OVER waits for nothing")
         runs.settle(after:runs.readingsSeen)
         runs.settle()
         expect(runs.lastEnd?.serial==1 && runs.lastEnd?.cashed==false,"misread $6: \(String(describing:runs.lastEnd))")
-        // Read on two frames in a row, a payout on that same screen keeps its number.
+        // Read on two frames in a row, an amount under GAME OVER is still the $0:
+        // the loss stands (1.14.2 counted "$10" twice as a cash-out).
         runs.observe(tiles("GAME OVER","20F8","$10"),offer:false)
         runs.observe(tiles("GAME OVER","20F8","$10"),offer:false)
-        expect(runs.lastEnd==SessionRuns.End(screen:1,won:2,cashed:true,payout:10,serial:2),"count up: \(String(describing:runs.lastEnd))")
+        runs.settle()
+        expect(runs.lastEnd==SessionRuns.End(screen:1,won:2,cashed:false,payout:0,serial:1),"paid twice: \(String(describing:runs.lastEnd))")
         // The next game, a cash-out read once and settled after the quiet second.
         runs.observe(board,offer:true)
         runs.observe(tiles("CASHED OUT","40F8","$27.50"),offer:false)
-        expect(runs.lastEnd?.serial==2,"not yet")
+        expect(runs.lastEnd?.serial==1,"not yet")
         runs.settle(after:runs.readingsSeen)
-        expect(runs.lastEnd==SessionRuns.End(screen:2,won:4,cashed:true,payout:27.5,serial:3),"cash-out: \(String(describing:runs.lastEnd))")
-        // A lone $8 under GAME OVER never counts by itself.
+        expect(runs.lastEnd==SessionRuns.End(screen:2,won:4,cashed:true,payout:27.5,serial:2),"cash-out: \(String(describing:runs.lastEnd))")
+        // A lone $8 under GAME OVER is the $0 too: a loss, settled after the quiet second.
         runs.observe(board,offer:true)
         runs.observe(tiles("GAME OVER","00F8","$8"),offer:false)
         runs.settle(after:runs.readingsSeen)
-        expect(runs.lastEnd?.serial==3,"lone $8")
-        // $0 read once, then the last still frame misread as $6: the $0 counts
-        // after the quiet second, as a loss.
+        expect(runs.lastEnd==SessionRuns.End(screen:3,won:0,cashed:false,payout:0,serial:3),"lone $8: \(String(describing:runs.lastEnd))")
+        // $0 read once, then the last still frame misread as $6: they agree, a loss.
         runs.observe(board,offer:true)
         runs.observe(tiles("GAME OVER","30F8","$O"),offer:false)
         runs.observe(tiles("GAME OVER","30F8","$6"),offer:false)
-        expect(runs.unsettled,"the $0 before the misread waits to count")
-        runs.settle(after:runs.readingsSeen)
-        expect(runs.lastEnd==SessionRuns.End(screen:3,won:3,cashed:false,payout:0,serial:4),"held $0: \(String(describing:runs.lastEnd))")
-        // All eight won pays under any title, read once.
+        expect(!runs.unsettled,"the misread agrees with the $0")
+        expect(runs.lastEnd==SessionRuns.End(screen:4,won:3,cashed:false,payout:0,serial:4),"misread $6: \(String(describing:runs.lastEnd))")
+        // With the title unread, a paid amount never counts: the $0 before it does.
         runs.observe(board,offer:true)
+        runs.observe(tiles("","30F8","$O")+[["t":"PLAY AGAIN","x":0.337,"y":0.932,"w":0.3,"h":0.03]],offer:false)
+        runs.observe(tiles("","30F8","$6")+[["t":"PLAY AGAIN","x":0.337,"y":0.932,"w":0.3,"h":0.03]],offer:false)
+        runs.observe(tiles("","30F8","$6")+[["t":"PLAY AGAIN","x":0.337,"y":0.932,"w":0.3,"h":0.03]],offer:false)
+        expect(runs.unsettled && runs.lastEnd?.serial==4,"untitled paid waits")
+        runs.settle(after:runs.readingsSeen)
+        expect(runs.lastEnd==SessionRuns.End(screen:5,won:3,cashed:false,payout:0,serial:5),"untitled $6: \(String(describing:runs.lastEnd))")
+        // "3 OF 8" read as "8 OF 8" with a paid misread, before the run reached R8: no count.
+        runs.observe(board,offer:true)
+        runs.observe(tiles("GAME OVER","8 OF 8","$6.25"),offer:false)
+        runs.settle(after:runs.readingsSeen)
+        expect(runs.lastEnd?.serial==5,"8 of 8 before R8: \(String(describing:runs.lastEnd))")
+        // All eight won pays under any title, read once, once the run reached R8.
+        for n in 1...8 {runs.observe([["t":"Round \(n)"],["t":"Line to beat 16.5"]],offer:true)}
         runs.observe(tiles("GAME OVER","8 OF 8","$500"),offer:false)
         runs.settle(after:runs.readingsSeen)
-        expect(runs.lastEnd==SessionRuns.End(screen:4,won:8,cashed:true,payout:500,serial:5),"8 of 8: \(String(describing:runs.lastEnd))")
+        expect(runs.lastEnd==SessionRuns.End(screen:6,won:8,cashed:true,payout:500,serial:6),"8 of 8: \(String(describing:runs.lastEnd))")
         // A reconnect on the same Game Over reads a new screen; the book then ignores it.
         runs.observe(board,offer:true)
         runs.observe(tiles("GAME OVER","10F 8","$O"),offer:false)
         runs.observe(tiles("GAME OVER","10F8","$O"),offer:false)
-        expect(runs.lastEnd?.screen==5 && runs.lastEnd?.won==1,"fifth screen")
+        expect(runs.lastEnd?.screen==7 && runs.lastEnd?.won==1,"seventh screen")
         runs.interrupt()
         runs.observe(tiles("GAME OVER","10F8","$O"),offer:false)
         runs.observe(tiles("GAME OVER","10F 8","$O"),offer:false)
-        expect(runs.lastEnd?.screen==6,"after a reconnect: \(String(describing:runs.lastEnd))")
+        expect(runs.lastEnd?.screen==8,"after a reconnect: \(String(describing:runs.lastEnd))")
 
         // The end-screen log keeps result screens, one line per changed frame, never a board.
         let dir=FileManager.default.temporaryDirectory.appendingPathComponent("end-log-check-\(UUID().uuidString)",isDirectory:true)
