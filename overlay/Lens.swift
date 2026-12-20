@@ -434,6 +434,19 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
                   let value=body["card"] as? [String:Any],
                   let card=Self.liveCards([value])?.first else {return}
             overlay?.flash(card)
+        case "cashTip":
+            // 1.14.4: the panel's cash-out tip, drawn on the game too (next to
+            // the line to beat). The panel sends it with this frame's generation,
+            // round and line, or with no title to take it down. Anything else,
+            // or a stale frame, takes it down.
+            guard let title=body["title"] as? String,!title.isEmpty else {overlay?.cashTip(nil);return}
+            guard liveStatus != nil, presentation.exposed,
+                  body["generation"] as? Int == frameGeneration,
+                  let round=body["round"] as? Int, (2...8).contains(round), round==frameRound,
+                  let line=body["line"] as? Double, line.isFinite,
+                  let detail=body["detail"] as? String,
+                  title.count<=40, detail.count<=60 else {overlay?.cashTip(nil);return}
+            overlay?.cashTip(BadgeView.CashTip(title:title,detail:detail,round:round,line:line))
         case "pin":
             pinned = body["value"] as? Bool == true
             window.level = pinned ? .floating : .normal
@@ -627,6 +640,7 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
     // the clear. An earlier acknowledgement cannot uncover a newer frame.
     private func invalidateFrame() {
         guard let generation=presentation.invalidate() else {return}
+        overlay?.cashTip(nil)
         let key=session
         LiveTrace.active?.note("clear gen=\(generation) visible=\(window.isVisible)")
         if readingCover==nil,window.isVisible {
@@ -769,6 +783,7 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
     // screen: no live cards, no badges, no board for the book.
     private func take(_ marks:[Mark],_ boxes:[[String:Any]],glimpse:Bool=false) {
         if glimpse {bookResults(boxes)} else {publish(marks,boxes:boxes)}
+        if !glimpse && !marks.isEmpty {overlay?.placeTip(GameScreens.tipSpot(boxes))}
         // Only the live path after Overlay verifies the source, revision
         // and frame token. Empty marks can still carry a receipt.
         let revision=runs.state.revision
@@ -864,7 +879,7 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
                 self.take(marks,boxes)
             }
             live.glimpsed = { [weak self] boxes in
-                guard let self, self.session == key else {return}
+                guard let self, self.session == key, GameScreens.result(boxes) else {return}
                 self.take([],boxes,glimpse:true)
             }
             // A reloaded WebKit document starts at generation zero.

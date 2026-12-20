@@ -1075,6 +1075,32 @@ enum GameScreens {
         }
     }
 
+    // 1.14.4: where the cash-out tip goes on the game. The board's pinned
+    // header has three columns: the round and "Make 1 pick", the line to beat
+    // with its number ("19.5 pts") under it, and the next payout. Left of that
+    // number the header is empty. The spot fills it, level with the number, and
+    // touches no box read on this frame, so it can never cover a card or a hint.
+    // Normalized, top-left origin, as the boxes are. nil without a clear spot.
+    static func tipSpot(_ raw:[[String:Any]]) -> CGRect? {
+        let read=boxes(raw)
+        let number=#/[0-9]{1,2}(?:[.,][0-9])? ?(?:pts?)?/#
+        // Vision reads the label and the number apart (5,866 of 5,867 boards on
+        // Dec 19 gave a spot this way); anything else gets no spot.
+        let labels=read.filter {$0.text.lowercased().hasPrefix("line to beat")}
+        guard labels.count==1,let label=labels.first,label.text.lowercased()=="line to beat",label.rect.maxY<0.4 else {return nil}
+        let under=read.filter { b in
+            let gap=b.rect.minY-label.rect.maxY
+            return gap > -0.005 && gap < 0.03 && b.rect.minX<label.rect.maxX && b.rect.maxX>label.rect.minX &&
+                b.text.lowercased().wholeMatch(of:number) != nil
+        }
+        guard under.count==1,let value=under.first else {return nil}
+        let left:CGFloat=0.03, right=min(label.rect.minX,value.rect.minX)-0.012
+        guard right-left>=0.2 else {return nil}
+        let spot=CGRect(x:left,y:value.rect.minY,width:right-left,height:value.rect.height)
+        guard !read.contains(where:{$0.rect.intersects(spot)}) else {return nil}
+        return spot
+    }
+
     // Game Over, Cashed Out, the WINNER screen or a round cleared: the picks
     // named on each rung of the ladder.
     static func ladder(_ raw:[[String:Any]]) -> [[String:Any]] {

@@ -271,7 +271,12 @@ final class BadgeView: NSView {
     }
     // A solved answer belongs to one set of marks. Every clear or new frame
     // replaces the marks, so it can never outlive the cards it was read from.
-    var marks: [Mark] = [] { didSet { solved=[]; needsDisplay = true } }
+    var marks: [Mark] = [] { didSet {
+        solved=[]
+        // The cash-out tip belongs to one board: no marks or another line takes it down.
+        if let tip=cashTip, marks.isEmpty || marks.contains(where:{$0.line != tip.line}) {cashTip=nil}
+        needsDisplay = true
+    } }
     var solved=Set<LiveCard.BookKey>() { didSet { if solved != oldValue {needsDisplay=true} } }
     func isSolved(_ mark:Mark) -> Bool {
         guard mark.reason != "Check hints", let key=mark.card.bookKey else {return false}
@@ -327,6 +332,72 @@ final class BadgeView: NSView {
         if flashStep>=6 {flashTimer?.invalidate();flashTimer=nil;flashing=nil}
         needsDisplay=true
     }
+    // 1.14.4: the panel's cash-out tip, also on the game. The user asked for
+    // it at the top, next to the line to beat. Display only: the panel decides
+    // with the same rules as before (all ten cards read, cashing clearly beats
+    // going on in the chosen mode), and Lens passes it on only for the frame
+    // on screen. It sits in the empty header space left of the line's number
+    // (GameScreens.tipSpot, found by Lens), so it never covers a card; without
+    // that spot, on the top edge where the hint goes.
+    struct CashTip: Equatable {let title:String, detail:String, round:Int, line:Double}
+    var cashTip:CashTip? { didSet { if cashTip != oldValue {needsDisplay=true} } }
+    // From the last board frame with a clear spot. The header is pinned, so it
+    // holds while the cards scroll.
+    var tipSpot:CGRect? { didSet { if tipSpot != oldValue && cashTip != nil {needsDisplay=true} } }
+    // The panel's fired tip: warm brown, the title in its --warn amber.
+    static let tipFill=NSColor(srgbRed:0x30/255.0,green:0x28/255.0,blue:0x1f/255.0,alpha:0.97)
+    static let tipEdge=NSColor(srgbRed:0x60/255.0,green:0x4b/255.0,blue:0x32/255.0,alpha:1)
+    static let tipWarn=NSColor(srgbRed:1,green:0xbf/255.0,blue:0x73/255.0,alpha:1)
+    static let tipSoft=NSColor(srgbRed:0xe9/255.0,green:0xdc/255.0,blue:0xcb/255.0,alpha:1)
+    struct TipLayout {let rect:NSRect, title:NSAttributedString, detail:NSAttributedString?}
+    // Two lines when they fit the spot, else the title alone; right-aligned
+    // against the line's number and centred on it. 9 pt at the least.
+    static func tipLayout(_ tip:CashTip,spot:CGRect?,in bounds:NSRect) -> TipLayout? {
+        func text(_ words:String,_ size:CGFloat,_ weight:NSFont.Weight,_ color:NSColor) -> NSAttributedString {
+            NSAttributedString(string:words,attributes:[.font:NSFont.systemFont(ofSize:size,weight:weight),.foregroundColor:color])
+        }
+        let sizes=stride(from:CGFloat(13),through:9,by:-0.5)
+        if let spot,bounds.width>0,bounds.height>0 {
+            let area=NSRect(x:spot.minX*bounds.width,y:spot.minY*bounds.height,
+                            width:spot.width*bounds.width,height:spot.height*bounds.height)
+            func place(_ size:NSSize) -> NSRect {
+                NSRect(x:area.maxX-size.width,y:(area.midY-size.height/2).rounded(),width:size.width,height:size.height).integral
+            }
+            for size in sizes {
+                let title=text(tip.title,size,.bold,tipWarn), detail=text(tip.detail,max(9,size-1.5),.medium,tipSoft)
+                let t=title.size(), d=detail.size()
+                let box=NSSize(width:ceil(max(t.width,d.width))+14,height:ceil(t.height)+ceil(d.height)+6)
+                if box.width<=area.width && box.height<=area.height+4 {return TipLayout(rect:place(box),title:title,detail:detail)}
+            }
+            for size in sizes {
+                let title=text(tip.title,size,.bold,tipWarn), t=title.size()
+                let box=NSSize(width:ceil(t.width)+14,height:ceil(t.height)+6)
+                if box.width<=area.width && box.height<=area.height+4 {return TipLayout(rect:place(box),title:title,detail:nil)}
+            }
+        }
+        // The top edge, one line, as the hint is drawn.
+        for words in [tip.title+" · "+tip.detail,tip.title] {
+            let title=text(words,11,.bold,tipWarn), t=title.size()
+            let rect=NSRect(x:(bounds.width-t.width-18)/2,y:4,width:ceil(t.width)+18,height:21).integral
+            if bounds.insetBy(dx:4,dy:0).contains(rect) {return TipLayout(rect:rect,title:title,detail:nil)}
+        }
+        return nil
+    }
+    private func drawTip() {
+        guard let tip=cashTip,!marks.isEmpty,marks.allSatisfy({$0.line==tip.line}),
+              let layout=Self.tipLayout(tip,spot:tipSpot,in:bounds) else {return}
+        let path=NSBezierPath(roundedRect:layout.rect.insetBy(dx:0.5,dy:0.5),xRadius:7,yRadius:7)
+        Self.tipFill.setFill()
+        path.fill()
+        Self.tipEdge.setStroke()
+        path.lineWidth=1
+        path.stroke()
+        let t=layout.title.size(), d=layout.detail?.size() ?? .zero
+        var y=layout.rect.midY-(ceil(t.height)+(layout.detail == nil ? 0:ceil(d.height)))/2
+        layout.title.draw(at:NSPoint(x:layout.rect.maxX-7-t.width,y:y))
+        y+=ceil(t.height)
+        layout.detail?.draw(at:NSPoint(x:layout.rect.maxX-7-d.width,y:y))
+    }
     var hint:String? { didSet {needsDisplay=true} }
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
@@ -366,6 +437,7 @@ final class BadgeView: NSView {
                 ring.stroke()
             }
         }
+        drawTip()
     }
     // Beside the years, inside the gap from the name to the first hint row. On
     // the line of the years when the frame does not give that gap.
@@ -625,7 +697,8 @@ final class Overlay {
     // read it (1.14.4). The WINNER card, ROUND N CLEARED and the end screens
     // animate, so every read of them was superseded and dropped: 0 WINNER cards
     // and 41 of 254 Game Overs read on Dec 19. Their text still tells the run
-    // list and the ladder book what happened. Never a board, badges or a status.
+    // list and the ladder book what happened. Never a board, badges or a status:
+    // Lens keeps only the result screens (GameScreens.result) and drops the rest.
     var glimpsed: (([[String:Any]]) -> Void)?
     var invalidated:(()->Void)?
     var interrupted:(()->Void)?
@@ -1066,8 +1139,7 @@ final class Overlay {
                     guard !self.stopped,link==self.connection else {continue}
                     // Superseded: only a result screen's text goes on (see glimpsed).
                     let glimpse={ [weak self] in
-                        guard let self,self.demo == nil,!self.stopped,link==self.connection,self.targetID != nil,
-                              GameScreens.result(boxes) else {return}
+                        guard let self,self.demo == nil,!self.stopped,link==self.connection,self.targetID != nil else {return}
                         self.glimpsed?(boxes)
                     }
                     self.demo?.title="Chalk Lens · Calculating…"
@@ -1180,6 +1252,10 @@ final class Overlay {
     func keepSolved(round:Int) {if !stopped {view.keepSolved(round:round)}}
     func forgetSolved() {view.forgetSolved()}
     func flash(_ card:LiveCard) {if !stopped {view.flash(card)}}
+    func cashTip(_ tip:BadgeView.CashTip?) {view.cashTip=stopped ? nil:tip}
+    // Lens finds the spot on each accepted board (GameScreens.tipSpot); a frame
+    // without one keeps the last, since the header is pinned.
+    func placeTip(_ spot:CGRect?) {if let spot,!stopped {view.tipSpot=spot}}
 
     func resetBoard() {
         board=LiveBoard()
@@ -1188,6 +1264,7 @@ final class Overlay {
         latest=nil
         view.marks=[]
         view.forgetSolved()
+        view.cashTip=nil
         showHint("Scroll to read the board")
         position()
         readIfIdle(after:100_000_000)

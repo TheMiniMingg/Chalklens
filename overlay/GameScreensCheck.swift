@@ -2,7 +2,8 @@
 // Frames from the Dec 15 recordings (Vision boxes, the balance removed) in
 // screen-frames.json, each with what GameScreens must make of it. 1.14.4 adds
 // frames from the End screens log of Dec 19: free-play cash-outs, the 100X
-// WINNER, ROUND N CLEARED and pick cards whose sentence wraps or is missing. Then the end
+// WINNER, ROUND N CLEARED, pick cards whose sentence wraps or is missing, and
+// board headers with the cash-out tip's spot. Then the end
 // screen counts that SessionRuns passes on. No NSApplication, Vision or WebKit.
 //   build/game-screens-check overlay/screen-frames.json
 //   build/game-screens-check --dump FOLDER   (one line per frame of a recording's OCR folder)
@@ -19,9 +20,12 @@ import Foundation
         if let s=SessionRuns.summary(boxes) {
             summary=["won":s.won,"payout":s.payout,"cashedOut":s.cashedOut,"gameOver":s.gameOver,"winner":s.winner,"free":s.free]
         }
+        let spot=GameScreens.tipSpot(boxes).map { r in
+            [r.minX,r.minY,r.width,r.height].map {(Double($0)*1000).rounded()/1000}
+        }
         return ["pick":GameScreens.pick(boxes) as Any? ?? NSNull(),"winners":GameScreens.winners(boxes) as Any? ?? NSNull(),
                 "ladder":GameScreens.ladder(boxes),"cleared":GameScreens.cleared(boxes) as Any? ?? NSNull(),
-                "result":GameScreens.result(boxes),"summary":summary]
+                "result":GameScreens.result(boxes),"summary":summary,"tipSpot":spot as Any? ?? NSNull()]
     }
 
     static func main() throws {
@@ -46,12 +50,43 @@ import Foundation
             let name=frame["frame"] as! String
             let got=read(frame["boxes"] as! [[String:Any]])
             let want=frame["expect"] as! [String:Any]
-            // 1.14.4 frames also say what the round-cleared and end-screen readers make of them.
-            for key in ["pick","winners","ladder","cleared","result","summary"] where key != "cleared" && key != "result" && key != "summary" || want[key] != nil {
+            // 1.14.4 frames also say what the round-cleared and end-screen readers make of them,
+            // and board headers where the cash-out tip goes.
+            for key in ["pick","winners","ladder","cleared","result","summary","tipSpot"] where ["pick","winners","ladder"].contains(key) || want[key] != nil {
                 expect(json(got[key])==json(want[key]),"\(name) \(key)\n  got  \(json(got[key]))\n  want \(json(want[key]))")
             }
         }
         print(failures==0 ? "PASS \(assertions) screen readings":"FAIL \(failures) of \(assertions) screen readings")
+
+        // 1.14.4: the cash-out tip's spot, left of the line's number, level with it.
+        // Real header boxes (Dec 19): Make 1 pick, Line to beat, 19.5 pts, Next payout.
+        let header:[[String:Any]]=[["t":"Round 2 for 2x","x":0.043,"y":0.18,"w":0.252,"h":0.019],
+            ["t":"Make 1 pick","x":0.043,"y":0.239,"w":0.201,"h":0.023],["t":"Line to beat","x":0.369,"y":0.24,"w":0.209,"h":0.019],
+            ["t":"Next payout","x":0.729,"y":0.24,"w":0.212,"h":0.021],["t":"19.5 pts","x":0.369,"y":0.275,"w":0.214,"h":0.047],
+            ["t":"2X","x":0.783,"y":0.275,"w":0.095,"h":0.039]]
+        func spot(_ boxes:[[String:Any]]) -> [Double]? {
+            GameScreens.tipSpot(boxes).map {r in [r.minX,r.minY,r.width,r.height].map {(Double($0)*1000).rounded()/1000}}
+        }
+        expect(spot(header)==[0.03,0.275,0.327,0.047],"header spot \(spot(header) ?? [])")
+        // The number split from "pts".
+        var split=header.filter {($0["t"] as! String) != "19.5 pts"}
+        split+=[["t":"19.5","x":0.369,"y":0.275,"w":0.14,"h":0.047],["t":"pts","x":0.52,"y":0.29,"w":0.06,"h":0.03]]
+        expect(spot(split)==[0.03,0.275,0.327,0.047],"split \(spot(split) ?? [])")
+        // No spot: no label, two labels, no number under it, a number that is not a line,
+        // the label low on the screen, anything read inside the spot, or too little room.
+        func none(_ boxes:[[String:Any]],_ why:String,_ line:Int = #line) {expect(GameScreens.tipSpot(boxes)==nil,why,line)}
+        none(header.filter {($0["t"] as! String) != "Line to beat"},"no label")
+        var one=header.filter {!["Line to beat","19.5 pts"].contains($0["t"] as! String)}
+        one.append(["t":"Line to beat 19.5 pts","x":0.369,"y":0.24,"w":0.214,"h":0.082])
+        none(one,"label and number in one box (never seen)")
+        none(header+[["t":"Line to beat","x":0.369,"y":0.6,"w":0.209,"h":0.019]],"two labels")
+        none(header.filter {($0["t"] as! String) != "19.5 pts"},"no number")
+        none(header.map {($0["t"] as! String)=="19.5 pts" ? $0.merging(["t":"Weak"]){$1}:$0},"not a number")
+        none(header.map {var b=$0;if ["Line to beat","19.5 pts"].contains(b["t"] as! String) {b["y"]=(b["y"] as! Double)+0.3};return b},"low")
+        none(header+[["t":"Select 1 more","x":0.05,"y":0.28,"w":0.2,"h":0.02]],"text in the spot")
+        none(header+[["t":"CURRENT PAYOUT: 5.5X","x":0.092,"y":0.317,"w":0.425,"h":0.028]],"a card over the header")
+        none(header.map {var b=$0;if ["Line to beat","19.5 pts"].contains(b["t"] as! String) {b["x"]=0.2};return b},"no room")
+        print(failures==0 ? "PASS \(assertions) with the tip spot":"FAIL \(failures) of \(assertions) with the tip spot")
 
         // End screens: each one that counts reaches the book once, with its payout.
         func tiles(_ title:String,_ won:String,_ payout:String) -> [[String:Any]] {

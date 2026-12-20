@@ -394,8 +394,10 @@ test('the cash-out tip appears in the panel after a steady read of all ten, in e
   p.el('confirmLive').checked=true;
   p.choose(true);assert.equal(p.tip(),words('Max EV',50,22,50));
   assert.equal(p.el('confirmLive').checked,true); // a tip changes no rate and no comparison
-  // Nothing is sent to the overlay or to anything else outside the panel.
-  assert.deepEqual(p.messages,[]);
+  // 1.14.4: the tip also goes to the game, only its words, with this frame's
+  // generation, round and line, and once per change. Nothing else leaves the panel.
+  const game=(detail,generation=0)=>({action:'cashTip',generation,round:8,line:35.5,title:'Cash out $250',detail});
+  assert.deepEqual(JSON.parse(JSON.stringify(p.messages)),[game('Best 22% · needs 70%+'),game('Best 22% · needs 50%+')]);
   // At 25.5 points the best is 53%, so only Play safe speaks.
   const some=offered(8,25.5);
   times(3,()=>some.show());assert.equal(some.tip(),words('Play safe',50,53,70));
@@ -410,6 +412,38 @@ test('the cash-out tip appears in the panel after a steady read of all ten, in e
     assert.equal(good.tip(),'Holding '+held+' · Play safe needs '+safe+'%+');
     good.choose(true);assert.equal(good.tip(),'Holding '+held+' · Max EV needs '+ev+'%+');
   }
+});
+test('the cash-out tip on the game: sent with its frame, taken down with it, never sent where it does not fire',()=>{
+  const sent=p=>JSON.parse(JSON.stringify(p.messages.filter(m=>m.action==='cashTip')));
+  const p=offered(8,35.5);
+  p.messages.length=0;
+  times(3,()=>p.show());
+  assert.deepEqual(sent(p),[{action:'cashTip',generation:0,round:8,line:35.5,title:'Cash out $250',detail:'Best 22% · needs 70%+'}]);
+  // The board moves: a bare cashTip takes it down at once, then the next frame sends it again with its own generation.
+  p.window.invalidateLive(1);
+  assert.deepEqual(sent(p).at(-1),{action:'cashTip'});
+  p.show();
+  assert.deepEqual(sent(p).at(-1),{action:'cashTip',generation:1,round:8,line:35.5,title:'Cash out $250',detail:'Best 22% · needs 70%+'});
+  // A card that changes withdraws it until the new reading is steady.
+  const n=sent(p).length;
+  p.show({3:{...p.rows[3],card:{...p.rows[3].card,ppg:p.rows[3].card.ppg+.2}}});
+  assert.deepEqual(sent(p).slice(n),[{action:'cashTip'}]);
+  // Clear takes it down; nothing more is sent while there is no tip.
+  times(3,()=>p.show());assert.equal(sent(p).at(-1).title,'Cash out $250');
+  p.el('clearLive').onclick();
+  assert.deepEqual(sent(p).at(-1),{action:'cashTip'});
+  const after=sent(p).length;p.el('clearLive').onclick();assert.equal(sent(p).length,after);
+  // Boards the tip does not fire on, and R1, never send one.
+  for(const [round,line,picks] of [[8,15.5,[1]],[2,15.5,[1]],[1,15.5,[2]]]){
+    const q=offered(round,line);q.messages.length=0;
+    times(6,()=>q.show({},q.rows,round,{picks}));
+    for(const ev of [false,true]){q.choose(ev);q.show({},q.rows,round,{picks});}
+    assert.deepEqual(sent(q),[],'R'+round+' line '+line);
+  }
+  // The same words as the panel's tip: the dollars held, the best pick and the need.
+  const r=offered(7,25.5,2);times(3,()=>r.show());
+  assert.match(r.el('liveCash').innerHTML,/take the \$100<\/b><small>Play safe needs 56%\+ · best 49%/);
+  assert.deepEqual(sent(r).at(-1),{action:'cashTip',generation:0,round:7,line:25.5,title:'Cash out $100',detail:'Best 49% · needs 56%+'});
 });
 test('the need line: every round 2+ board the tip could speak on, the tip in its place when it fires',()=>{
   const Realistic=require('./realistic.cjs');

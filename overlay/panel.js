@@ -473,7 +473,7 @@ function how() {
   startSheet('How it works',
     (bridge?'<h3>Capture one board</h3><p>Use Capture area or press Control + Shift + Command + 4, drag around the cards and line, then click Paste. Open saved images with ⌘O. Scroll and repeat for the same round. Choose New board before the next round.</p><p>Live overlay follows the shared Chalkboard window. Scroll and pause to collect cards. Each frame needs a line and complete cards. A missing or doubtful average is marked Check PPG. On captured boards, Check PPG withholds Est from the list and comparison until a suitable card PPG is supplied. The printed PPG only checks that the right card was read. H, W and Est do not use it. Live uses regular-season games of 5+ minutes. The sample filter applies only in review. An unreadable round limits the list to this frame. Reset between boards if the line and round repeat. It never clicks, selects players or records video.</p>'+
       '<h3>The live panel</h3><p>Cards are listed best first, in the order of the ★: Typical in whole percent, then H, then the card read first. The ★ card is the largest, ◆ cards come next, and every other card takes one line. Cards that cannot be ranked (fewer than 5 matched games, Check hints, Rescan) come last. Board order lists the cards as they were read instead.</p>'+
-      '<p>Above the cards, the strip says what you hold and what the chosen mode needs, draws the best pick against that need, and shows the cash-out tip when it fires. On R1 it shows the chance that the two top cards both clear. Until all ten cards are read it says what it is waiting for. The top bar shows the round, the line and a dot that turns green once all ten cards are read and current. Saving is quiet: only what needs you is shown. Stop, Hide controls, Reset and Record picks are under ⋯.</p>'+
+      '<p>Above the cards, the strip says what you hold and what the chosen mode needs, draws the best pick against that need, and shows the cash-out tip when it fires; the tip also shows on the game, next to the line to beat. On R1 it shows the chance that the two top cards both clear. Until all ten cards are read it says what it is waiting for. The top bar shows the round, the line and a dot that turns green once all ten cards are read and current. Saving is quiet: only what needs you is shown. Stop, Hide controls, Reset and Record picks are under ⋯.</p>'+
       '<p>The switches add to the base view and are remembered: Needs (both modes against the best pick, and the needs for every round), Stats (era, PPG, hints, raw match rate, games, W and points SD under each card), My picks (how often you picked each player in this era and how those picks did, from the ladder book, Lens 1.14.2 on), Who (the teams he played for in this era, his minutes a game and his points a game season by season, from the card’s own games; also on hover) and Real odds (how often you cleared each round with your own picks and your chance of reaching it, from your ladder book; a round shows a rate from 30 rounds played). Under ⋯, Board order lists the cards in the game’s order and Compact list puts the ★ and ◆ cards on one line too. Click a card, or press Enter on it, and its badge blinks on the game. Est compares the experimental estimate and moves the ★ to it, as before, so it starts off with every overlay. Text size is under ⋯, or press ⌘+, ⌘− and ⌘0. No switch changes a number, a badge or the ★.</p><p>On the game, the ★ badge is filled yellow with a ★ before the number when it fits, the ◆ badge is tinted teal with a teal ring, and every other badge has white text and no ring. Orange text means fewer than 10 games or all or no clears; on the ★ badge an orange ring says it.</p>':'')+
     '<h3>Board history</h3><p>Choose History to revisit earlier rounds and player evaluations without changing the board. Local saving keeps committed boards and changed live lists on this device, including matched rows. Turn it off or delete a local snapshot in History. Examples are excluded. A saved time does not establish pre-reveal timing. Archived card reports keep their original values separate from any reconstruction. Choose Show calculation and inputs for the math. Show games and scores can expose the target and later games.</p>'+
     '<h3>Matched rate</h3><p>Count games strictly over the line and divide by all games matching the player, era, pace, opponent defense and minutes. Ties stay in the denominator. Regular-season games of 5+ minutes are included by default, the same games the cards average. Overall ignores the three hints. Orange flags fewer than 10 matches or all or no clears. A dash means no rate. The median counts each rated card once, including zero clears. Unrated cards are excluded and sorted last. Omit one season at a time to see how much the sample changes. These ranges measure sensitivity only. Choose Est in Sort to display the experimental comparison.</p>'+
@@ -836,7 +836,8 @@ function cashCards(){
 }
 const cashKey=cards=>cards?JSON.stringify([liveRound,liveLine,cards,
   liveCards.map(r=>[liveID(r.card),r.card.pace,r.card.defense,r.card.minutes,keptPPG(r.card).ppg])]):'';
-// Only here in the panel. Nothing about the tip is sent to the overlay.
+// 1.14.4: a tip that fires here also shows on the game, next to the line to
+// beat (tipOnGame). Same rules; only its words go over, never a new verdict.
 // Whenever the tip could show, the spot says what the chosen mode needs to go
 // on; the tip replaces that line when it fires. On R1 it shows the both-clear chance.
 // 1.14.3 draws the same comparison as a bar (best pick against the need) and,
@@ -850,6 +851,8 @@ function showCash(){
   note.hidden=!text;
   note.innerHTML=text;
   note.classList.toggle('fired',!!tip);
+  tipOnGame(tip?{title:'Cash out '+dollars(Ladder.cash[liveRound-1]),
+    detail:'Best '+Realistic.whole(tip.chance)+'% · needs '+needPercent(tip.mode,liveRound)+'%+'}:null);
   // The best pick: the highest Typical among cards with 5+ matched games, as the tip takes it.
   const rated=sure?cards.filter(c=>c.n>=Ladder.leastMatches&&Ladder.probability(c.chance)):[];
   const best=rated.length?Realistic.whole(Math.max(...rated.map(c=>c.chance))):null;
@@ -862,6 +865,24 @@ function showCash(){
   $('liveScenario').classList.toggle('both',liveRound===1&&!!text);
   showNeeds(sure?best:null,mode);
   showReal();
+}
+// The tip on the game: sent with this frame's generation, round and line, and
+// again whenever any of them or the words change. Lens draws it only over that
+// frame's board and takes it down with any other frame; no tip sends a bare
+// cashTip, which takes it down at once.
+// A frame first pauses the list and then draws it again, so within one frame
+// only the end state is sent (tipBatch), not a take-down and the same tip again.
+let tipSent='',tipShown=null,tipBatch=false;
+function tipOnGame(tip){
+  tipShown=tip;
+  if(!tipBatch)sendTip();
+}
+function sendTip(){
+  const tip=tipShown,value=tip?{action:'cashTip',generation:liveGeneration,round:liveRound,line:liveLine,title:tip.title,detail:tip.detail}:null;
+  const key=value?JSON.stringify(value):'';
+  if(key===tipSent)return;
+  tipSent=key;
+  bridge?.postMessage(value??{action:'cashTip'});
 }
 // What the need line or the both-clear chance waits for.
 function waitText(){
@@ -949,6 +970,7 @@ function pauseLive(){
   $('liveScenario').hidden=true;
   $('liveStep').textContent=$('liveBasis').textContent='';
   $('liveCash').hidden=true;
+  tipOnGame(null);
   $('liveWait').hidden=$('liveMeter').hidden=$('liveNeeds').hidden=$('liveReal').hidden=true;
   $('liveBest').innerHTML='';
   $('liveRows').hidden=true;
@@ -1019,7 +1041,11 @@ window.invalidateLive=generation=>{
     showTitle(()=>['Checking current cards',unreadNote()].filter(Boolean).join(' · '));
   }
 };
-window.liveFrame=(rows,round,reset,terms={},generation=liveGeneration,top=false)=>{
+window.liveFrame=(...frame)=>{
+  tipBatch=true;
+  try{readFrame(...frame);}finally{tipBatch=false;sendTip();}
+};
+const readFrame=(rows,round,reset,terms={},generation=liveGeneration,top=false)=>{
   if(generation!==liveGeneration)return;
   if(mode!=='live'||reviewing)return;
   // A repeated empty frame with no header has no new panel state.

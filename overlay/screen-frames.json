@@ -1,5 +1,5 @@
 {
-"note": "Dec 15 recordings and the Dec 19 End screens log (1.14.4), Vision boxes (balance removed). expect = what GameScreens (and, where given, the round-cleared and end-screen readers) must read.",
+"note": "Dec 15 recordings and the Dec 19 End screens log (1.14.4), Vision boxes (balance removed). expect = what GameScreens (and, where given, the round-cleared and end-screen readers) must read. 1.14.4 also adds three board headers from that log, with the cash-out tip spot (tipSpot) left of the line to beat.",
 "frames": [
 {
 "frame": "604032/01928",
@@ -5721,6 +5721,325 @@
 "won": 8
 },
 "winners": null
+}
+},
+{
+"frame": "dec19/17:45:57.622 board header, R1 line 15.5, number box alone",
+"boxes": [
+{
+"t": "Chalkboard",
+"x": 0.222,
+"y": 0.014,
+"w": 0.204,
+"h": 0.02
+},
+{
+"t": "RE WIND",
+"x": 0.314,
+"y": 0.099,
+"w": 0.339,
+"h": 0.034
+},
+{
+"t": "4:58",
+"x": 0.775,
+"y": 0.101,
+"w": 0.109,
+"h": 0.024
+},
+{
+"t": "Round 1 for 1.25x",
+"x": 0.043,
+"y": 0.18,
+"w": 0.293,
+"h": 0.019
+},
+{
+"t": "Make 2 picks",
+"x": 0.043,
+"y": 0.24,
+"w": 0.223,
+"h": 0.022
+},
+{
+"t": "•0000U0U",
+"x": 0.385,
+"y": 0.178,
+"w": 0.223,
+"h": 0.025
+},
+{
+"t": "Line to beat",
+"x": 0.385,
+"y": 0.24,
+"w": 0.211,
+"h": 0.019
+},
+{
+"t": "15.5",
+"x": 0.379,
+"y": 0.275,
+"w": 0.149,
+"h": 0.048
+},
+{
+"t": "How to play",
+"x": 0.726,
+"y": 0.18,
+"w": 0.231,
+"h": 0.021
+},
+{
+"t": "Next payout",
+"x": 0.734,
+"y": 0.24,
+"w": 0.212,
+"h": 0.022
+},
+{
+"t": "1.25X",
+"x": 0.739,
+"y": 0.274,
+"w": 0.194,
+"h": 0.048
+}
+],
+"expect": {
+"pick": null,
+"winners": null,
+"ladder": [],
+"result": false,
+"tipSpot": [
+0.03,
+0.275,
+0.337,
+0.048
+]
+}
+},
+{
+"frame": "dec19/18:04:52.796 board header, R2 line \"19.5 pts\"",
+"boxes": [
+{
+"t": "Chalkboard",
+"x": 0.222,
+"y": 0.014,
+"w": 0.204,
+"h": 0.02
+},
+{
+"t": "REWIND",
+"x": 0.314,
+"y": 0.099,
+"w": 0.339,
+"h": 0.033
+},
+{
+"t": "5:00",
+"x": 0.77,
+"y": 0.102,
+"w": 0.117,
+"h": 0.026
+},
+{
+"t": "Round 2 for 2x",
+"x": 0.043,
+"y": 0.18,
+"w": 0.252,
+"h": 0.019
+},
+{
+"t": "Make 1 pick",
+"x": 0.043,
+"y": 0.239,
+"w": 0.201,
+"h": 0.023
+},
+{
+"t": "Opp Def",
+"x": 0.073,
+"y": 0.352,
+"w": 0.127,
+"h": 0.017
+},
+{
+"t": "0000000 ~",
+"x": 0.341,
+"y": 0.179,
+"w": 0.268,
+"h": 0.025
+},
+{
+"t": "Line to beat",
+"x": 0.369,
+"y": 0.24,
+"w": 0.209,
+"h": 0.019
+},
+{
+"t": "19.5 pts",
+"x": 0.369,
+"y": 0.275,
+"w": 0.214,
+"h": 0.047
+},
+{
+"t": "Weak •",
+"x": 0.322,
+"y": 0.349,
+"w": 0.136,
+"h": 0.022
+},
+{
+"t": "Opp Def",
+"x": 0.547,
+"y": 0.35,
+"w": 0.13,
+"h": 0.02
+},
+{
+"t": "1 How to play",
+"x": 0.702,
+"y": 0.179,
+"w": 0.257,
+"h": 0.022
+},
+{
+"t": "Next payout",
+"x": 0.729,
+"y": 0.24,
+"w": 0.212,
+"h": 0.021
+},
+{
+"t": "2X",
+"x": 0.783,
+"y": 0.275,
+"w": 0.095,
+"h": 0.039
+},
+{
+"t": "Weak O",
+"x": 0.797,
+"y": 0.35,
+"w": 0.13,
+"h": 0.018
+}
+],
+"expect": {
+"pick": null,
+"winners": null,
+"ladder": [],
+"result": false,
+"tipSpot": [
+0.03,
+0.275,
+0.327,
+0.047
+]
+}
+},
+{
+"frame": "dec19/20:42:08.757 board header, R5 header under a fading CURRENT PAYOUT card: no clear spot",
+"boxes": [
+{
+"t": "Chalkboard",
+"x": 0.222,
+"y": 0.014,
+"w": 0.204,
+"h": 0.021
+},
+{
+"t": "REWIND WIND",
+"x": 0.06,
+"y": 0.099,
+"w": 0.596,
+"h": 0.035
+},
+{
+"t": "3:53",
+"x": 0.777,
+"y": 0.101,
+"w": 0.108,
+"h": 0.025
+},
+{
+"t": "How to play",
+"x": 0.731,
+"y": 0.179,
+"w": 0.225,
+"h": 0.022
+},
+{
+"t": "ROUND: 5",
+"x": 0.091,
+"y": 0.197,
+"w": 0.251,
+"h": 0.038
+},
+{
+"t": "Make",
+"x": 0.043,
+"y": 0.244,
+"w": 0.089,
+"h": 0.013
+},
+{
+"t": "Line to beat",
+"x": 0.371,
+"y": 0.241,
+"w": 0.203,
+"h": 0.018
+},
+{
+"t": "ENTRY: FREE",
+"x": 0.092,
+"y": 0.273,
+"w": 0.228,
+"h": 0.027
+},
+{
+"t": "24.5",
+"x": 0.363,
+"y": 0.275,
+"w": 0.152,
+"h": 0.038
+},
+{
+"t": "pts",
+"x": 0.515,
+"y": 0.299,
+"w": 0.07,
+"h": 0.017
+},
+{
+"t": "CURRENT PAYOUT: 5.5X",
+"x": 0.092,
+"y": 0.317,
+"w": 0.425,
+"h": 0.028
+},
+{
+"t": "Next payout",
+"x": 0.732,
+"y": 0.242,
+"w": 0.206,
+"h": 0.019
+},
+{
+"t": "10X",
+"x": 0.767,
+"y": 0.275,
+"w": 0.13,
+"h": 0.041
+}
+],
+"expect": {
+"pick": null,
+"winners": null,
+"ladder": [],
+"result": false,
+"tipSpot": null
 }
 }
 ]
