@@ -84,7 +84,7 @@ const MAC_ONLY = ['ladder', 'bookMarks'];
         summary.differ.push({ source: b.source, round: b.round, line: b.line, pass, keys,
           mac: Object.fromEntries(keys.map(k => [k, A[k]])), win: Object.fromEntries(keys.map(k => [k, B[k]])) });
       } else summary.same++;
-      if (pass !== 'est' && B.cash && /Cash out/i.test(B.cash)) summary.tips[pass]++;
+      if (pass !== 'est' && B.cash && /Cash-out tip/.test(B.cash)) summary.tips[pass]++;
       if (pass === 'safe') {
         summary.stars += B.rows.filter(r => r.startsWith('★')).length;
         summary.closeCalls += B.rows.filter(r => / over line · \d+ games/.test(r)).length;
