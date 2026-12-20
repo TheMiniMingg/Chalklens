@@ -208,3 +208,20 @@ test('a window that is already gone is refused', () => {
   assert.equal(s.start({ sourceId: 'window:999:0' }), false);
   assert.match(ended, /gone/);
 });
+
+test('a captured frame whose shape is not the window\'s is noted once (badges would shift)', async () => {
+  const { w, s } = session(() => board(2, ['A']));
+  const notes = [];
+  s.on('placement', n => notes.push(n));
+  s.start({ hwnd: 42, sourceId: 'window:42:0' });
+  w.capture.frame('ok'); // 400x890 frame of a 400x890 window
+  assert.equal(notes.length, 0);
+  w.capture.frame('boxed', { frameSize: { w: 400, h: 800 }, content: { x: 0, y: 30, w: 400, h: 740 } });
+  w.capture.frame('boxed2', { frameSize: { w: 400, h: 780 }, content: { x: 0, y: 30, w: 400, h: 720 } });
+  assert.equal(notes.length, 1);
+  assert.deepEqual(notes[0].frame, { w: 400, h: 800 });
+  assert.deepEqual(notes[0].window, { w: 400, h: 890 });
+  assert.ok(s.placementWarning.off > 1);
+  await tick(150);
+  s.stop();
+});

@@ -125,6 +125,11 @@ function startSession(pick) {
     tipSpotOf: overlayPart.value.tipSpotOf,
   });
   session.on('ended', reason => finishSession(reason));
+  // Badges would be shifted (frame shape is not the window's): for the test trace and logs.
+  session.on('placement', note => {
+    console.warn('Chalk Lens: the captured frame is not the shape of the mirror window', JSON.stringify(note));
+    if (e2e.trace) fs.appendFileSync(e2e.trace, JSON.stringify({ part: 'live', fn: 'placement', args: [note] }) + '\n');
+  });
   setDetails(true, true);
   panel.setAlwaysOnTop(pinned);
   session.start(pick);

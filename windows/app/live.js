@@ -43,6 +43,7 @@ class LiveSession extends EventEmitter {
     this.cap = null;
     this.hwnd = null;
     this.placed = null;
+    this.placementWarning = null;
     this.hasMarks = false;
   }
 
@@ -121,7 +122,23 @@ class LiveSession extends EventEmitter {
     const key = `${frame.content.x},${frame.content.y},${frame.content.w},${frame.content.h}/${frame.frameSize.w}x${frame.frameSize.h}`;
     if (key === this.placed) return;
     this.placed = key;
+    this.checkAspect(frame);
     this.d.overlay.follow({ hwnd: this.hwnd, content: frame.content, frameSize: frame.frameSize });
+  }
+
+  // The overlay maps the crop onto the whole window by frameSize. A captured
+  // frame whose shape is not the window's (letterboxed, or client area only)
+  // would shift every badge, so it is noted once per session (overlay audit
+  // L1): emitted as 'placement' and kept in this.placementWarning.
+  checkAspect(frame) {
+    if (this.placementWarning) return;
+    const rect = this.d.native.windowRect && this.d.native.windowRect(this.hwnd);
+    const f = frame.frameSize;
+    if (!rect || !(rect.w > 0 && rect.h > 0 && f.w > 0 && f.h > 0)) return;
+    const off = Math.abs((f.w / f.h) / (rect.w / rect.h) - 1);
+    if (off <= 0.01) return;
+    this.placementWarning = { frame: { w: f.w, h: f.h }, window: { w: rect.w, h: rect.h }, off: Math.round(off * 1000) / 10 };
+    this.emit('placement', this.placementWarning);
   }
 
   // ---- frames -------------------------------------------------------------
