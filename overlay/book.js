@@ -159,9 +159,11 @@ window.Book=(()=>{
   // A round or two whose board Lens never read is still the same game when the
   // run is open, nothing broke or restarted since, and the board came within the
   // time those rounds take (1.14.4: four games split on Dec 19, after gaps of
-  // 14 to 48 s). A loss or cash-out always ends the run.
+  // 14 to 48 s). A loss or cash-out always ends the run, and so does a MISSED
+  // card or a See who won list for the run's round, even one whose name did not
+  // match (capture audit L1: the lost R1 would be marked passed).
   const gapTime=30000; // ms per round, about twice a round's pace on Dec 19
-  const skipped=b=>!run.lost&&!run.cashed&&!restarted&&!cut&&b.round>run.round+1&&b.round<=run.round+3&&
+  const skipped=b=>!run.lost&&!run.cashed&&!restarted&&!cut&&run.missed!==run.round&&b.round>run.round+1&&b.round<=run.round+3&&
     Date.now()-(run.at??0)<=gapTime*(b.round-run.round);
   function liveRun(b,key){
     const fresh=!run||broken||over&&b.round===1,same=run?.key===key;
@@ -650,6 +652,8 @@ window.Book=(()=>{
     if(!s?.run)return;
     const b=s.board,over=p=>Number.isInteger(p)&&p>b.line;
     if(info.line!=null&&info.line!==b.line)return;
+    // A miss or a winners list for the live round, read or not: no gap rule after it.
+    if(r===run&&b.round===run.round&&(info.kind==='pick'&&info.verdict!=='cleared'||info.kind==='winners'&&info.round===b.round))run.missed=run.round;
     const w=()=>s.winners??={cleared:new Map(),strange:new Set(),count:null};
     if(info.kind==='pick'){
       const c=nameMatch(info.name,b.cards);

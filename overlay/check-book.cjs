@@ -1850,6 +1850,28 @@ test('a round or two Lens never read keeps the run whole, but not after a loss o
   await pump(q);
   await see(q,boards[2],19.5,3,[]);
   assert.equal(new Set(sql(q,'SELECT run FROM run_rungs').map(r=>r.run)).size,2);
+  // Capture audit L1: a MISSED card whose name was misread, or only See who won,
+  // for R1: the next game's R3 is a new run and R1 is never marked passed.
+  for(const shown of [{kind:'pick',name:'Blake Grittin',points:12,verdict:'missed',round:1},
+    {kind:'winners',round:1,count:3,players:[{name:'Nobody Read',points:25}]}]){
+    const m=panel();
+    await ready(m);
+    await see(m,boards[0],16.5,1,[]);
+    m.book.screen(shown);
+    await pump(m);
+    await see(m,boards[2],19.5,3,[]);
+    assert.equal(new Set(sql(m,'SELECT run FROM run_rungs').map(r=>r.run)).size,2,shown.kind);
+    assert.deepEqual(sql(m,"SELECT round FROM run_rungs WHERE outcome='passed'"),[],shown.kind);
+  }
+  // A WINNER card for R2 keeps the gap rule: R4 still joins.
+  const v=panel();
+  await ready(v);
+  await see(v,boards[0],16.5,1,[]);
+  await see(v,boards[1],17.5,2,[]);
+  v.book.screen({kind:'pick',name:'Blake Griffin',points:30,verdict:'cleared',round:2});
+  await pump(v);
+  await see(v,boards[3],21.5,4,[]);
+  assert.equal(new Set(sql(v,'SELECT run FROM run_rungs').map(r=>r.run)).size,1);
   // R4 more than a minute after R2: a new run, as in 1.14.3.
   const s=panel();
   await ready(s);
