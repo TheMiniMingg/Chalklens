@@ -894,6 +894,41 @@ test('My picks: from the ladder book by player and era, asked once, never per fr
   times(3,()=>q.show());q.el('viewMine').onclick();await new Promise(r=>setImmediate(r));
   assert.equal((q.html().match(/>You: unavailable</g)||[]).length,10);
 });
+test('Real odds: off at first, a table by round from the ladder book, thin rounds say not enough yet',async()=>{
+  const p=offered(3,15.5);
+  let asked=0;
+  const rounds=[[1,195,53],[2,129,71],[3,81,44],[4,51,31],[5,27,24],[6,10,15],[7,2,7],[8,1,1]].map(([round,passed,lost])=>{
+    const games=passed+lost;return {round,passed,lost,games,rate:games>=30?passed/games:null,reach:null};});
+  let reach=1;for(const r of rounds){r.reach=reach;reach=reach!=null&&r.rate!=null?reach*r.rate:null;}
+  p.window.Book.rounds=()=>{asked++;return Promise.resolve({rounds,all8:null,left_out:3,minimum:30,since:1});};
+  times(3,()=>p.show());
+  assert.equal(p.run('view').real,false);
+  assert.equal(p.el('liveReal').hidden,true);
+  assert.equal(asked,0);
+  const sent=p.messages.length;
+  p.el('viewReal').onclick();
+  assert.equal(asked,1);
+  await new Promise(r=>setImmediate(r));
+  times(1,()=>p.show());
+  const table=p.el('liveReal').innerHTML;
+  assert.equal(p.el('liveReal').hidden,false);
+  assert.ok(table.includes('<tr><td>R1</td><td>79%</td><td>100%</td><td>248</td></tr>'),table);
+  assert.ok(table.includes('<tr><td>R2</td><td>65%</td><td>79%</td><td>200</td></tr>'),table); // 129/200 = 64.5% rounds up
+  // The live board's round is marked.
+  assert.ok(table.includes('<tr class="now"><td>R3</td><td>65%</td><td>51%</td><td>125</td></tr>'),table);
+  assert.ok(table.includes('<tr><td>R6</td><td class="few">not enough yet</td><td>11%</td><td>25 of 30</td></tr>'),table);
+  assert.ok(table.includes('<tr><td>R7</td><td class="few">not enough yet</td><td>—</td><td>9 of 30</td></tr>'),table);
+  assert.match(table,/3 rounds have no result read and are left out/);
+  // Asked once, never per frame; again a few seconds after results, at most every 20 s.
+  times(10,()=>p.show());assert.equal(asked,1);
+  p.run('real.at=0');p.window.liveFrame([],0,true);p.tick(3000);assert.equal(asked,1);p.tick(1000);assert.equal(asked,2);
+  // Display only: nothing goes to the overlay.
+  assert.equal(p.messages.filter(m=>m.action!=='ladder').length,p.messages.slice(0,sent).filter(m=>m.action!=='ladder').length);
+  // A book that is off says so.
+  const q=offered(2,15.5);q.window.Book.rounds=()=>Promise.resolve({error:'The ladder book is off.'});
+  times(3,()=>q.show());q.el('viewReal').onclick();await new Promise(r=>setImmediate(r));times(1,()=>q.show());
+  assert.match(q.el('liveReal').innerHTML,/Your real odds: The ladder book is off\./);
+});
 test('text size: steps from 85% to 140%, 110% to start, remembered, with ⌘+ ⌘− and ⌘0',()=>{
   const store=memory(),p=panel(true,store);
   assert.equal(p.style['--text'],'1.1');assert.equal(p.el('textSize').textContent,'110%');

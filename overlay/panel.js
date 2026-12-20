@@ -474,7 +474,7 @@ function how() {
     (bridge?'<h3>Capture one board</h3><p>Use Capture area or press Control + Shift + Command + 4, drag around the cards and line, then click Paste. Open saved images with ⌘O. Scroll and repeat for the same round. Choose New board before the next round.</p><p>Live overlay follows the shared Chalkboard window. Scroll and pause to collect cards. Each frame needs a line and complete cards. A missing or doubtful average is marked Check PPG. On captured boards, Check PPG withholds Est from the list and comparison until a suitable card PPG is supplied. The printed PPG only checks that the right card was read. H, W and Est do not use it. Live uses regular-season games of 5+ minutes. The sample filter applies only in review. An unreadable round limits the list to this frame. Reset between boards if the line and round repeat. It never clicks, selects players or records video.</p>'+
       '<h3>The live panel</h3><p>Cards are listed best first, in the order of the ★: Typical in whole percent, then H, then the card read first. The ★ card is the largest, ◆ cards come next, and every other card takes one line. Cards that cannot be ranked (fewer than 5 matched games, Check hints, Rescan) come last. Board order lists the cards as they were read instead.</p>'+
       '<p>Above the cards, the strip says what you hold and what the chosen mode needs, draws the best pick against that need, and shows the cash-out tip when it fires. On R1 it shows the chance that the two top cards both clear. Until all ten cards are read it says what it is waiting for. The top bar shows the round, the line and a dot that turns green once all ten cards are read and current. Saving is quiet: only what needs you is shown. Stop, Hide controls, Reset and Record picks are under ⋯.</p>'+
-      '<p>The switches add to the base view and are remembered: Needs (both modes against the best pick, and the needs for every round), Stats (era, PPG, hints, raw match rate, games, W and points SD under each card), My picks (how often you picked each player in this era and how those picks did, from the ladder book, Lens 1.14.2 on) and Who (the teams he played for in this era, his minutes a game and his points a game season by season, from the card’s own games; also on hover). Under ⋯, Board order lists the cards in the game’s order and Compact list puts the ★ and ◆ cards on one line too. Click a card, or press Enter on it, and its badge blinks on the game. Est compares the experimental estimate and moves the ★ to it, as before, so it starts off with every overlay. Text size is under ⋯, or press ⌘+, ⌘− and ⌘0. No switch changes a number, a badge or the ★.</p><p>On the game, the ★ badge is filled yellow with a ★ before the number when it fits, the ◆ badge is tinted teal with a teal ring, and every other badge has white text and no ring. Orange text means fewer than 10 games or all or no clears; on the ★ badge an orange ring says it.</p>':'')+
+      '<p>The switches add to the base view and are remembered: Needs (both modes against the best pick, and the needs for every round), Stats (era, PPG, hints, raw match rate, games, W and points SD under each card), My picks (how often you picked each player in this era and how those picks did, from the ladder book, Lens 1.14.2 on), Who (the teams he played for in this era, his minutes a game and his points a game season by season, from the card’s own games; also on hover) and Real odds (how often you cleared each round with your own picks and your chance of reaching it, from your ladder book; a round shows a rate from 30 rounds played). Under ⋯, Board order lists the cards in the game’s order and Compact list puts the ★ and ◆ cards on one line too. Click a card, or press Enter on it, and its badge blinks on the game. Est compares the experimental estimate and moves the ★ to it, as before, so it starts off with every overlay. Text size is under ⋯, or press ⌘+, ⌘− and ⌘0. No switch changes a number, a badge or the ★.</p><p>On the game, the ★ badge is filled yellow with a ★ before the number when it fits, the ◆ badge is tinted teal with a teal ring, and every other badge has white text and no ring. Orange text means fewer than 10 games or all or no clears; on the ★ badge an orange ring says it.</p>':'')+
     '<h3>Board history</h3><p>Choose History to revisit earlier rounds and player evaluations without changing the board. Local saving keeps committed boards and changed live lists on this device, including matched rows. Turn it off or delete a local snapshot in History. Examples are excluded. A saved time does not establish pre-reveal timing. Archived card reports keep their original values separate from any reconstruction. Choose Show calculation and inputs for the math. Show games and scores can expose the target and later games.</p>'+
     '<h3>Matched rate</h3><p>Count games strictly over the line and divide by all games matching the player, era, pace, opponent defense and minutes. Ties stay in the denominator. Regular-season games of 5+ minutes are included by default, the same games the cards average. Overall ignores the three hints. Orange flags fewer than 10 matches or all or no clears. A dash means no rate. The median counts each rated card once, including zero clears. Unrated cards are excluded and sorted last. Omit one season at a time to see how much the sample changes. These ranges measure sensitivity only. Choose Est in Sort to display the experimental comparison.</p>'+
     '<h3>Weighted rate · W</h3><p>The pace and defense figures behind the cards differ a little from ours, so a game close to a cutoff may have printed the other hint. W counts every game in the card’s minutes band by how likely it is to have printed both hints. “23.5 g” says how many full matches those weights are worth. Under 10 is orange. W never sets the star or the order.</p>'+
@@ -861,6 +861,7 @@ function showCash(){
   // R1: the both-clear line already says both must clear on different teams.
   $('liveScenario').classList.toggle('both',liveRound===1&&!!text);
   showNeeds(sure?best:null,mode);
+  showReal();
 }
 // What the need line or the both-clear chance waits for.
 function waitText(){
@@ -948,7 +949,7 @@ function pauseLive(){
   $('liveScenario').hidden=true;
   $('liveStep').textContent=$('liveBasis').textContent='';
   $('liveCash').hidden=true;
-  $('liveWait').hidden=$('liveMeter').hidden=$('liveNeeds').hidden=true;
+  $('liveWait').hidden=$('liveMeter').hidden=$('liveNeeds').hidden=$('liveReal').hidden=true;
   $('liveBest').innerHTML='';
   $('liveRows').hidden=true;
   $('liveCoverage').hidden=true;
@@ -1236,9 +1237,9 @@ function whoText(c){
 // What the live list shows beyond the essentials (1.14.3). Each extra opens in
 // place and stays as it was left. Est is not among them: it moves the star, so
 // it still starts off with every overlay.
-const viewKey='chalk.lens.view',view={needs:false,stats:false,mine:false,who:false,order:false,compact:false};
+const viewKey='chalk.lens.view',view={needs:false,stats:false,mine:false,who:false,order:false,compact:false,real:false};
 try{const saved=JSON.parse(window.localStorage.getItem(viewKey)||'{}');for(const k in view)view[k]=saved?.[k]===true;}catch{}
-const viewButtons={needs:'viewNeeds',stats:'viewStats',mine:'viewMine',who:'viewWho',order:'viewOrder',compact:'viewCompact'};
+const viewButtons={needs:'viewNeeds',stats:'viewStats',mine:'viewMine',who:'viewWho',order:'viewOrder',compact:'viewCompact',real:'viewReal'};
 function showView(){
   for(const [k,id] of Object.entries(viewButtons)){
     $(id).setAttribute('aria-pressed',String(view[k]));
@@ -1250,6 +1251,7 @@ for(const [k,id] of Object.entries(viewButtons))$(id).onclick=()=>{
   try{window.localStorage.setItem(viewKey,JSON.stringify(view));}catch{} // else for this session only
   showView();
   if(k==='mine'&&view.mine)loadPicks();
+  if(k==='real'&&view.real)loadReal();
   renderLive(true,true);
 };
 showView();
@@ -1270,8 +1272,45 @@ function loadPicks(soon=false){
   });
 }
 function afterResults(){
+  afterResultsReal();
   if(!view.mine||picks.timer)return;
   picks.timer=setTimeout(()=>{picks.timer=null;loadPicks(true);},4000);
+}
+// Your real odds (1.14.4): each round's clear rate with your own picks and the
+// chance of reaching it, from the ladder book (every round with a result since
+// the book first saved a run's end). Asked like My picks: when the switch goes
+// on, when the overlay starts and a few seconds after results, at most every
+// 20 s. Display only: no number, badge or ★ changes.
+const real={data:null,error:'',asking:false,at:0,timer:null};
+function loadReal(soon=false){
+  if(!view.real||real.asking||soon&&Date.now()-real.at<20000)return;
+  real.asking=true;
+  (window.Book?.rounds?.()??Promise.resolve({error:'The ladder book is off.'})).then(r=>{
+    real.asking=false;real.at=Date.now();
+    if(!r?.rounds){real.error=r?.error||'No reply from the ladder book.';}else{real.error='';real.data=r;}
+    if(!paused)showReal();
+  });
+}
+function afterResultsReal(){
+  if(!view.real||real.timer)return;
+  real.timer=setTimeout(()=>{real.timer=null;loadReal(true);},4000);
+}
+const pct0=v=>Math.round(100*v)+'%';
+function showReal(){
+  const box=$('liveReal');
+  box.hidden=!view.real;
+  if(box.hidden)return;
+  const d=real.data;
+  if(!d){box.innerHTML='<small>'+(real.error?'Your real odds: '+esc(real.error):'Your real odds: reading the ladder book…')+'</small>';return;}
+  const rows=d.rounds.map(r=>'<tr'+(r.round===liveRound?' class="now"':'')+'><td>R'+r.round+'</td>'+
+    (r.rate==null?'<td class="few">not enough yet</td>':'<td>'+pct0(r.rate)+'</td>')+'<td>'+(r.reach==null?'—':pct0(r.reach))+'</td>'+
+    '<td>'+(r.rate==null?r.games+' of '+d.minimum:r.games)+'</td></tr>').join('');
+  box.innerHTML='<table class="needTable"><caption>Your real odds · your own picks, from your ladder book</caption>'+
+    '<thead><tr><th>Board</th><th>Clears</th><th>Reach</th><th>From</th></tr></thead><tbody>'+rows+'</tbody></table>'+
+    (d.all8!=null?'<small>All eight: '+pct0(d.all8)+'</small>':'')+
+    '<small>Clears: rounds you cleared of those played to a result. Reach: chance of getting to that board from R1. From: rounds counted; a rate shows from '+d.minimum+'. '+
+    (d.left_out?d.left_out+(d.left_out===1?' round has':' rounds have')+' no result read and '+(d.left_out===1?'is':'are')+' left out, so a rate can run a little high. ':'')+
+    'Display only: no badge or ★ changes.</small>';
 }
 function mineLine(c){
   const p=picks.map?.get(c.pid+'/'+c.era);
@@ -1404,7 +1443,7 @@ window.overlayEnded=(notice='',needsAccess=false,choose=false)=>{
   }
 };
 function sessionControls(text,choosing){
-  if(!choosing&&mode!=='live')loadPicks();
+  if(!choosing&&mode!=='live'){loadPicks();loadReal();}
   $('captureTools').hidden=true;
   mode=choosing?'picking':'live';
   $('liveList').hidden=choosing;placeRuns(!choosing);

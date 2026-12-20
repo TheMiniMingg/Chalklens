@@ -823,6 +823,32 @@ class GameScreensTest(unittest.TestCase):
             self.assertNotIn('error', self.call(op='sight', board=board(n, 16.5 + n, 100 * (n - 1)), run=dict(id='A')))
         self.assertEqual(self.outcomes('A'), {1: 'passed', 2: 'passed', 4: 'unknown'})
 
+    def test_real_odds_count_every_round_with_a_result_since_the_first_ended_run(self):
+        # Before any run has an end (Lens before 1.14.2 saved no loss), nothing counts.
+        self.play('old', 3, 10)
+        out = self.call(op='rounds')
+        self.assertIsNone(out['since'])
+        self.assertEqual([r['games'] for r in out['rounds']], [0] * 8)
+        self.assertEqual(out['minimum'], book.REAL_ODDS_MIN)
+        # Then: A lost R3, B cashed out after R2 (R3 never played), C still open at R2.
+        book.REAL_ODDS_MIN, minimum = 2, book.REAL_ODDS_MIN
+        try:
+            self.play('A', 3, 1000)
+            self.assertNotIn('error', self.call(op='ended', run=dict(id='A'), won=2, outcome='lost', payout=0))
+            self.play('B', 3, 2000)
+            self.assertNotIn('error', self.call(op='ended', run=dict(id='B'), won=2, outcome='cashed', payout=10))
+            self.play('C', 2, 3000)
+            out = self.call(op='rounds')
+        finally:
+            book.REAL_ODDS_MIN = minimum
+        rounds = {r['round']: r for r in out['rounds']}
+        self.assertEqual([(rounds[n]['passed'], rounds[n]['lost']) for n in (1, 2, 3)], [(3, 0), (2, 0), (0, 1)])
+        self.assertEqual((rounds[1]['rate'], rounds[2]['rate'], rounds[3]['rate']), (1.0, 1.0, None))
+        self.assertEqual((rounds[1]['reach'], rounds[3]['reach'], rounds[4]['reach']), (1.0, 1.0, None))
+        # C's open R2 has no result; B's unplayed R3 is not counted as one; the old run is before.
+        self.assertEqual(out['left_out'], 1)
+        self.assertIsNone(out['all8'])
+
     def test_a_payout_counting_up_turns_the_loss_into_a_cash_out(self):
         self.play('A', 3)
         self.call(op='ended', run=dict(id='A'), won=2, outcome='lost', payout=0)

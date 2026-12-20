@@ -907,6 +907,41 @@ def stats(db):
     )
 
 
+# Rounds decided before Your real odds shows a rate for them (1.14.4). With 30,
+# a 65% round is known to about ±17 points (95%).
+REAL_ODDS_MIN = 30
+
+
+def real_odds(db):
+    """Your real odds (1.14.4): each round's clear rate with your own picks, the
+    chance of reaching it from R1, and how many rounds that is from. Every round
+    with a result (passed, or lost by a pick card, an end screen or what you
+    typed) counts, from the first run this book has an end for: before Lens
+    1.14.2 no loss was ever saved, so earlier passes would stand alone. A loss
+    that was never read leaves its round out, so a rate can run a little high
+    (left_out says how many rounds have no result; the board after a cash-out
+    was never played and is not one). A rate needs REAL_ODDS_MIN rounds, and a
+    round's reach every rate before it. On Dec 19 (1.14.4 replay) this matched
+    the audited rates within 1 point on R1-R5. Display only."""
+    since = db.execute("SELECT MIN(started) FROM runs WHERE outcome IN ('lost', 'cashed')").fetchone()[0]
+    counts, left = {}, 0
+    if since is not None:
+        for r in db.execute("""SELECT rr.round, rr.outcome, runs.outcome run_outcome, runs.won FROM run_rungs rr
+                               JOIN runs ON runs.id=rr.run WHERE runs.started>=?""", (since,)):
+            if r['outcome'] in ('passed', 'lost'):
+                counts[r['round'], r['outcome']] = counts.get((r['round'], r['outcome']), 0) + 1
+            elif not (r['run_outcome'] == 'cashed' and r['round'] == (r['won'] or 0) + 1):
+                left += 1
+    rounds, reach = [], 1.0
+    for n in range(1, 9):
+        passed, lost = counts.get((n, 'passed'), 0), counts.get((n, 'lost'), 0)
+        games = passed + lost
+        rate = passed / games if games >= REAL_ODDS_MIN else None
+        rounds.append(dict(round=n, passed=passed, lost=lost, games=games, rate=rate, reach=reach))
+        reach = reach * rate if reach is not None and rate is not None else None
+    return dict(rounds=rounds, all8=reach, since=since, left_out=left, minimum=REAL_ODDS_MIN)
+
+
 def whole(rate):
     """A rate as the badge shows it: a whole percent, halves rounded up."""
     return int(rate * 100 + 0.5 + 1e-9)
@@ -1050,6 +1085,8 @@ def handle(command, path=None):
             return stats(db)
         if op == 'players':
             return player_log(db)
+        if op == 'rounds':
+            return real_odds(db)
         write = dict(sight=sight, record=record, link=link, doubt=doubt, screen=screen, ended=ended, odds=odds).get(op)
         if not write:
             raise BookError('Unknown command.')
