@@ -427,6 +427,13 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
                   let line=body["line"] as? Double,
                   let cards=Self.liveCards(body["cards"]), let board=Self.liveCards(body["board"]) else {return}
             overlay?.showSolved(cards,of:board,round:round,line:line)
+        case "flashCard":
+            // 1.14.3: a card clicked in the live panel blinks its badge on the
+            // game. Only while this frame's marks are on screen.
+            guard liveStatus != nil, presentation.exposed,
+                  let value=body["card"] as? [String:Any],
+                  let card=Self.liveCards([value])?.first else {return}
+            overlay?.flash(card)
         case "pin":
             pinned = body["value"] as? Bool == true
             window.level = pinned ? .floating : .normal

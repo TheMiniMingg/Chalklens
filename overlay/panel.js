@@ -40,7 +40,7 @@ function realisticRate(value,w){
 // H, the raw match rate, moves to the line below. Board order, Games and History still use H.
 const typicalTitle='Typical this round: the matched rate adjusted for this round. The hints can differ from ours by a band, '+
   'and the game seems to pick its cards near a target for each round. Provisional. The badge and the star use this number, '+
-  'ties broken by the raw match rate (H). The order still follows H.';
+  'ties broken by the raw match rate (H). The live list is sorted best first by the same rule.';
 function headline(value,n){
   return n>=Ladder.leastMatches&&Ladder.probability(value)?Realistic.whole(value)+'%':null;
 }
@@ -472,7 +472,7 @@ function how() {
     (bridge?'<h3>Capture one board</h3><p>Use Capture area or press Control + Shift + Command + 4, drag around the cards and line, then click Paste. Open saved images with ⌘O. Scroll and repeat for the same round. Choose New board before the next round.</p><p>Live overlay follows the shared Chalkboard window. Scroll and pause to collect cards. Each frame needs a line and complete cards. A missing or doubtful average is marked Check PPG. On captured boards, Check PPG withholds Est from the list and comparison until a suitable card PPG is supplied. The printed PPG only checks that the right card was read. H, W and Est do not use it. Live uses regular-season games of 5+ minutes. The sample filter applies only in review. An unreadable round limits the list to this frame. Reset between boards if the line and round repeat. It never clicks, selects players or records video.</p>'+
       '<h3>The live panel</h3><p>Cards are listed best first, in the order of the ★: Typical in whole percent, then H, then the card read first. The ★ card is the largest, ◆ cards come next, and every other card takes one line, with a bar drawn to the scale of its Typical. Cards that cannot be ranked (fewer than 5 matched games, Check hints, Rescan) come last. Board order lists the cards as they were read instead.</p>'+
       '<p>Above the cards, the strip says what the chosen mode needs to go on, draws the best pick against that need, and shows the cash-out tip when it fires. On R1 it shows the chance that the two top cards both clear. Until all ten cards are read it says what it is waiting for.</p>'+
-      '<p>The switches add to the base view and are remembered: Needs (both modes against the best pick, and the needs for every round), Stats (era, PPG, hints, raw match rate, games, W and points SD under each card), My picks (how often you picked each player in this era and how those picks did, from the ladder book, Lens 1.14.2 on) and Board order. Est compares the experimental estimate and moves the ★ to it, as before, so it starts off with every overlay. Text size is under ⋯, or press ⌘+, ⌘− and ⌘0. No switch changes a number, a badge or the ★.</p>':'')+
+      '<p>The switches add to the base view and are remembered: Needs (both modes against the best pick, and the needs for every round), Stats (era, PPG, hints, raw match rate, games, W and points SD under each card), My picks (how often you picked each player in this era and how those picks did, from the ladder book, Lens 1.14.2 on) and Who (the teams he played for in this era, his minutes a game and his points a game season by season, from the card’s own games; also on hover). Under ⋯, Board order lists the cards in the game’s order and Compact list puts the ★ and ◆ cards on one line too. Click a card, or press Enter on it, and its badge blinks on the game. Est compares the experimental estimate and moves the ★ to it, as before, so it starts off with every overlay. Text size is under ⋯, or press ⌘+, ⌘− and ⌘0. No switch changes a number, a badge or the ★.</p>':'')+
     '<h3>Board history</h3><p>Choose History to revisit earlier rounds and player evaluations without changing the board. Local saving keeps committed boards and changed live lists on this device, including matched rows. Turn it off or delete a local snapshot in History. Examples are excluded. A saved time does not establish pre-reveal timing. Archived card reports keep their original values separate from any reconstruction. Choose Show calculation and inputs for the math. Show games and scores can expose the target and later games.</p>'+
     '<h3>Matched rate</h3><p>Count games strictly over the line and divide by all games matching the player, era, pace, opponent defense and minutes. Ties stay in the denominator. Regular-season games of 5+ minutes are included by default, the same games the cards average. Overall ignores the three hints. Orange flags fewer than 10 matches or all or no clears. A dash means no rate. The median counts each rated card once, including zero clears. Unrated cards are excluded and sorted last. Omit one season at a time to see how much the sample changes. These ranges measure sensitivity only. Choose Est in Sort to display the experimental comparison.</p>'+
     '<h3>Weighted rate · W</h3><p>The pace and defense figures behind the cards differ a little from ours, so a game close to a cutoff may have printed the other hint. W counts every game in the card’s minutes band by how likely it is to have printed both hints. “23.5 g” says how many full matches those weights are worth. Under 10 is orange. W never sets the star or the order.</p>'+
@@ -1183,22 +1183,50 @@ function liveRow(i,mark,close,compare,rates){
   const value=typical||(n?historical({n,over,rate},count):esc(reason||'Check card'));
   // The bar under a one-line card is its Typical, drawn to scale. Only to read faster.
   const bar=typical&&!mark?'<i class="mini" style="--v:'+parseInt(typical,10)+'%"></i>':'';
+  const who=whoText(c);
   const stats=view.stats?'<small class="meta">'+C.eraLabel(c.era)+' · '+ppg+' · <span class="hints">'+hints+'</span></small>'+
     (n?'<small class="statLine">'+(typical?esc(rawLine({n,over,rate},false))+' · ':'')+(n>=Ladder.leastMatches&&!few?over+'/'+n:'')+'</small>':'')+
     (weighted&&!typical?realisticRate(chance,weighted):'')+weightedRate(weighted)+liveSD(c,liveCards[i]):'';
-  return '<div class="liveRow"'+rankAttr(mark)+' data-slot="'+i+'" title="'+esc(c.name+' · '+C.eraLabel(c.era)+' · '+[c.pace,c.defense,c.minutes].join('/'))+'">'+
+  return '<div class="liveRow"'+rankAttr(mark)+' data-slot="'+i+'"'+(current?' tabindex="0"':'')+' title="'+esc(c.name+' · '+C.eraLabel(c.era)+' · '+[c.pace,c.defense,c.minutes].join('/')+(who?'\n'+who:'')+(current?'\nClick to find it on the game':''))+'">'+
     '<div class="who"><b class="name">'+marker(mark)+esc(c.name)+(window.Book?.tag(c,'live')||'')+
     (rescanning(liveID(c))?'<span class="rescanTag">rescanning</span>':'')+(noPPG&&!view.stats?'<span class="ppgTag">'+esc(ppg)+'</span>':'')+'</b>'+
-    (current?cushionNote(cu,liveLine,mark,close):'')+stats+(view.mine?mineLine(c):'')+'</div>'+bar+
+    (current?cushionNote(cu,liveLine,mark,close):'')+(view.who&&who?'<small class="whoLine">'+esc(who)+'</small>':'')+stats+(view.mine?mineLine(c):'')+'</div>'+bar+
     '<div class="odds '+(n<10||few||extreme({n,over})?'gold':'teal')+'"><b'+(typical?' class="typical" title="'+esc(typicalTitle)+'"':'')+'>'+value+'</b>'+
     (n&&compare?'<small class="experimental '+(small?'gold':'est')+'">Est '+pct(rates.Est)+'</small>':'')+'</div></div>';
+}
+// Who is he (1.14.3): for a player you never watched, where and how he played
+// in this era, from the card's own regular-season games of 5+ minutes (the
+// games the card averages). The teams with the most games and their seasons,
+// minutes a game, and points a game season by season. Facts, not advice.
+function whoText(c){
+  const p=c?.pid?playerOf(c):null,s=p?.id===c.pid&&p.era===c.era?playerStats(p):null;
+  const games=s?.all.games.filter(C.counted);
+  if(!games?.length)return '';
+  const teams=new Map(),seasons=new Map();
+  for(const g of games){
+    const t=teams.get(g.team)||{n:0,ends:new Set()};
+    t.n++;t.ends.add(g.end);teams.set(g.team,t);
+    const y=seasons.get(g.end)||{n:0,points:0};y.n++;y.points+=g.points;seasons.set(g.end,y);
+  }
+  // Seasons by their end year: 2010 is 2009-10. A team left and rejoined
+  // shows both stretches, such as PHI 2005–07 & 2009–10.
+  const spans=t=>{
+    const ends=[...t.ends].sort((a,b)=>a-b),runs=[];
+    for(const e of ends){const last=runs.at(-1);if(last&&e===last[1]+1)last[1]=e;else runs.push([e,e]);}
+    return runs.map(([a,b])=>(a-1)+'–'+String(b).slice(2)).join(' & ');
+  };
+  const most=[...teams].sort((a,b)=>b[1].n-a[1].n||a[0].localeCompare(b[0])).slice(0,3);
+  const top=most.sort((a,b)=>Math.min(...a[1].ends)-Math.min(...b[1].ends)||a[0].localeCompare(b[0])).map(([team,t])=>team+' '+spans(t));
+  const minutes=Math.round(games.reduce((sum,g)=>sum+g.secs,0)/games.length/60);
+  const ppg=[...seasons].sort((a,b)=>a[0]-b[0]).map(([,y])=>Math.round(y.points/y.n));
+  return top.join(', ')+(teams.size>3?' +'+(teams.size-3)+' more':'')+' · '+minutes+' min · PPG by season '+ppg.join(' · ');
 }
 // What the live list shows beyond the essentials (1.14.3). Each extra opens in
 // place and stays as it was left. Est is not among them: it moves the star, so
 // it still starts off with every overlay.
-const viewKey='chalk.lens.view',view={needs:false,stats:false,mine:false,order:false};
+const viewKey='chalk.lens.view',view={needs:false,stats:false,mine:false,who:false,order:false,compact:false};
 try{const saved=JSON.parse(window.localStorage.getItem(viewKey)||'{}');for(const k in view)view[k]=saved?.[k]===true;}catch{}
-const viewButtons={needs:'viewNeeds',stats:'viewStats',mine:'viewMine',order:'viewOrder'};
+const viewButtons={needs:'viewNeeds',stats:'viewStats',mine:'viewMine',who:'viewWho',order:'viewOrder',compact:'viewCompact'};
 function showView(){
   for(const [k,id] of Object.entries(viewButtons)){
     $(id).setAttribute('aria-pressed',String(view[k]));
@@ -1240,6 +1268,22 @@ function mineLine(c){
   const title=picks.error||'Your picks of '+c.name+' ('+C.eraLabel(c.era)+') saved by the ladder book since Lens 1.14.2, any hints. Display only.';
   return '<small class="mine" title="'+esc(title)+'">'+esc(text)+'</small>';
 }
+// Click a live card (or Enter on it) and its badge blinks on the game, so the
+// eye finds it there (1.14.3). Only a card read on this frame; Lens checks
+// again that its marks are on screen. Display only: nothing else changes.
+function findOnGame(row){
+  const i=+row?.dataset.slot,c=liveCards[i]?.card;
+  if(paused||!c||!recent.has(liveID(c)))return;
+  bridge?.postMessage({action:'flashCard',card:{name:c.name,pace:c.pace,defense:c.defense,minutes:c.minutes,era:c.era,pid:c.pid??null,ppg:c.ppg??null}});
+  row.classList.remove('found');void row.offsetWidth;row.classList.add('found');
+}
+$('liveRows').addEventListener?.('click',e=>{
+  if(e.target.closest('button,a,input,select,summary,details'))return;
+  findOnGame(e.target.closest('.liveRow'));
+});
+$('liveRows').addEventListener?.('keydown',e=>{
+  if((e.key==='Enter'||e.key===' ')&&e.target.classList?.contains('liveRow')){e.preventDefault();findOnGame(e.target);}
+});
 // The ⋯ menu: review, payouts, text size and How it works.
 function showMenu(open){
   $('liveMenu').hidden=!open;

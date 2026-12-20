@@ -418,7 +418,8 @@ test('the list asks for a scroll until all ten cards are read, then says saved',
     scroll(p,list.slice(i,i+2),i,{top:i===0});await pump(p);
     assert.equal(p.el('liveBook').hidden,false);
     assert.ok(p.live().includes((i+2)+' of 10 cards read · scroll down to save this board'),p.live());
-    assert.match(title(p),new RegExp('^'+(i+2)+' / 10.*R1 · scroll down to save this board'));
+    assert.match(title(p),new RegExp('^'+(i+2)+' / 10.* · scroll down to save this board'));
+    assert.equal(p.el('liveMove').textContent,'R1'); // the round has its own pill (1.14.3)
   }
   assert.equal(stats(p).rungs,0);
   scroll(p,list.slice(8),8);
@@ -828,7 +829,7 @@ test('a round left in doubt keeps its other reading and can be re-recorded later
   p.el('liveRerecord1').onclick();await pump(p);
   assert.doesNotMatch(p.live(),/differs from what you recorded|SOLVED/);
   assert.match(p.live(),/Seen|New board/);
-  assert.equal(p.el('liveTitle').textContent.includes('R3'),true); // the board on screen is still R3
+  assert.equal(p.el('liveMove').textContent,'R3'); // the board on screen is still R3 (its pill, 1.14.3)
   assert.deepEqual([stats(p).runs,python(p.file,{op:'lookup',board:wrong}).known],[1,false]);
   // The picks moved, and nothing says that they cleared.
   const entry=()=>r1Now(p).history.filter(h=>h.picks.length).map(h=>[h.picks,h.outcome]);

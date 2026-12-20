@@ -185,7 +185,9 @@ test('a one-match card keeps its rate and flag but never gets the star, on the b
   const live=panel(true);
   live.window.overlayStatus('Connected');
   live.window.liveFrame(rows,2,false,{picks:[1]},0);
-  const [a,b]=live.el('liveRows').innerHTML.split('class="liveRow"').slice(1);
+  // 1.14.3: best first, so the starred card heads the list and the unranked one follows.
+  const [b,a]=live.el('liveRows').innerHTML.split('class="liveRow"').slice(1);
+  assert.match(b,/Iguodala/);
   assert.match(a,/Stoudemire/);assert.match(a,/1 \/ 1/);assert.match(a,/gold/);
   assert.doesNotMatch(a,/data-rank|★|◆/);
   assert.match(b,/data-rank="top"/);assert.match(b,/★/);

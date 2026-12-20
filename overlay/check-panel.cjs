@@ -8,7 +8,8 @@ function panel(granted,storage){
   const elements={}, messages=[], classes=new Set(), listeners={}, style={};
   const getElementById=id=>elements[id]??={
     textContent:'',innerHTML:'',value:'',lastChild:{},disabled:false,
-    classList:{remove(){},toggle(){}},add(){},setAttribute(){},querySelectorAll(){return [];}
+    classList:{remove(){},toggle(){}},add(){},setAttribute(){},querySelectorAll(){return [];},
+    on:{},addEventListener(type,f){this.on[type]=f;}
   };
   getElementById('sample').value='rs';
   getElementById('sheet').showModal=()=>{};
@@ -922,4 +923,81 @@ test('the ⋯ menu and the switches: no frame needed, Escape closes it, Stop clo
   assert.match(q.html(),/Pts SD/);
   q.el('viewStats').onclick();
   assert.doesNotMatch(q.html(),/Pts SD|class="meta"/);
+});
+
+// 1.14.3: click a live card and its badge blinks on the game (the overlay
+// finds the card itself and checks its marks are on screen).
+test('click a live card to find it on the game: one message, nothing else changes',()=>{
+  const p=offered(2,15.5);times(3,()=>p.show());
+  const before=p.html();
+  const row=slot=>{const r={dataset:{slot:String(slot)},offsetWidth:0,added:[],
+    classList:{remove(){},add:c=>r.added.push(c),contains:c=>c==='liveRow'}};return r;};
+  const click=(r,inButton=false)=>p.el('liveRows').on.click({target:{closest:sel=>sel.startsWith('button')?(inButton?{}:null):r}});
+  p.messages.length=0;
+  const four=row(4);click(four);
+  assert.deepEqual(p.messages.map(m=>m.action),['flashCard']);
+  const c=p.rows[4].card;
+  assert.deepEqual(JSON.parse(JSON.stringify(p.messages[0].card)),{name:c.name,pace:c.pace,defense:c.defense,minutes:c.minutes,era:c.era,pid:c.pid,ppg:c.ppg});
+  assert.deepEqual([...four.added],['found']);
+  click(row(4),true);
+  assert.equal(p.messages.length,1,'a button inside the card is not a find');
+  click(null);click(row(12));
+  assert.equal(p.messages.length,1,'outside a card, or no such card');
+  const two=row(2);
+  p.el('liveRows').on.keydown({key:'Enter',preventDefault(){},target:two});
+  assert.equal(p.messages.at(-1).card.name,p.rows[2].card.name);
+  assert.equal(p.html(),before,'the list itself does not change');
+  assert.match(before,/data-slot="4" tabindex="0" title="[^"]+ · click to find it on the game"/);
+  p.window.invalidateLive(p.run('liveGeneration')+1);
+  click(row(4));
+  assert.equal(p.messages.filter(m=>m.action==='flashCard').length,2,'a paused list finds nothing');
+});
+
+test('Compact list: under ⋯, the ★ and ◆ cards keep their marks and numbers, remembered',()=>{
+  const storage=memory(),p=offered(5,25.5,3,storage);times(3,()=>p.show());
+  const before=p.html();
+  p.el('viewCompact').onclick();
+  assert.equal(p.run('view').compact,true);
+  assert.equal(JSON.parse(storage.getItem('chalk.lens.view')).compact,true);
+  assert.equal(p.html(),before,'only the CSS changes: same rows, marks and numbers');
+  const q=offered(5,25.5,3,storage);
+  assert.equal(q.run('view').compact,true,'remembered on the next launch');
+  q.el('viewCompact').onclick();
+  assert.equal(JSON.parse(storage.getItem('chalk.lens.view')).compact,false);
+});
+
+// 1.14.3: Who is he. Teams, minutes and points by season in this era, from the
+// card's own regular-season games of 5+ minutes. Off by default, also on hover.
+test('Who: teams, minutes and PPG by season from the card’s own games, remembered',()=>{
+  const storage=memory(),p=offered(5,25.5,3,storage);
+  p.el('eraPoints').textContent=JSON.stringify(require('../build/era-points.json')); // as packaged
+  times(3,()=>p.show());
+  assert.doesNotMatch(p.html(),/class="whoLine"/);
+  const {roster}=Chalk.prepare(require('../build/overlay-data.json'));
+  const expected=c=>{
+    const player=roster.find(r=>r.id===c.pid&&r.era===c.era);
+    const games=player.games.filter(g=>g.phase==='RS'&&g.secs>=300);
+    const by=new Map();for(const g of games)by.set(g.end,[...(by.get(g.end)||[]),g.points]);
+    const ppg=[...by].sort((a,b)=>a[0]-b[0]).map(([,v])=>Math.round(v.reduce((s,x)=>s+x,0)/v.length));
+    return {minutes:Math.round(games.reduce((s,g)=>s+g.secs,0)/games.length/60),ppg,teams:new Set(games.map(g=>g.team))};
+  };
+  // On hover without the switch.
+  for(const r of p.rows){
+    const e=expected(r.card),title=p.html().match(new RegExp('data-slot="'+p.rows.indexOf(r)+'"[^>]*title="([^"]*)"'))[1];
+    assert.match(title,new RegExp(' · '+e.minutes+' min · PPG by season '+e.ppg.join(' · ')+'\n'),r.card.name);
+  }
+  p.el('viewWho').onclick();
+  assert.equal(JSON.parse(storage.getItem('chalk.lens.view')).who,true);
+  const lines=[...p.html().matchAll(/data-slot="(\d)"[\s\S]*?<small class="whoLine">([^<]+)<\/small>/g)].map(([a,slot,text])=>[a,slot,text.replace(/&amp;/g,"&")]);
+  assert.equal(lines.length,10);
+  for(const [,slot,text] of lines){
+    const e=expected(p.rows[+slot].card);
+    const [teams,minutes,ppg]=text.split(' · ').reduce((a,part,i)=>i<2?[...a,part]:[a[0],a[1],(a[2]?a[2]+' · ':'')+part],[]);
+    assert.equal(minutes,e.minutes+' min');
+    assert.equal(ppg,'PPG by season '+e.ppg.join(' · '));
+    for(const t of teams.replace(/ \+\d+ more$/,'').split(', '))assert.ok(e.teams.has(t.slice(0,3)),t);
+    assert.match(teams,/^[A-Z]{3} \d{4}–\d{2}( & \d{4}–\d{2})*(, [A-Z]{3} \d{4}–\d{2}( & \d{4}–\d{2})*){0,2}( \+\d+ more)?$/);
+  }
+  // A player who left and came back shows both stretches (Allen Iverson, PHI).
+  assert.match(p.html(),/Allen Iverson[\s\S]*?PHI 2005–07 &amp; 2009–10/);
 });

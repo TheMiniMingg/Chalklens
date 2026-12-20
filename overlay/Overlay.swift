@@ -271,6 +271,30 @@ final class BadgeView: NSView {
         if board.round==round,shows(board) {solved=board.answer} else {confirmed=nil}
     }
     func forgetSolved() {confirmed=nil;solved=[]}
+    // 1.14.3: a card clicked in the panel blinks a white ring around its badge
+    // three times, so the eye finds it on the game. Display only: no mark,
+    // outline or badge changes, and a card not on screen shows nothing.
+    private var flashing:String?
+    private var flashStep=0
+    private var flashTimer:Timer?
+    private static func flashKey(_ card:LiveCard) -> String {(card.pid.map {String($0)} ?? card.name)+"/\(card.era)"}
+    func flash(_ card:LiveCard) {
+        flashTimer?.invalidate()
+        flashing=Self.flashKey(card)
+        flashStep=0
+        needsDisplay=true
+        let tick=Timer(timeInterval:0.22,repeats:true){[weak self] _ in
+            Task { @MainActor in self?.flashTick() }
+        }
+        flashTimer=tick
+        RunLoop.main.add(tick,forMode:.common)
+    }
+    private func flashTick() {
+        guard flashing != nil else {return}
+        flashStep+=1
+        if flashStep>=6 {flashTimer?.invalidate();flashTimer=nil;flashing=nil}
+        needsDisplay=true
+    }
     var hint:String? { didSet {needsDisplay=true} }
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
@@ -303,6 +327,13 @@ final class BadgeView: NSView {
             bubble.lineWidth=line
             bubble.stroke()
             layout.draw(in:rect)
+            if let flashing, flashStep%2==0, Self.flashKey(mark.card)==flashing {
+                let around=rect.insetBy(dx:-4,dy:-4), radius=min(12,around.height/2)
+                let ring=NSBezierPath(roundedRect:around,xRadius:radius,yRadius:radius)
+                NSColor.white.setStroke()
+                ring.lineWidth=3
+                ring.stroke()
+            }
         }
     }
     // Beside the years, inside the gap from the name to the first hint row. On
@@ -1103,6 +1134,7 @@ final class Overlay {
     }
     func keepSolved(round:Int) {if !stopped {view.keepSolved(round:round)}}
     func forgetSolved() {view.forgetSolved()}
+    func flash(_ card:LiveCard) {if !stopped {view.flash(card)}}
 
     func resetBoard() {
         board=LiveBoard()

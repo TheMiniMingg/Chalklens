@@ -36,9 +36,11 @@ Switches add to the base view and are remembered between launches:
 - **Stats**: era, PPG, hints, raw match rate, over/n, W, Pts SD, games and years under each card, as in 1.14.2.
 - **Est**: the experimental estimate, as before. It moves the ★ to Est and starts off with every overlay.
 - **My picks**: how often you picked each player in this era and how those picks did, such as **You: picked 3 · 2 cleared · 1 missed**, from the ladder book (picks saved from Lens 1.14.2 on). Lens asks the book once when the switch is turned on, when the overlay starts and a few seconds after each run ends, never on every frame.
-- **Board order**: the cards in the game's order instead of best first.
+- **Who**: for a player you don't know, the teams he played for in this era (a team he left and rejoined shows both stretches, such as **PHI 2005–07 & 2009–10**), his minutes a game and his points a game season by season, from the card's own regular-season games of 5+ minutes. The same line shows when you hover over a card. Facts only: it changes no number and is not advice.
 
-**⋯** holds Stop & review cards, the payout schedule, text size and How it works. Text size runs from 85% to 135% and is remembered; ⌘+ and ⌘− change it and ⌘0 resets it, in the live panel and on the board. Colors match the game window: the ★ is yellow and the ◆ teal, like the outlines.
+**⋯** holds Stop & review cards, the payout schedule, text size, **Board order** (the cards in the game's order instead of best first), **Compact list** (the ★ and ◆ cards on one line too, for small windows; both remembered) and How it works.
+
+**Click a card** in the live panel, or press Enter on it, and its badge blinks a white ring three times on the game window, so you can find it there. It works for a card read on this frame whose badge is on screen, and changes nothing else. Text size runs from 85% to 135% and is remembered; ⌘+ and ⌘− change it and ⌘0 resets it, in the live panel and on the board. Colors match the game window: the ★ is yellow and the ◆ teal, like the outlines.
 
 ## Era points
 

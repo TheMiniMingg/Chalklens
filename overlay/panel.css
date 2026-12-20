@@ -743,3 +743,21 @@ button.menuItem:hover:not(:disabled){background:var(--soft)}
 #liveList:not(.v-stats) :is(.legendLine,#liveCoverage,.liveCaption){display:none}
 /* Text size also scales the Board view's cards and History. */
 main #rows,#pastRows{zoom:var(--text)}
+
+/* Compact list (1.14.3, under ⋯): the ★ and ◆ cards keep their color band and
+   marker but take one line like the rest, for small windows. */
+#liveList.v-compact .liveRow[data-rank]{padding-block:3px;margin-bottom:1px}
+#liveList.v-compact .liveRow[data-rank] .name{font-size:13.5px;line-height:16px}
+#liveList.v-compact .liveRow[data-rank] .rank{font-size:inherit}
+#liveList.v-compact .liveRow[data-rank] .odds>b{font-size:15px;line-height:16px;letter-spacing:0}
+#liveList.v-compact .liveRow .cushion{font-size:10.5px;line-height:13px}
+.liveMenu .toggle[aria-pressed=true]::after{content:'✓';margin-left:auto;padding-left:12px;color:var(--accent)}
+/* Click a card to find it on the game: the row answers with a short flash. */
+.liveRow[tabindex]{cursor:pointer}
+.liveRow[tabindex]:hover{background:#1a2226}
+.liveRow[data-rank=top][tabindex]:hover{background:#33331c}
+.liveRow[data-rank=near][tabindex]:hover{background:#1c393e}
+.liveRow:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.liveRow.found{animation:found .9s ease-out}
+@keyframes found{0%,40%{box-shadow:inset 0 0 0 2px #fff}100%{box-shadow:inset 0 0 0 2px transparent}}
+.liveRow small.whoLine{color:#c9d3d5;white-space:normal}

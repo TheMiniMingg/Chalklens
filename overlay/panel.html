@@ -33,9 +33,9 @@
       <button class="chip" id="viewStats" aria-pressed="false" title="Era, PPG, hints, raw match rate, games, W and points SD under each card">Stats</button>
       <label class="chip" id="liveEstLabel" title="Est is experimental. On live round 2-4 picks it ran about 10 points above results."><input type="checkbox" id="liveEst"> Est <span id="estCount"></span></label>
       <button class="chip" id="viewMine" aria-pressed="false" title="How often you picked each player in this era, and how those picks did (ladder book, from Lens 1.14.2 on)">My picks</button>
-      <button class="chip" id="viewOrder" aria-pressed="false" title="List the cards in the order they were read instead of best first">Board order</button>
+      <button class="chip" id="viewWho" aria-pressed="false" title="Who is he: teams, minutes and points by season in this era, from the card's own games">Who</button>
       <span class="flex"></span>
-      <button class="chip more" id="liveMore" aria-expanded="false" aria-controls="liveMenu" aria-label="More: review, payouts, text size, how it works">⋯</button>
+      <button class="chip more" id="liveMore" aria-expanded="false" aria-controls="liveMenu" aria-label="More: review, payouts, text size, board order, compact list, how it works">⋯</button>
     </div>
     <div class="liveMenu" id="liveMenu" role="menu" hidden>
       <button id="reviewLive" class="menuItem" role="menuitem">Stop &amp; review cards</button>
@@ -43,6 +43,8 @@
       <div class="menuItem textSize" role="group" aria-label="Text size">Text size
         <button id="textSmaller" aria-label="Smaller text (⌘−)" title="Smaller (⌘−)">A−</button><span id="textSize">100%</span><button id="textBigger" aria-label="Bigger text (⌘+)" title="Bigger (⌘+)">A+</button>
       </div>
+      <button id="viewOrder" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="List the cards in the order the game shows them instead of best first">Board order</button>
+      <button id="viewCompact" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="The ★ and ◆ cards on one line like the rest, for small windows">Compact list</button>
       <button id="liveHow" class="menuItem" role="menuitem">How it works</button>
     </div>
     <div id="liveBody">
