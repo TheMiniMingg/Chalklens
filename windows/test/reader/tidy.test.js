@@ -84,3 +84,21 @@ test('no boxes, odd boxes', () => {
   const odd = [null, { t: 5 }, { t: 'Next payout' }, { t: 'Next payout', x: 0.7, y: 0.25, w: 0.2, h: 0.02 }];
   assert.equal(tidy(odd).length, 4);
 });
+
+// PC reader audit 2, M2: in small mirror windows RapidOCR reads the hint label
+// "Opp Def" as "OppDef"; the model's \bdef\b misses it and the card loses all
+// three hints (no badge). Also "Line tobeat", "SKIP TO 4THQUARTER", Greek chi.
+test('small-window words: "OppDef", "Line tobeat", "4THQUARTER" get their space back; Greek chi reads as X', () => {
+  const at = (t) => ({ t, x: 0.1, y: 0.6, w: 0.15, h: 0.02 });
+  assert.equal(tidy([at('OppDef')])[0].t, 'Opp Def');
+  assert.equal(tidy([at('Line tobeat')])[0].t, 'Line to beat');
+  assert.equal(tidy([at('SKIP TO 4THQUARTER')])[0].t, 'SKIP TO 4TH QUARTER');
+  assert.equal(tidy([at('2Χ')])[0].t, '2X');
+  assert.equal(tidy([at('CASH OUT1.25χ')])[0].t, 'CASH OUT 1.25X');
+  for (const s of ['OppDefense', 'Opp Def Elite', 'Χ2', 'Def']) assert.equal(tidy([at(s)])[0].t, s);
+  // The real R2 board with every "Opp Def" read as "OppDef": hints come back.
+  const small = r2.map((b) => (b.t === 'Opp Def' ? { ...b, t: 'OppDef' } : b));
+  assert.ok(small.some((b) => b.t === 'OppDef'));
+  assert.deepEqual(text(tidy(small)).filter((t) => /opp/i.test(t)), ['Opp Def', 'Opp Def']);
+  assert.equal(rules.hint(tidy(small)), rules.hint(tidy(r2)));
+});

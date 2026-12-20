@@ -64,3 +64,17 @@ test('real board: the payout schedule checks out in the live loop and in Open bo
   assert.equal(ctx.changed, false, 'Open board: Ladder.context');
   assert.equal(Ladder.pickIssue(1, Ladder.mergePicks([], rules.terms(read))), '', 'live: picks merged over frames');
 });
+
+// PC reader audit 2, M2: a small mirror window reads "OppDef"; tidy restores
+// the label, so the engine still finds every card's hints and rates.
+test('real board read as "OppDef" (small window): same marks after tidy', { skip }, async () => {
+  const small = boxes.map(b => (b.t === 'Opp Def' ? { ...b, t: 'OppDef' } : b));
+  assert.ok(small.some(b => b.t === 'OppDef'), 'fixture has Opp Def labels');
+  const engine = engines.create({ worker: false });
+  await engine.ready;
+  const full = await engine.score(tidy(boxes), 1);
+  const raw = await engine.score(small, 1);
+  const fixed = await engine.score(tidy(small), 1);
+  assert.ok(raw.marks.length < full.marks.length, 'without tidy the cards lose their hints');
+  assert.deepEqual(fixed.marks, full.marks);
+});
