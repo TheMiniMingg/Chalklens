@@ -68,10 +68,12 @@ function scene(state, { drawHints = false } = {}) {
     tip,
     spot: tip && state.spot ? state.spot : null,
     flash: state.flash || null,
+    // Rects of Lens windows over the phone screen, in overlay CSS px: cleared.
+    cuts: Array.isArray(state.cuts) ? state.cuts : [],
   };
 }
 
-const empty = () => ({ badges: [], hint: null, tip: null, spot: null, flash: null });
+const empty = () => ({ badges: [], hint: null, tip: null, spot: null, flash: null, cuts: [] });
 // Something to draw: badges, or a hint with none (Overlay.position).
 const showsAnything = s => s.badges.length > 0 || !!s.hint;
 

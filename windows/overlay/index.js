@@ -20,6 +20,9 @@ const { tipSpotOf } = require('./tipspot');
 const V = require('../shared/contracts');
 
 const fin = v => typeof v === 'number' && Number.isFinite(v);
+// Re-applied bounds per placement before giving up; 1 DIP of rounding is fine.
+const MAX_FIXES = 5;
+const near = (a, b) => ['x', 'y', 'width', 'height'].every(k => fin(a[k]) && Math.abs(a[k] - b[k]) <= 1);
 
 // A window handle as a string key: numbers, bigints, '0x..' strings and
 // Electron's getNativeWindowHandle() buffers all compare.
@@ -89,6 +92,14 @@ function electronHost() {
     hide() { if (alive()) win.hide(); },
     raise() { if (alive() && win.isVisible()) win.moveTop(); },
     visible: () => alive() && win.isVisible(),
+    // Where the window really is: Windows can resize it behind our back
+    // (WM_DPICHANGED on a monitor with another scale, display changes).
+    getBounds: () => (alive() ? win.getBounds() : null),
+    // Lens's own windows that are above the mirror (in front, or pinned on
+    // top), in DIPs: the badges must not be drawn over them.
+    covers: () => BrowserWindow.getAllWindows()
+      .filter(w => w !== win && !w.isDestroyed() && w.isVisible() && !w.isMinimized() && (w.isFocused() || w.isAlwaysOnTop()))
+      .map(w => ({ ...w.getBounds(), hwnd: w.getNativeWindowHandle() })),
     onDrawn(f) { listeners.drawn.push(f); },
     onPresented(f) { listeners.presented.push(f); },
     // Lens's own windows: the panel may be in front without hiding the badges.
@@ -114,10 +125,10 @@ function create({ native, ownWindows = null, host, drawHints = false, interval =
     return win;
   };
   let target = null;               // {hwnd, key, content, frameSize}
-  let state = { marks: [], best: null, emphasize: true, hint: null, tip: null, spot: null, flash: null };
+  let state = { marks: [], best: null, emphasize: true, hint: null, tip: null, spot: null, flash: null, cuts: [] };
   let seq = 0, sentSeq = 0, drawnSeq = 0, presentedSeq = 0, blankSeq = 0;
   let flashes = 0, timer = null, hiding = null, pushQueued = false, stopped = false;
-  let status = { state: 'idle', visible: false }, bounds = null, lastForeground = null, lastPlaced = null;
+  let status = { state: 'idle', visible: false }, bounds = null, lastForeground = null, lastPlaced = null, fixes = 0;
 
   function wire(h) {
     h.onDrawn((n, placed) => { if (n > drawnSeq) { drawnSeq = n; lastPlaced = placed || null; } });
@@ -184,6 +195,31 @@ function create({ native, ownWindows = null, host, drawHints = false, interval =
     } catch { return false; }
   }
 
+  // Lens windows above the mirror, as rects of the overlay (CSS px, whole
+  // pixels outward): the renderer clears them, so badges and the tip never
+  // sit on the panel. The Mac hides its badges while Lens is in front; here
+  // they stay up (the panel's click blinks a badge) except under Lens windows.
+  function cutsOver(b, h) {
+    let list = [];
+    try { list = h.covers ? h.covers() || [] : []; } catch { list = []; }
+    const out = [];
+    for (const r of list) {
+      if (!r || ![r.x, r.y, r.width, r.height].every(fin)) continue;
+      if (r.hwnd !== undefined && handleKey(r.hwnd) === target.key) continue; // the mirror itself (a test stand-in)
+      const x0 = Math.max(b.x, r.x), y0 = Math.max(b.y, r.y);
+      const x1 = Math.min(b.x + b.width, r.x + r.width), y1 = Math.min(b.y + b.height, r.y + r.height);
+      if (x1 <= x0 || y1 <= y0) continue;
+      const x = Math.floor(x0 - b.x), y = Math.floor(y0 - b.y);
+      out.push({ x, y, w: Math.ceil(x1 - b.x) - x, h: Math.ceil(y1 - b.y) - y });
+    }
+    return out;
+  }
+  function setCuts(cuts) {
+    if (JSON.stringify(cuts) === JSON.stringify(state.cuts || [])) return;
+    state = { ...state, cuts };
+    push();
+  }
+
   // The 10+ Hz check (Overlay.position): place the window on the phone screen,
   // and show it only while the mirror window is there and in front.
   function tick() {
@@ -207,13 +243,22 @@ function create({ native, ownWindows = null, host, drawHints = false, interval =
     const h = getHost();
     if (b && (!bounds || b.x !== bounds.x || b.y !== bounds.y || b.width !== bounds.width || b.height !== bounds.height)) {
       bounds = b;
+      fixes = 0;
       h.setBounds(b);
+    } else if (b && h.getBounds && fixes < MAX_FIXES) {
+      // The system moved or resized the window itself: put it back (a few
+      // tries per placement, so a window that refuses is not hammered).
+      const real = h.getBounds();
+      if (real && !near(real, b)) { fixes++; h.setBounds(b); }
     }
     // A mirror window that is itself always on top would cover the badges
     // when clicked: lift the overlay each time the mirror comes to the front.
+    // Never for Lens's own windows: the overlay stays under nothing of ours
+    // only because the parts they cover are cut out (below).
     const fgKey = handleKey(fg);
-    if (next === 'shown' && fgKey && fgKey !== lastForeground && h.raise) h.raise();
+    if (next === 'shown' && fgKey && fgKey === target.key && fgKey !== lastForeground && h.raise) h.raise();
     lastForeground = fgKey;
+    setCuts(next === 'shown' && b ? cutsOver(b, h) : []);
     tracked = next;
     if (wantShown()) show(); else startHide();
     report({ state: next, visible: next === 'shown' });
@@ -236,6 +281,7 @@ function create({ native, ownWindows = null, host, drawHints = false, interval =
         // Another window: nothing from the last one carries over.
         state = { ...state, marks: [], best: null, hint: null, tip: null, spot: null, flash: null };
         bounds = null;
+        fixes = 0;
         lastForeground = null;
       }
       target = { hwnd, key, content, frameSize };
@@ -256,9 +302,14 @@ function create({ native, ownWindows = null, host, drawHints = false, interval =
         return;
       }
       const tip = state.tip && marks.length && marks.every(m => m.line === state.tip.line) ? state.tip : null;
-      const okBest = best && (best.typical === null || Number.isInteger(best.typical)) && Number.isInteger(best.h) ? best : null;
+      // best is shared/mark.js best(): {typical: integer|null, h: integer}. A
+      // missing typical is no Typical; anything else is reported, not dropped
+      // quietly (without it no card gets the ★ or ◆).
+      const typical = best && best.typical === undefined ? null : best && best.typical;
+      const okBest = best && (typical === null || Number.isInteger(typical)) && Number.isInteger(best.h) ? { typical, h: best.h } : null;
       state = { ...state, marks: marks.slice(), best: okBest, tip, hint: null };
-      if (status.error) report({ state: status.state, visible: status.visible });
+      if (best && !okBest) report({ state: status.state, visible: status.visible, error: 'Ignored best: ' + JSON.stringify(best) });
+      else if (status.error) report({ state: status.state, visible: status.visible });
       push();
     },
     // A changed or blank frame: the badges go at once (Overlay.changed).
@@ -301,7 +352,7 @@ function create({ native, ownWindows = null, host, drawHints = false, interval =
       if (timer) stopEvery(timer);
       timer = null;
       target = null;
-      state = { marks: [], best: null, emphasize: true, hint: null, tip: null, spot: null, flash: null };
+      state = { marks: [], best: null, emphasize: true, hint: null, tip: null, spot: null, flash: null, cuts: [] };
       if (win) { win.hide(); win.destroy(); }
       report({ state: 'stopped', visible: false });
     },
