@@ -616,16 +616,30 @@ dialog:has(#liveCalculation){margin-top:84px;max-height:calc(100dvh - 96px)}
 @media(max-width:400px){.stats.four,#eraDisclosure .stats.four{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .allGames{color:var(--dim)}
 
-/* 1.14.3 live panel: answer first. Everything read from a frame (status, strip,
-   cards) starts below the first 76 points, which Lens covers while a frame
-   clears (Lens.swift invalidateFrame). Above it: Stop/Runs/Hide and the switches. */
-.launching #launcher:has(#liveList:not([hidden])){padding:10px 12px 0}
+/* 1.14.3 live panel: answer first. One fixed top bar (round, status, Runs, ⋯)
+   in the first 36 points; everything that rates a card (strip, cards) starts
+   below it, where Lens covers the panel while a frame clears (Lens.swift
+   invalidateFrame). Stop overlay, Hide controls and Reset are under ⋯. */
+.launching #launcher:has(#liveList:not([hidden])){padding:6px 12px 0}
 #launcher:has(#liveList:not([hidden]))>.top,#launcher:has(#liveList:not([hidden])) #notice{display:none}
-#launcher:has(#liveList:not([hidden])) #liveTools{order:-2;flex:none;margin-top:0;height:27px}
-#launcher:has(#liveList:not([hidden])) #summary{order:-1;flex:none;margin:6px 0 0;min-height:0;font-size:11.5px;line-height:15px;color:var(--warn)}
-#launcher:has(#liveList:not([hidden])) #summary.routine{display:none}
+#launcher:has(#liveList:not([hidden])) #liveTools{display:none}
+#liveList #summary{flex:none;margin:0 2px 3px;min-height:0;font-size:11.5px;line-height:15px;color:var(--warn)}
+#liveList #summary.routine{display:none}
 #liveList:not([hidden]){display:flex;flex-direction:column;flex:1;min-height:0;font-size:12px}
-.liveViews{display:flex;align-items:center;gap:4px;height:26px;margin:8px 0 5px;flex:none;min-width:0}
+.liveTop{display:flex;align-items:center;gap:7px;height:30px;flex:none;min-width:0;font-size:12.5px;color:#c6d5d2}
+.liveTop .roundPill{font-size:13px;padding:3px 7px}
+.liveTop #liveRuns{height:24px;font-size:11.5px;flex:none}
+.liveTop .chip.more{height:24px;width:28px}
+/* The list header: the switches, as text, beside CARDS. */
+.listHead{display:flex;align-items:center;gap:9px;margin:9px 2px 3px;font-size:11px;min-width:0}
+.listHead .caps{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.listHead .toggle{position:relative;padding:2px 0;color:#8fa4a7;font-weight:500;white-space:nowrap;cursor:pointer}
+.listHead .toggle[aria-pressed=true],.listHead .toggle:has(:checked){color:var(--teal);font-weight:650;box-shadow:inset 0 -2px var(--teal)}
+.listHead .toggle:hover{color:var(--fg)}
+.listHead .toggle input{position:absolute;opacity:0;pointer-events:none;margin:0}
+.listHead .toggle:has(:focus-visible),.listHead .toggle:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+#liveBody .estNote{margin:0 2px 3px;font-size:10.5px;color:var(--warn)}
+#liveBody .estNote[hidden]{display:none}
 .chip{position:relative;height:22px;padding:0 6px;font-size:11px;font-weight:550;color:var(--teal);border:1px solid var(--border);border-radius:6px;display:inline-flex;align-items:center;gap:3px;white-space:nowrap;cursor:pointer;flex:none}
 .chip[aria-pressed=true],.chip:has(:checked){background:#1c302e;border-color:#2e5049;color:var(--fg)}
 .chip:has(:focus-visible){outline:2px solid var(--teal);outline-offset:1px}
@@ -633,7 +647,7 @@ dialog:has(#liveCalculation){margin-top:84px;max-height:calc(100dvh - 96px)}
 .chip #estCount{display:none;color:var(--dim);font-weight:400}
 @media(min-width:390px){.chip:has(:checked) #estCount{display:inline}}
 .chip.more{width:26px;padding:0;justify-content:center;font-size:14px;font-weight:700;color:#c6d5d2}
-.liveMenu{position:absolute;right:12px;top:72px;z-index:6;min-width:208px;display:flex;flex-direction:column;padding:5px;background:var(--panel);border:1px solid #384346;border-radius:10px;box-shadow:0 12px 40px #000a}
+.liveMenu{position:absolute;right:12px;top:38px;z-index:6;min-width:208px;display:flex;flex-direction:column;padding:5px;background:var(--panel);border:1px solid #384346;border-radius:10px;box-shadow:0 12px 40px #000a}
 .menuItem{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:30px;padding:0 9px;border-radius:7px;font-size:12.5px;color:var(--fg);text-align:left}
 button.menuItem:hover:not(:disabled){background:var(--soft)}
 .menuItem:disabled{color:var(--dim)}
@@ -645,16 +659,16 @@ button.menuItem:hover:not(:disabled){background:var(--soft)}
 /* The part that scrolls, and the part a text size scales. */
 #liveBody{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;zoom:var(--text);padding-bottom:6px}
 #liveBody>*{flex:none}
-.liveStatus{display:flex;align-items:center;gap:7px;min-height:22px;font-size:11.5px;color:#c6d5d2}
 .roundPill{background:#283837;border-radius:5px;padding:2px 6px;font-size:12px;font-weight:700;color:var(--fg)}
 .roundPill:empty{display:none}
 #liveTitle{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 #liveTitle::before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--warn);margin-right:6px;vertical-align:1px}
 #liveTitle.ok::before{background:var(--accent)}
-#clearLive{font-size:11.5px;padding:2px 0}
+.liveMenu hr{border:0;border-top:1px solid var(--border);margin:4px 2px}
 /* The ladder book: its everyday line ("Board saved · Record") sits at the foot.
    SOLVED, Conflict, Near match and anything to act on move to the top. */
 #liveBook{order:3;margin:6px 0 0;padding:5px 8px;font-size:11.5px;align-items:center}
+#liveBook.quiet{display:none}
 #liveBook:has(.solvedFlag,.gold,.teal,.nearMatch,button:not([id$=Record])){order:0;margin:5px 0 0;padding:7px 9px;font-size:12px;align-items:flex-start}
 #liveBook .flex{min-width:0}
 /* The strip: what the chosen mode needs, the tip, the both-clear chance. */
@@ -668,7 +682,7 @@ button.menuItem:hover:not(:disabled){background:var(--soft)}
 #liveScenario .cashNote small{display:block;font-weight:400;font-size:11px;color:#b3c6c1}
 #liveScenario .cashNote.fired{padding:5px 8px;background:#30281f;border:1px solid #604b32;border-radius:7px;font-weight:450;font-size:11.5px;color:#e9dccb}
 #liveScenario .cashNote.fired b{color:var(--warn);font-size:12.5px}
-#liveScenario .cashNote.fired small{display:inline;margin-left:4px;color:#c9b79e}
+#liveScenario .cashNote.fired small{margin-top:1px;color:#d6c6ae;font-size:11.5px}
 /* One row: what it waits for, or the best pick against the need, and the mode. */
 .stripFoot{display:flex;flex-wrap:wrap;align-items:center;gap:5px 7px;min-height:22px;font-size:11.5px;color:#c6d5d2}
 .stripFoot:not(:has(#liveWait:not([hidden]),#liveBest:not(:empty))):has(#cashTip[hidden]){display:none}
@@ -704,8 +718,10 @@ button.menuItem:hover:not(:disabled){background:var(--soft)}
 .needTable tr.now td{color:var(--fg);font-weight:650;background:#1c302e}
 #liveMath{font-size:11.5px;padding:2px 0}
 /* The cards, best first. */
-#liveRows{order:2;margin-top:6px;font-variant-numeric:tabular-nums}
-#liveRows .closeCall{margin:0 0 4px;padding:3px 8px;font-size:11px;line-height:14px}
+#liveViews,#estNote{order:2}
+#liveRows{order:2;font-variant-numeric:tabular-nums}
+#liveRows .closeCall{margin:0 2px 4px;padding:0;background:none;border:0;font-size:11px;line-height:14px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#liveRows .closeCall b{font-weight:600;color:#c6d5d2}
 .liveRow{display:flex;align-items:center;gap:8px;padding:3px 10px 3px 22px;line-height:16px;border-bottom:1px solid #20282b}
 .liveRow .who{flex:1;min-width:0}
 .liveRow b,.liveRow small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -727,8 +743,8 @@ button.menuItem:hover:not(:disabled){background:var(--soft)}
 .liveRow[data-rank=near] .name{font-size:14.5px;line-height:18px;font-weight:600;color:var(--fg)}
 .liveRow[data-rank=near] .rank{font-size:12px}
 .liveRow[data-rank=near] .odds>b{font-size:19px;line-height:22px;letter-spacing:-.4px}
-.liveRow .cushion{margin-top:1px;font-size:11.5px;line-height:14px;color:#d8dcc0}
-.liveRow .cushion b{color:var(--fg)}
+.liveRow .cushion{margin-top:1px;font-size:11.5px;line-height:14px;color:#aeb9bb}
+.liveRow .cushion b{color:#c9d1d3;font-weight:400} /* context, not a signal */
 .liveRow .meta,.liveRow .statLine{white-space:normal}
 .liveRow .hints{white-space:nowrap}
 .liveRow .pointsSD{margin-top:1px}

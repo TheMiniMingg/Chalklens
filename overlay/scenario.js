@@ -34,7 +34,7 @@ function marker(mark){
     (mark==='top'?'★':'◆')+'</span>';
 }
 // The board's status and the Math sheet. No go-on verdict here: on a round 2+
-// board the need line ("Holding $X · Play safe goes on at N%+") is the only one.
+// board the need line ("Holding $X · Play safe needs N%+") is the only one.
 // stars: the ranking behind ★ and ◆, Typical unless Est is compared.
 function showScenario(live,ranking,items,blocked='',stars=ranking){
   if(sheet.open&&$('comparisonMath')?.dataset?.scope===(live?'live':'board'))sheet.close();
@@ -83,7 +83,7 @@ function explainStep(round,guide,metric,items,live,summary){
   if(guide&&Ladder.board(round)&&round>1){
     const {now,next,threshold}=Ladder.step(round,null,true);
     const need=m=>needPercent(m,round);
-    const say=m=>{const text=(m==='safe'?'Play safe':'Max EV')+' goes on at '+need(m)+'%+';return m===mode?'<b>'+text+'</b>':text;};
+    const say=m=>{const text=(m==='safe'?'Play safe':'Max EV')+' needs '+need(m)+'%+';return m===mode?'<b>'+text+'</b>':text;};
     const offers=items.map(({card,rates})=>{
       const typical=Ladder.probability(rates?.Typical)?Realistic.whole(rates.Typical):null;
       const label=!(rates?.n>=Ladder.leastMatches)?'not ranked':typical==null?'no Typical':
@@ -111,5 +111,5 @@ function explainStep(round,guide,metric,items,live,summary){
     '<h3>Reading the marks</h3><p>★ marks the best Typical in whole percent, ties broken by H, and ◆ every other card within 2 points of it. Without a round, or with another sample, ★ follows H and ◆ is within 5 percentage points. With Compare experimental Est on, both follow Est. Only cards with '+Ladder.leastMatches+' or more matched games are marked. The others keep their rate but get no mark.</p>'+
     '<p>Board order, Games and History use H. Neither H nor Est is validated hidden-draw odds.</p>'+
     '<h3>Check the gross schedule</h3><p>'+Ladder.cash.slice(1).map((c,i)=>'R'+(i+1)+' '+money(c)).join(' · ')+
-    '. One pick after R1. “If guide” assumes this schedule. Choose “Unknown” to turn the need line and the tip off. Reset between boards, even when the line repeats.</p>');
+    '. One pick after R1. “Game guide” assumes this schedule. Choose “Unknown” to turn the need line and the tip off. Reset between boards, even when the line repeats.</p>');
 }

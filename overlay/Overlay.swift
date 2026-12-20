@@ -150,10 +150,13 @@ struct LiveBoard {
 // One line: the rate, or its count when a rate would mislead. A solved card has
 // its tag on the same line. The width between OCR anchors can be much smaller
 // than the width of the card, and the height is the gap between its texts.
+// 1.14.3: the board's best card (the panel's ★) draws a "★" before the value
+// when it fits at that size, like the SOLVED tag, so value() never changes.
 @MainActor
 struct BadgeLayout {
     let text: NSAttributedString
     let tag: NSAttributedString?
+    var star: NSAttributedString? = nil
     let width, height: CGFloat
     static let green=NSColor(srgbRed:0.30,green:0.95,blue:0.45,alpha:1)
     static let dark=NSColor(srgbRed:0.05,green:0.12,blue:0.08,alpha:1)
@@ -172,7 +175,7 @@ struct BadgeLayout {
     }
 
     static func make(_ mark:Mark, space:CGFloat, size:CGFloat, color:NSColor,
-                     room:CGFloat = .infinity, solved:Bool=false) -> BadgeLayout? {
+                     room:CGFloat = .infinity, solved:Bool=false, star:Bool=false) -> BadgeLayout? {
         guard space >= 32 else {return nil}
         func fit(_ value:String,_ ink:NSColor,_ tag:String? = nil) -> BadgeLayout? {
             let tag=tag.map {NSAttributedString(string:$0,attributes:[.foregroundColor:dark,
@@ -186,9 +189,14 @@ struct BadgeLayout {
             for (font,edges) in fonts where font.pointSize==9 || font.capHeight+5<=room {
                 let text=NSAttributedString(string:value,attributes:[.foregroundColor:ink,.font:font])
                 let w=ceil(text.size().width)+extra
+                let height=floor(min(ceil(text.size().height)+3,max(10,room)))
+                // The ★ only at the size the value fits without it: no room, no glyph.
+                let glyph=star ? NSAttributedString(string:"★",attributes:[.foregroundColor:ink,.font:font]) : nil
+                if let glyph,w+ceil(glyph.size().width)+2+edges<=space {
+                    return BadgeLayout(text:text,tag:tag,star:glyph,width:min(space,w+ceil(glyph.size().width)+2+10),height:height)
+                }
                 if w+edges<=space {
-                    return BadgeLayout(text:text,tag:tag,width:min(space,w+10),
-                        height:floor(min(ceil(text.size().height)+3,max(10,room))))
+                    return BadgeLayout(text:text,tag:tag,width:min(space,w+10),height:height)
                 }
             }
             return nil
@@ -208,14 +216,16 @@ struct BadgeLayout {
             line.draw(at:NSPoint(x:x,y:rect.midY+font.capHeight/2-font.ascender))
         }
         let pill=tag.map {ceil($0.size().width)+2} ?? 0, extra=tag==nil ? 0 : pill+2
-        let x=rect.midX-(text.size().width+extra)/2
+        let glyph=star.map {ceil($0.size().width)+2} ?? 0
+        let x=rect.midX-(text.size().width+extra+glyph)/2
         if let tag {
             let h=min(13,rect.height-4)
             BadgeLayout.green.setFill()
             NSBezierPath(roundedRect:NSRect(x:x,y:rect.midY-h/2,width:pill,height:h),xRadius:3,yRadius:3).fill()
             draw(tag,x+1)
         }
-        draw(text,x+extra)
+        if let star {draw(star,x+extra)}
+        draw(text,x+extra+glyph)
     }
 }
 
@@ -226,7 +236,13 @@ final class BadgeView: NSView {
     enum Outline {case top, near}
     // Yellow is the panel's ★ and teal its ◆. With Typical on the board: the
     // best whole Typical (ties by H), and within 2 points of it. Without:
-    // the best H, and within 5.0 points of it.
+    // the best H, and within 5.0 points of it. 1.14.3 (declutter): the ★
+    // badge is filled yellow with near-black text and a "★" when it fits, the
+    // ◆ badge is tinted teal with a 2 pt teal ring, and every other badge has
+    // white text and no ring, so the eye goes straight to the two that matter.
+    static let starFill=NSColor.systemYellow
+    static let nearFill=NSColor(srgbRed:0x17/255.0,green:0x30/255.0,blue:0x34/255.0,alpha:0.98)
+    static let plainFill=NSColor(srgbRed:0.057,green:0.106,blue:0.088,alpha:0.98)
     func outline(_ mark:Mark) -> Outline? {
         guard emphasize,let best,let key=mark.rank else {return nil}
         if key==best {return .top}
@@ -311,21 +327,20 @@ final class BadgeView: NSView {
             }
         }
         for mark in marks {
-            guard let (rect,layout,color)=badge(mark) else {continue}
-            let outline=outline(mark), line=outline==nil ? 0.8 : 2.5
-            // The outline stays inside the badge, clear of the name and the hints.
+            guard let (rect,layout,_)=badge(mark) else {continue}
+            let outline=outline(mark), line:CGFloat=outline == .near ? 2:0
+            // The ring stays inside the badge, clear of the name and the hints.
             let bubble = NSBezierPath(roundedRect:rect.insetBy(dx:line/2,dy:line/2),
                                       xRadius:min(8,rect.height/2),yRadius:min(8,rect.height/2))
+            // SOLVED with no room for its tag turns the whole badge green, ★ or not.
             (isSolved(mark) && layout.tag==nil ? BadgeLayout.green :
-                NSColor(srgbRed:0.057,green:0.106,blue:0.088,alpha:0.98)).setFill()
+                outline == .top ? Self.starFill : outline == .near ? Self.nearFill : Self.plainFill).setFill()
             bubble.fill()
-            switch outline {
-            case .top: NSColor.systemYellow.setStroke()
-            case .near: NSColor.systemTeal.setStroke()
-            case nil: color.withAlphaComponent(0.68).setStroke()
+            if outline == .near {
+                NSColor.systemTeal.setStroke()
+                bubble.lineWidth=line
+                bubble.stroke()
             }
-            bubble.lineWidth=line
-            bubble.stroke()
             layout.draw(in:rect)
             if let flashing, flashStep%2==0, Self.flashKey(mark.card)==flashing {
                 let around=rect.insetBy(dx:-4,dy:-4), radius=min(12,around.height/2)
@@ -340,8 +355,10 @@ final class BadgeView: NSView {
     // the line of the years when the frame does not give that gap.
     func badge(_ mark:Mark) -> (rect:NSRect,layout:BadgeLayout,color:NSColor)? {
         let edge = mark.n>0 && (mark.over==mark.n || mark.over==0)
-        let color = mark.rate == nil ? NSColor.lightGray :
-            (mark.n < 10 || edge ? NSColor.systemOrange : NSColor(srgbRed: 0.75, green: 1, blue: 0.57, alpha: 1))
+        let top = outline(mark) == .top
+        // Near-black on the yellow ★; orange for few games or all/none cleared, as in the panel.
+        let color = mark.rate == nil ? NSColor.lightGray : top ? BadgeLayout.dark :
+            (mark.n < 10 || edge ? NSColor.systemOrange : NSColor.white)
         let space = mark.right*bounds.width - mark.left*bounds.width
         let size = min(18, max(10, mark.height * bounds.height * 1.08))
         var middle=mark.y*bounds.height, room=CGFloat.infinity
@@ -349,7 +366,7 @@ final class BadgeView: NSView {
             middle=(top+bottom)/2*bounds.height
             room=(bottom-top)*bounds.height-2
         }
-        guard let layout=BadgeLayout.make(mark,space:space,size:size,color:color,room:room,solved:isSolved(mark)) else {return nil}
+        guard let layout=BadgeLayout.make(mark,space:space,size:size,color:color,room:room,solved:isSolved(mark),star:top) else {return nil}
         let rect = NSRect(x:mark.right*bounds.width-layout.width,y:(middle-layout.height/2).rounded(),
                           width:layout.width,height:layout.height)
         return bounds.contains(rect) ? (rect,layout,color) : nil

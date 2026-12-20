@@ -128,13 +128,13 @@ import ScreenCaptureKit
         if prompts[mode] != nil {
             if mode=="two" {
             try await wait("Vision recognized two picks, need line blocked on ten offers",
-                "livePicks.includes(2)&&$('liveCash').hidden&&$('liveStep').innerText.includes('Multiple picks')")
+                "livePicks.includes(2)&&$('liveCash').hidden&&$('liveStep').textContent.includes('Multiple picks')")
             } else {
                 try await wait("Ambiguous instruction blocked","livePicks.includes(-1)&&$('liveCash').hidden")
             }
-            print(try await view.evaluateJavaScript("$('liveStep').innerText") ?? "")
+            print(try await view.evaluateJavaScript("$('liveStep').textContent") ?? "")
             try await Task.sleep(for:.milliseconds(1500))
-            try await wait("No go-on line while blocked","$('liveCash').hidden&&!/goes on|Favors/.test($('liveStep').innerText)")
+            try await wait("No go-on line while blocked","$('liveCash').hidden&&!/needs [0-9]+%|Favors/.test($('liveStep').textContent)")
             let image=try await view.takeSnapshot(configuration:nil)
             let rep=NSBitmapImageRep(data:image.tiffRepresentation!)!
             try rep.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"checks/"+mode+".png"))
@@ -148,7 +148,7 @@ import ScreenCaptureKit
         }
         // 1.14.1: no tick and no verdict. A steady read of all ten shows the need
         // line (or the tip) under the Cash-out tip; that is the go-on state now.
-        let confirmed="!paused&&!$('liveCash').hidden&&/goes on at|suggest cashing out/.test($('liveCash').innerText)"
+        let confirmed="!paused&&!$('liveCash').hidden&&/needs [0-9]+%|Cash-out tip/.test($('liveCash').innerText)"
         try await wait("Need line in live controls",confirmed)
         lens.window.makeKeyAndOrderFront(nil)
         try await Task.sleep(for:.milliseconds(350))
@@ -177,7 +177,7 @@ import ScreenCaptureKit
             try live.suspendDelivery(false)
             for _ in 0..<5 {draw(5);try await Task.sleep(for:.milliseconds(120))}
             try await wait("Recovered from placeholder with only two fresh cards",
-                "$('liveCash').hidden&&liveCards.length===2&&$('liveBasis').innerText.includes('2/10')")
+                "$('liveCash').hidden&&liveCards.length===2&&$('liveBasis').textContent.includes('2/10')")
             return
         }
         #endif
@@ -228,7 +228,7 @@ import ScreenCaptureKit
                 try await wait("Picker closed permanently",cleared+"&&mode!=='live'")
                 return
             }
-            try await wait("Returned with only two fresh offers", "liveCards.length===2&&recent.size===2&&$('liveCash').hidden&&$('liveBasis').innerText.includes('2/10')")
+            try await wait("Returned with only two fresh offers", "liveCards.length===2&&recent.size===2&&$('liveCash').hidden&&$('liveBasis').textContent.includes('2/10')")
             for i in 1...4 {
                 draw(i)
                 try await wait("Fresh rescan page \(i)", "liveCards.length===\(2*(i+1))&&(\(i)===4||$('liveCash').hidden)")
@@ -295,7 +295,7 @@ import ScreenCaptureKit
             try live.suspendDelivery(false)
             for _ in 0..<5 {draw(5);try await Task.sleep(for:.milliseconds(100))}
             try await wait("Identical pixels after stall, two cards only",
-                "$('liveCash').hidden&&liveCards.length===2&&$('liveBasis').innerText.includes('2/10')")
+                "$('liveCash').hidden&&liveCards.length===2&&$('liveBasis').textContent.includes('2/10')")
             return
         }
         let before=live.frameCounts
@@ -350,8 +350,8 @@ import ScreenCaptureKit
         try await Task.sleep(for:.milliseconds(500))
         guard !target.occlusionState.contains(.visible),target.isVisible else {throw Failure(message:"not covered")}
         try await changed("covered R2 to R3"){draw(2,round:3)}
-        try await wait("Round change took the need line down","$('liveCash').hidden&&!$('liveStep').innerText.includes('goes on')")
-        try await wait("New round incomplete","liveRound===3&&liveCards.length===2&&$('liveBasis').innerText.includes('2/10')")
+        try await wait("Round change took the need line down","$('liveCash').hidden&&!/needs [0-9]+%/.test($('liveStep').textContent)")
+        try await wait("New round incomplete","liveRound===3&&liveCards.length===2&&$('liveBasis').textContent.includes('2/10')")
         cover.orderOut(nil)
         for i in [1,3,4,5] {
             let n=[1:4,3:6,4:8,5:10][i]!
@@ -365,7 +365,7 @@ import ScreenCaptureKit
         }
         try await wait("R3 need line holding $10",confirmed+"&&/Holding \\$10 · |cashing out at 2x/.test($('liveCash').innerText)")
         try await changed("uncovered R3 to R4"){draw(5,round:4)}
-        try await wait("R4 two only","!paused&&liveRound===4&&liveCards.length===2&&$('liveCash').hidden&&/^(Typical|H) 2\\/10$/.test($('liveBasis').innerText)&&!$('liveStep').textContent")
+        try await wait("R4 two only","!paused&&liveRound===4&&liveCards.length===2&&$('liveCash').hidden&&/^(Typical|H) 2\\/10$/.test($('liveBasis').textContent)&&!$('liveStep').textContent")
         print("ScreenCaptureKit, Vision, scoring, panel, scrolling, need line and new round passed")
     }
 }

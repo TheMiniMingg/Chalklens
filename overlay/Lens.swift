@@ -630,11 +630,12 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
         let key=session
         LiveTrace.active?.note("clear gen=\(generation) visible=\(window.isVisible)")
         if readingCover==nil,window.isVisible {
-            // In Live the fixed, non-scrolling first 76 points hold only
-            // the brand and controls. The summary, ratings and live Math
-            // dialog are constrained below that strip in panel.css.
+            // In Live the fixed, non-scrolling first 36 points hold only the
+            // top bar: the round, the status, Runs and the ⋯ menu (1.14.3).
+            // The strip, the cards and the live Math dialog start below it
+            // in panel.css.
             var area=web.bounds
-            let strip=min(76,area.height)
+            let strip=min(36,area.height)
             area.size.height-=strip
             if web.isFlipped {area.origin.y+=strip}
             let cover=NSView(frame:area)

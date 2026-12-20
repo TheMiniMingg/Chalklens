@@ -1,21 +1,31 @@
 """True playing time for 2000-05 games whose box scores kept whole minutes only.
 
-The input lists seconds rebuilt from NBA.com play-by-play, by game and player,
-for the rows where that changes the Minutes band by a minute or less. Jeff
-Foster's 38:33 on 2004-12-17 is Basketball-Reference's, as the play-by-play
-misses one of his substitutions. Casey Jacobsen's 28:00 on 2005-02-13 is the one
-bigger change, confirmed by his team's total. Nothing stored is rewritten:
-Lens swaps in these seconds when it loads (USE_TRUE_MINUTES_2000_05 in model.cjs).
+LIST holds seconds rebuilt from NBA.com play-by-play, by game and player, for
+the rows where that changes the Minutes band by a minute or less. OVER holds the
+rows rebuilt the same way where the change is bigger. Jeff Foster's 38:33 on
+2004-12-17 is Basketball-Reference's, as the play-by-play misses one of his
+substitutions. Nothing stored is rewritten: Lens swaps in these seconds when it
+loads (USE_TRUE_MINUTES_2000_05 in model.cjs).
 
-A change of more than a minute is not rounding, so those games keep their box
-score. Their rebuilt seconds are in OVER, which nothing but the tests reads.
+1.14.0-1.14.2 kept every OVER row at its box score. The 1.14.1 Minutes audit
+and its independent review found the game uses exact playing time (275 of 275
+revealed games) and Basketball-Reference agreed with the play-by-play on every
+OVER row checked, so 1.14.3 swaps in OVER rows up to MOST (two minutes) too:
+149 more games. Of the two rows beyond that, Richard Hamilton's 40:09 on
+2005-03-03 is confirmed by Basketball-Reference; the other (123 s) is not, so it
+keeps its box score. Zydrunas Ilgauskas on 2004-03-27 is on neither list: his
+play-by-play loses a quarter, and his box score's 44:00 is right.
 """
 from overlay import history
 
 LIST = 'inputs/minutes_overlay_2000_05.txt'
 OVER = 'inputs/minutes_overlay_2000_05_over60.txt'
-MOST = 60  # seconds
-CONFIRMED = ('0020400752', 2418)  # Jacobsen: his team had 5:43 over 240 as stored
+MOST = 120  # seconds (60 until 1.14.2)
+# Bigger changes confirmed by a second source, and the seconds Lens uses for them.
+CONFIRMED = {
+    ('0020400752', 2418): 1680,  # Jacobsen 28:00: his team had 5:43 over 240 as stored
+    ('0020400853', 1888): 2409,  # Hamilton 40:09 (Basketball-Reference; play-by-play 40:10)
+}
 
 
 def supplied(root, name=LIST):
@@ -28,6 +38,21 @@ def supplied(root, name=LIST):
             if (gid, pid) in rows or len(gid) != 10 or not 0 < seconds < 4000:
                 raise ValueError(f'Invalid minutes row {gid}:{player}')
             rows[gid, pid] = seconds
+    return rows
+
+
+def swapped(root, games):
+    """The rows Lens swaps in: all of LIST, and the OVER rows within MOST of the
+    stored seconds or confirmed. An OVER row with no stored game is passed on,
+    so resolve() decides whether that is an error."""
+    rows = supplied(root)
+    for key, seconds in supplied(root, OVER).items():
+        if key in rows:
+            raise ValueError(f'Minutes row {key} is in both lists')
+        if key in CONFIRMED:
+            rows[key] = CONFIRMED[key]
+        elif key not in games or abs(seconds - games[key][1]) <= MOST:
+            rows[key] = seconds
     return rows
 
 
@@ -47,7 +72,7 @@ def resolve(rows, games, complete=True):
                 raise ValueError(f'No stored game for {key}')
             continue
         date, before = games[key]
-        if abs(seconds - before) > MOST and key != CONFIRMED:
+        if abs(seconds - before) > MOST and key not in CONFIRMED:
             raise ValueError(f'Unexpected change of {seconds - before} s for {key}')
         dates = found.setdefault(str(key[1]), {})
         if date in dates:

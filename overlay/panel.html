@@ -26,29 +26,30 @@
     <button class="link" id="preview">Preview</button>
   </div>
   <section id="liveList" hidden>
-    <!-- Controls only above the strip and cards: Lens covers everything
-         below the first 76 points while a frame is cleared. -->
-    <div class="liveViews" id="liveViews" role="group" aria-label="Show more">
-      <button class="chip" id="viewNeeds" aria-pressed="false" title="Both cash-out needs, and the needs for every round">Needs</button>
-      <button class="chip" id="viewStats" aria-pressed="false" title="Era, PPG, hints, raw match rate, games, W and points SD under each card">Stats</button>
-      <label class="chip" id="liveEstLabel" title="Est is experimental. On live round 2-4 picks it ran about 10 points above results."><input type="checkbox" id="liveEst"> Est <span id="estCount"></span></label>
-      <button class="chip" id="viewMine" aria-pressed="false" title="How often you picked each player in this era, and how those picks did (ladder book, from Lens 1.14.2 on)">My picks</button>
-      <button class="chip" id="viewWho" aria-pressed="false" title="Who is he: teams, minutes and points by season in this era, from the card's own games">Who</button>
-      <span class="flex"></span>
-      <button class="chip more" id="liveMore" aria-expanded="false" aria-controls="liveMenu" aria-label="More: review, payouts, text size, board order, compact list, how it works">⋯</button>
+    <!-- The fixed top bar holds the round, the status and controls, nothing
+         that rates a card. Lens covers everything below its first 36 points
+         while a frame is cleared. -->
+    <div class="liveTop" id="liveTop">
+      <b id="liveMove" class="roundPill"></b><span id="liveTitle" class="flex"></span>
+      <button class="chip more" id="liveMore" aria-expanded="false" aria-controls="liveMenu" aria-label="More: stop, hide, reset, record, review, payouts, text size, list options, how it works">⋯</button>
     </div>
     <div class="liveMenu" id="liveMenu" role="menu" hidden>
-      <button id="reviewLive" class="menuItem" role="menuitem">Stop &amp; review cards</button>
-      <label class="menuItem">Payouts <select id="livePlan" aria-label="Gross payout schedule"><option value="guide">If guide</option><option value="other">Unknown</option></select></label>
+      <button id="liveStop" class="menuItem" role="menuitem">Stop overlay</button>
+      <button id="liveHide" class="menuItem" role="menuitem" title="Hide this window. The badges stay on the game.">Hide controls</button>
+      <button id="clearLive" class="menuItem" role="menuitem" title="Start this board again">Reset board</button>
+      <button id="liveRecordMenu" class="menuItem" role="menuitem" title="Log your picks for this board in the ladder book">Record picks…</button>
+      <hr>
+      <button id="reviewLive" class="menuItem" role="menuitem">Review cards (stops live)</button>
+      <label class="menuItem">Payouts <select id="livePlan" aria-label="Gross payout schedule"><option value="guide">Game guide</option><option value="other">Unknown</option></select></label>
       <div class="menuItem textSize" role="group" aria-label="Text size">Text size
-        <button id="textSmaller" aria-label="Smaller text (⌘−)" title="Smaller (⌘−)">A−</button><span id="textSize">100%</span><button id="textBigger" aria-label="Bigger text (⌘+)" title="Bigger (⌘+)">A+</button>
+        <button id="textSmaller" aria-label="Smaller text (⌘−)" title="Smaller (⌘−)">A−</button><span id="textSize">110%</span><button id="textBigger" aria-label="Bigger text (⌘+)" title="Bigger (⌘+)">A+</button>
       </div>
       <button id="viewOrder" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="List the cards in the order the game shows them instead of best first">Board order</button>
       <button id="viewCompact" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="The ★ and ◆ cards on one line like the rest, for small windows">Compact list</button>
+      <hr>
       <button id="liveHow" class="menuItem" role="menuitem">How it works</button>
     </div>
     <div id="liveBody">
-      <div class="liveStatus"><b id="liveMove" class="roundPill"></b><span id="liveTitle" class="flex"></span><button class="link" id="clearLive" title="Start this board again">Reset</button></div>
       <div id="liveBook" class="bookBanner" role="status" hidden></div>
       <section class="scenario" id="liveScenario" hidden>
         <div class="scenarioText" role="status"><b id="liveStep"></b><span id="liveBasis"></span><span id="liveCondition"></span></div>
@@ -63,6 +64,15 @@
         </div>
         <div id="liveNeeds" class="needs" hidden><div id="needsBody"></div><button class="link" id="liveMath" aria-label="Cash or continue math and limitations">Math and limits</button></div>
       </section>
+      <div class="listHead" id="liveViews" role="group" aria-label="Show more under each card">
+        <span class="caps">Cards</span><span class="flex"></span>
+        <button class="toggle" id="viewNeeds" aria-pressed="false" title="Both cash-out needs, and the needs for every round">Needs</button>
+        <button class="toggle" id="viewStats" aria-pressed="false" title="Era, PPG, hints, raw match rate, games, W and points SD under each card">Stats</button>
+        <label class="toggle" id="liveEstLabel" title="Est is experimental and ranks the cards by itself. On live round 2-4 picks it ran about 10 points above results."><input type="checkbox" id="liveEst">Est<span id="estCount" hidden></span></label>
+        <button class="toggle" id="viewMine" aria-pressed="false" title="How often you picked each player in this era, and how those picks did (ladder book, from Lens 1.14.2 on)">My picks</button>
+        <button class="toggle" id="viewWho" aria-pressed="false" title="Who is he: teams, minutes and points by season in this era, from the card’s own games">Who</button>
+      </div>
+      <p id="estNote" class="estNote" hidden>Ranked by Est (experimental) · game outlines off</p>
       <div id="liveRows"></div>
       <p class="legendLine"><span id="liveKey"></span></p>
       <p id="liveCoverage" class="coverage" hidden></p>
@@ -147,7 +157,7 @@
     <div id="boardBook" class="bookBanner" role="status" hidden></div>
     <section class="scenario" id="scenario" hidden>
       <div class="guideLine"><select id="offerRound" aria-label="Banked rung to offered board"><option value="">Rung?</option></select>
-        <select id="plan" aria-label="Gross payout schedule"><option value="guide">If guide</option><option value="other">Unknown</option></select>
+        <select id="plan" aria-label="Gross payout schedule"><option value="guide">Game guide</option><option value="other">Unknown</option></select>
         <span id="rankKey"></span><button class="info" id="ladderMath" aria-label="Cash or continue math and limitations">Math</button>
       </div>
       <div class="scenarioText" role="status"><b id="step"></b><span id="basis"></span><span id="condition"></span></div>

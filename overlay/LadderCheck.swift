@@ -50,7 +50,7 @@ import WebKit
                 if(el.clientWidth)check(el.scrollWidth<=el.clientWidth+1,'overflow '+id);
               }
               check(document.body.scrollWidth<=innerWidth,'horizontal overflow');
-              return [innerWidth,innerHeight,$('scroller').clientHeight,$('step').innerText,$('liveStep').innerText];
+              return [innerWidth,innerHeight,$('scroller').clientHeight,$('step').innerText,$('liveStep').textContent];
             })()
             """)
             print(result ?? "no result")
@@ -76,8 +76,8 @@ import WebKit
         try await js(#"""
           // The need line is the only go-on line. No verdict and no tick anywhere.
           window.noVerdict=id=>!/(Favors|Break-even ·|Assessed only|top (H|Est|Typical) |Suppose p)/.test($(id).textContent);
-          window.needLine=id=>/^Holding \$[0-9.]+ · (Play safe|Max EV) goes on at \d+%\+$/.test($(id).textContent);
-          window.liveGo=()=>!$('liveCash').hidden&&/goes on at|suggest cashing out/.test($('liveCash').innerText);
+          window.needLine=id=>/^Holding \$[0-9.]+ · (Play safe|Max EV) needs [0-9]+%\+$/.test($(id).textContent);
+          window.liveGo=()=>!$('liveCash').hidden&&/needs [0-9]+%|Cash-out tip/.test($('liveCash').innerText);
           check(!$('confirmOffers')&&!$('confirmLive')&&!$('confirmOffersLabel')&&!$('confirmLiveLabel'),'no tick in the page');
           const raw=boards[3].cards.map(c=>c.name+' '+c.era+'-'+(c.era+5)+' '+c.pace+' '+c.defense+' '+c.minutes).join('\n');
           window.tryTerms=text=>window.lensResult({text:'Round 2 CASH OUT 1.25X Next payout 2X '+text+'\nLine 15.5\n'+raw});
@@ -89,7 +89,7 @@ import WebKit
             check(cards.length===10,'ten offers '+phrase);
             check(needLine('step')===allowed,'need line '+phrase+': '+$('step').textContent);
             check(noVerdict('step'),'no verdict '+phrase);
-            if(allowed)check($('step').textContent==='Holding $6.25 · Play safe goes on at 61%+',$('step').textContent);
+            if(allowed)check($('step').textContent==='Holding $6.25 · Play safe needs 61%+',$('step').textContent);
             else check(/no comparison/.test($('step').textContent),'blocked '+phrase);
           }
           click('reset');tryTerms('Make 2 picks');tryTerms('Select a player');
@@ -125,7 +125,7 @@ import WebKit
         try await js("""
           click('ladderMath');
           const math=$('stepEquation')?.innerText||'';
-          check(math.includes('Play safe goes on at 61%+')&&math.includes('Max EV goes on at 47%+')&&
+          check(math.includes('Play safe needs 61%+')&&math.includes('Max EV needs 47%+')&&
             math.includes('One step only: $6.25 ÷ $10 = 62.5%. This ignores later rounds.')&&
             $('sheet').innerText.includes('Al Harrington')&&$('sheet').innerText.includes('Paul Pierce')&&
             /Typical [0-9]+% · (below need|at or above need)/.test(math)&&
@@ -148,12 +148,12 @@ import WebKit
           check(!needLine('step')&&$('step').innerText.includes('no comparison'),'example blocked');
           showBoard(boards[3]);change('offerRound','2');
           check(needLine('step')&&noVerdict('step')&&!$('basis').innerText,'complete 10/10');
-          check($('step').innerText==='Holding $6.25 · Play safe goes on at 61%+','R2 Play safe');
+          check($('step').innerText==='Holding $6.25 · Play safe needs 61%+','R2 Play safe');
           click('tipEV');
-          check($('step').innerText==='Holding $6.25 · Max EV goes on at 47%+','R2 Max EV');
+          check($('step').innerText==='Holding $6.25 · Max EV needs 47%+','R2 Max EV');
           click('tipSafe');
           change('offerRound','3');
-          check($('step').innerText==='Holding $10 · Play safe goes on at 62%+','R3 Play safe');
+          check($('step').innerText==='Holding $10 · Play safe needs 62%+','R3 Play safe');
           click('plus');check(!needLine('step')&&noVerdict('step'),'a line change asks for the rung again');
           showBoard(boards[3]);change('offerRound','2');
           change('sample','six');check(noVerdict('step')&&$('rankKey').textContent.includes('Best H'),'six-minute sample');
@@ -208,7 +208,7 @@ import WebKit
             return {card,line:22.5,...r.exact,estimate:r.assessment.rate};
           });
           window.liveFrame(fakeRows,2,false,\(json));
-          check(!$('liveStep').innerText&&$('liveBasis').innerText==='Typical 1/10'&&
+          check(!$('liveStep').textContent&&$('liveBasis').textContent==='Typical 1/10'&&
             $('liveCash').hidden&&noVerdict('liveStep'),'1/10 live');
         """)
         try await snapshot("free-live")
@@ -224,18 +224,18 @@ import WebKit
           window.steady=()=>{full();full();full();};
           full();
           // One frame is not a steady read: the need line waits.
-          check(noVerdict('liveStep')&&!$('liveStep').innerText&&$('liveCash').hidden,'one frame of 10 waits');
+          check(noVerdict('liveStep')&&!$('liveStep').textContent&&$('liveCash').hidden,'one frame of 10 waits');
           check(!$('liveRows').innerText.includes('Est'),'no Est on live rows with the switch off');
           steady();
         """#)
         try await until("liveGo()","need line after a steady read")
         try await js(#"""
-          check($('liveCash').innerText==='Holding $6.25 · Play safe goes on at 61%+',$('liveCash').innerText);
-          check(!$('liveStep').innerText&&!$('liveBasis').innerText&&noVerdict('liveStep'),'need line only');
+          check($('liveCash').innerText==='Holding $6.25 · Play safe needs 61%+',$('liveCash').innerText);
+          check(!$('liveStep').textContent&&!$('liveBasis').textContent&&noVerdict('liveStep'),'need line only');
           check($('liveKey').textContent==='★ Best Typical   ◆ ≤2 pts','live key');
           click('liveMath');
           const math=$('stepEquation').innerText;
-          check(math.includes('Holding $6.25. Play safe goes on at 61%+. Max EV goes on at 47%+.')&&
+          check(math.includes('Holding $6.25. Play safe needs 61%+. Max EV needs 47%+.')&&
             math.includes('One step only: $6.25 ÷ $10 = 62.5%. This ignores later rounds.')&&
             math.includes('Typical matched live round 2-4 results')&&
             $('sheet').innerText.includes('Al Harrington')&&$('sheet').innerText.includes('Ben Gordon')&&
@@ -247,11 +247,11 @@ import WebKit
         try await js("""
           const block=label=>check($('liveCash').hidden&&noVerdict('liveStep'),'live gate '+label);
           clearLive();liveFrame(allRows,2,false,{});block('no labels');
-          check($('liveStep').innerText.includes('Pick count missing'),'no labels');
+          check($('liveStep').textContent.includes('Pick count missing'),'no labels');
           liveFrame(allRows,2,false,{picks:[-1]});steady();block('unclear count');
           clearLive();steady();liveFrame(allRows,2,false,{picks:[2]});block('two picks');
           steady();block('sticky');
-          check($('liveStep').innerText.includes('Conflicting'),'sticky contradiction');
+          check($('liveStep').textContent.includes('Conflicting'),'sticky contradiction');
           reviewing=true;overlayEnded();
           check(!needLine('step')&&noVerdict('step')&&$('step').innerText.includes('Conflicting'),'review gate');
           click('reset');click('return');overlayStatus('Connected');
@@ -265,7 +265,7 @@ import WebKit
           liveFrame([],2,false);
           hidden('stale empty capture');check($('liveScenario').hidden,'empty capture');
           liveFrame(fakeRows,2,false);
-          check($('liveBasis').innerText==='Typical 1/10'&&$('liveCash').hidden&&
+          check($('liveBasis').textContent==='Typical 1/10'&&$('liveCash').hidden&&
                 $('liveRows').querySelectorAll('[data-rank]').length===1,'no stale aggregate');
           steady();liveFrame([{...allRows[0],line:23.5}],2,false);
           hidden('line glitch');
@@ -279,14 +279,14 @@ import WebKit
             [...$('liveRows').querySelectorAll('.liveRow')].every(row=>row.innerText.includes('Est ')),'Est only with its switch on');
           const replaceOne=patch=>liveFrame([{...allRows[0],...patch},...allRows.slice(1)],2,false);
           replaceOne({estimate:null});
-          check($('liveBasis').innerText==='Est 9/10'&&noVerdict('liveStep'),'missing Est');
+          check($('liveBasis').textContent==='Est 9/10'&&noVerdict('liveStep'),'missing Est');
           click('liveEst');
           check(!$('liveRows').innerText.includes('Est'),'Est off again');
           replaceOne({n:0,over:0,rate:null,estimate:null,reason:'0 matches'});
-          check($('liveBasis').innerText==='Typical 9/10'&&$('liveRows').querySelector('.liveRow[data-slot="0"]').innerText.includes('0 matches'),'no matched games');
+          check($('liveBasis').textContent==='Typical 9/10'&&$('liveRows').querySelector('.liveRow[data-slot="0"]').innerText.includes('0 matches'),'no matched games');
           for(const bad of [{n:3,over:9},{rate:NaN},{estimate:1.25},{stale:true},{eligible:false},{mismatch:true}]){
             steady();replaceOne(bad);replaceOne(bad);replaceOne(bad);hidden('ineligible '+JSON.stringify(bad));
-            check($('liveBasis').innerText==='Typical 9/10'&&$('liveRows').querySelector('.liveRow[data-slot="0"]').innerText.includes('Invalid'),'bad eligibility');
+            check($('liveBasis').textContent==='Typical 9/10'&&$('liveRows').querySelector('.liveRow[data-slot="0"]').innerText.includes('Invalid'),'bad eligibility');
           }
           steady();clearLive();hidden('reset');
           check($('liveScenario').hidden&&!$('liveRows').innerText,'reset isolation');
@@ -309,8 +309,8 @@ import WebKit
               overlayStatus('Connected · Waiting for line and cards');
               overlayStatus('Connected · Reading Chalkboard…');
               steady();
-              check($('liveCash').hidden&&noVerdict('liveStep')&&/no comparison|unavailable/.test($('liveStep').innerText),
-                'empty restriction '+JSON.stringify(terms)+' '+rows.length+': '+$('liveStep').innerText);
+              check($('liveCash').hidden&&noVerdict('liveStep')&&/no comparison|unavailable/.test($('liveStep').textContent),
+                'empty restriction '+JSON.stringify(terms)+' '+rows.length+': '+$('liveStep').textContent);
             }
           }
           clearLive();full();click('liveMath');
@@ -321,14 +321,14 @@ import WebKit
           full();check(noVerdict('liveStep')&&$('liveCash').hidden,'a fresh generation waits for a steady read');
           clearLive();click('liveEst');feedAnchor(basePPG);
           check($('liveRows').querySelector('.liveRow[data-slot="0"]').innerText.includes('Est '+pct(liveCards[0].estimate))&&
-            !$('liveStep').innerText.includes('Check PPG'),'Est with the PPG');
+            !$('liveStep').textContent.includes('Check PPG'),'Est with the PPG');
         """)
         try await snapshot("anchor-valid")
         try await js("""
           feedAnchor(null);
           check(liveCards[0].card.ppg===basePPG&&!liveCards[0].checkPPG,'one frame without the PPG');
           clearLive();feedAnchor(null);
-          check($('liveStep').innerText.includes('Check PPG')&&$('liveCash').hidden&&
+          check($('liveStep').textContent.includes('Check PPG')&&$('liveCash').hidden&&
             !$('liveRows').querySelector('.liveRow[data-slot="0"]').dataset.rank&&$('liveRows').querySelector('.liveRow[data-slot="0"]').innerText.includes('Est —')&&
             !liveCards[0].card.ppg,'lost PPG');
         """)
@@ -342,14 +342,14 @@ import WebKit
           for(const p of [null,45,basePPG+0.1]){
             // A changed PPG conflicts for a frame. A missing or unsuitable one stays.
             clearLive();if(p===basePPG+0.1)feedAnchor(basePPG);else {feedAnchor(p);feedAnchor(p);}feedAnchor(p);
-            check($('liveStep').innerText.includes('Check PPG')&&$('liveCash').hidden&&noVerdict('liveStep'),'missing or conflicting PPG '+p);
+            check($('liveStep').textContent.includes('Check PPG')&&$('liveCash').hidden&&noVerdict('liveStep'),'missing or conflicting PPG '+p);
             click('liveEst');
             check($('liveRows').querySelector('.liveRow[data-slot="0"]').querySelector('.typical')?.textContent===typical0&&
-              !$('liveStep').innerText.includes('Check PPG')&&$('liveCash').hidden,'Typical keeps its value '+p);
+              !$('liveStep').textContent.includes('Check PPG')&&$('liveCash').hidden,'Typical keeps its value '+p);
             click('liveEst');
           }
           feedAnchor(basePPG);
-          check(!$('liveStep').innerText.includes('Check PPG')&&noVerdict('liveStep'),'PPG restored');
+          check(!$('liveStep').textContent.includes('Check PPG')&&noVerdict('liveStep'),'PPG restored');
           click('liveEst');clearLive();
         """)
         print("Header-only, filtered, retried and stale generations, PPG loss and Typical without the PPG passed")
@@ -360,20 +360,20 @@ import WebKit
           click('liveEst');
           for(const change of bad){
             send({...fakeRows[0],...change});
-            check(!$('liveRows').querySelector('[data-rank]')&&$('liveBasis').innerText==='Est 0/10'&&noVerdict('liveStep')&&
+            check(!$('liveRows').querySelector('[data-rank]')&&$('liveBasis').textContent==='Est 0/10'&&noVerdict('liveStep')&&
               /Invalid|mismatch/.test($('liveRows').innerText),'accepted '+JSON.stringify(change));
           }
           send(fakeRows[0]);
           check($('liveRows').innerText.includes(pct(fakeRows[0].estimate))&&
-            $('liveBasis').innerText==='Est 1/10','restored Est');
+            $('liveBasis').textContent==='Est 1/10','restored Est');
           window.liveFrame([],2,false);
           click('liveEst');check($('liveScenario').hidden,'paused stale score');
           send(fakeRows[0],0);
-          check($('liveStep').innerText.includes('unknown'),'round missing');
+          check($('liveStep').textContent.includes('unknown'),'round missing');
           window.liveFrame(fakeRows,2,false,{now:[1.25],next:[2.5]});
-          check($('liveStep').innerText.includes('unavailable'),'changed gross schedule');
+          check($('liveStep').textContent.includes('unavailable'),'changed gross schedule');
           send(fakeRows[0],3);
-          check(liveRound===3&&$('liveBasis').innerText==='Typical 1/10'&&!$('liveStep').innerText,'different round');
+          check(liveRound===3&&$('liveBasis').textContent==='Typical 1/10'&&!$('liveStep').textContent,'different round');
           window.liveFrame([],3,true);
           check($('liveScenario').hidden&&!$('liveRows').innerText,'result isolation');
           window.overlayEnded();
@@ -390,7 +390,7 @@ import WebKit
         guard lens.web !== view,lens.panelState == .ready,
               try await lens.web.evaluateJavaScript("""
               !$('offerRound').value&&!cards.length&&!liveCards.length&&
-                !/Favors|goes on at/.test($('step').textContent)&&!$('confirmOffers')&&!$('confirmLive')
+                !/Favors|needs [0-9]+%/.test($('step').textContent)&&!$('confirmOffers')&&!$('confirmLive')
               """) as? Bool == true else {throw Failure(message:"stale restart")}
         print("Reload, need line by rung and mode, changed payout, 1/10, 9/10, 10/10 and invalid current offers passed")
         window.orderOut(nil)

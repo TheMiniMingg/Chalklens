@@ -29,6 +29,15 @@ import AppKit
                         precondition(solved || layout.tag==nil)
                         if solved && width>=49 {precondition(["SOLVED","✓"].contains(layout.tag?.string))}
                         if solved && width>=96 {precondition(layout.tag?.string=="SOLVED")}
+                        // 1.14.3: the ★ badge's glyph never changes the value, its size or its
+                        // tag; with no room at that size it is dropped and the fill alone shows it.
+                        let starred=BadgeLayout.make(mark,space:CGFloat(width),size:pt,color:.white,room:room,solved:solved,star:true)!
+                        let starFont=starred.text.attribute(.font,at:0,effectiveRange:nil) as! NSFont
+                        precondition(starred.text.string==word && starFont.pointSize==font.pointSize && starFont.fontName==font.fontName &&
+                                     starred.tag?.string==layout.tag?.string && starred.width<=CGFloat(width) && starred.height==layout.height)
+                        if let glyph=starred.star {precondition(starred.text.size().width+ceil(glyph.size().width)+2+tag<=starred.width-3)}
+                        if width>=90 && pt<=13.25 && !solved {precondition(starred.star != nil,"no room for the star at \(width) pt")}
+                        precondition(layout.star==nil)
                         checks+=1
                     }
                     precondition(BadgeLayout.make(mark,space:31,size:pt,color:.white)==nil)

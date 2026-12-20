@@ -429,6 +429,7 @@ window.Book=(()=>{
     if(slot==='live'&&partial){
       el.hidden=false;
       el.innerHTML='<div class="flex"><b>Ladder book</b> · '+partial.read+' of 10 cards read · '+prompt()+'</div>';
+      el.classList?.toggle('quiet',false);
       return;
     }
     if(slot==='live'&&held&&differs){
@@ -437,6 +438,7 @@ window.Book=(()=>{
       el.innerHTML='<div class="flex"><b class="gold">Ladder book</b> · Differs from the board you recorded<br><small>Check the hints below. If this reading is right, re-record it. Your picks move with it.</small></div>'+
         '<button class="link" id="liveRerecord">Re-record this board</button>';
       $('liveRerecord').onclick=()=>rerecord(d);
+      el.classList?.toggle('quiet',false);
       return;
     }
     const hide=!s||slot==='live'&&held;
@@ -457,6 +459,11 @@ window.Book=(()=>{
       unsettled.map(n=>'<br>R'+n+' re-recorded · <button class="link" id="'+slot+'Confirm'+n+'">Confirm R'+n+' result</button>').join('')+
       '</div><button class="link" id="'+slot+'Record">Record</button>';
     $(slot+'Record').onclick=()=>recordSheet(slot,s);
+    // 1.14.3: a plain new board, saved, with nothing to answer, says nothing in
+    // Live. The pick card logs the picks; Record is also under ⋯.
+    const x=s.reply,v=x&&!x.error?verdict(s):null;
+    el.classList?.toggle('quiet',slot==='live'&&(!x||!!v&&!x.conflicts.length&&!v.solved&&!v.cleared.length&&!v.missed.length&&!v.near&&
+      !x.earlier&&!!x.current&&!noPPG(s)&&!offer&&!open&&!differing.length&&!missing.length&&!unsettled.length&&!(s.run===run?.id&&run.refused)));
     if(offer&&run.offer){$('liveJoin').onclick=join;$('liveSplit').onclick=split;}
     if(open)$('liveLast').onclick=()=>recordSheet(slot,open);
     for(const n of missing)$(slot+'Log'+n).onclick=()=>recordSheet(slot,at(n));

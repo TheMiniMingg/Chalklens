@@ -48,11 +48,12 @@ struct SessionRuns {
     // Lens reads only frames that change, so a still screen is read once.
     // A reading counts when the next one agrees, or when it is still the
     // latest after a quiet second, on leaving the screen, on a break or when
-    // Lens quits. One misread frame between others changes nothing. Vision
-    // can read $0 as $8, and a GAME OVER pays nothing, so a lone paid reading
-    // only counts once a second frame agrees, unless the title says CASHED OUT
-    // or all eight rounds were won. Until then the reading before it (the $0)
-    // is what settles, if it had not counted yet.
+    // Lens quits. One misread frame between others changes nothing. A GAME
+    // OVER pays nothing (1.14.3: an amount read under it is the $0, see paid).
+    // A paid reading with no title read never counts, and a lone $8 only once
+    // a second frame agrees, unless the title says CASHED OUT or all eight
+    // rounds were won. Until then the reading before it (the $0) is what
+    // settles, if it had not counted yet.
     private var latest:(key:[Int],row:Row,doubtful:Bool,payout:Double)?
     private var held:(key:[Int],row:Row,payout:Double)?
     private var counted:[Int]?
@@ -86,9 +87,10 @@ struct SessionRuns {
         // establish a result that was absent on the original board.
         if !offer && boxes.last?["priorTerms"] != nil {return nil}
         if !offer, let end=summary(boxes) {
-            // $0 is a loss in the round after the last one won. Any payout is
-            // the money taken: a cash-out at that rung, or all eight won.
-            if end.payout==0 {
+            // $0, or anything under GAME OVER, is a loss in the round after the
+            // last one won. Any other payout is the money taken: a cash-out at
+            // that rung, or all eight won.
+            if paid(end)==0 {
                 guard end.won<8 else {return nil}
                 return Row(round:end.won+1,basis:.result,outcome:.lost,won:end.won)
             }
@@ -151,7 +153,7 @@ struct SessionRuns {
     // in view. Vision reads the zero as the letter O ("2OF8", "$O"). The
     // balance in the corner and the ladder's rung amounts are other dollar
     // amounts, so each value must sit on its label.
-    static func summary(_ boxes:[[String:Any]]) -> (won:Int,payout:Double,cashedOut:Bool)? {
+    static func summary(_ boxes:[[String:Any]]) -> (won:Int,payout:Double,cashedOut:Bool,gameOver:Bool)? {
         let read=boxes.compactMap { box -> (text:String,rect:CGRect)? in
             guard let raw=box["t"] as? String,let x=number(box["x"]),let y=number(box["y"]),
                   let w=number(box["w"]),let h=number(box["h"]),w>0,h>0 else {return nil}
@@ -162,6 +164,7 @@ struct SessionRuns {
         let titles=read.compactMap { $0.text.wholeMatch(of:#/(game over|cashed ?out)[!. ]*/#)?.1 }
         guard !titles.isEmpty || read.contains(where:{ $0.text.hasPrefix("play again") }) else {return nil}
         let cashedOut=titles.contains { $0.hasPrefix("cashed") }
+        let gameOver = !cashedOut && titles.contains("game over")
         func value<T>(_ label:String,_ parse:(String) -> T?) -> T? {
             let labels=read.filter { $0.text==label }
             guard labels.count==1,let name=labels.first?.rect else {return nil}
@@ -191,7 +194,16 @@ struct SessionRuns {
         guard let won,let payout else {return nil}
         // CASHED OUT over a $0 payout is a misread: no reading.
         if cashedOut && payout==0 {return nil}
-        return (won,payout,cashedOut)
+        return (won,payout,cashedOut,gameOver)
+    }
+
+    // What the end screen paid, for the run. A cash-out is only ever shown
+    // under CASHED OUT (user's screenshot, Dec 19). GAME OVER pays nothing
+    // below 8 of 8, so an amount read under that title is a misread of the $0
+    // and the run is lost, however many frames agree ("$6" twice counted a
+    // cash-out in 1.14.2). The raw reading stays in the end-screen log.
+    static func paid(_ end:(won:Int,payout:Double,cashedOut:Bool,gameOver:Bool)) -> Double {
+        end.gameOver && end.won<8 ? 0:end.payout
     }
 
     private static func number(_ value:Any?) -> CGFloat? {
@@ -218,13 +230,16 @@ struct SessionRuns {
         if let won=event.won {
             let key=[won,event.outcome == .cashed ? 1:0]
             let end=Self.summary(boxes)
-            let paid=end?.payout ?? 0
-            // Under GAME OVER two paid readings agree only on the same amount:
-            // misreads of the $0 differ ("$9", then "$6").
+            let paid=end.map(Self.paid) ?? 0
+            // With the title unread (PLAY AGAIN in view, which only GAME OVER
+            // shows), a paid amount below 8 of 8 never counts, on one frame or
+            // on many: the reading before it does. Under GAME OVER it already
+            // reads as the $0 (see paid). A lone $8 is doubtful anywhere else
+            // but under CASHED OUT: Vision can read $0 as $8.
             let unpaid=end?.cashedOut != true && paid>0 && won<8
-            let agreed=latest?.key==key && (!unpaid || latest?.payout==paid)
+            let agreed=latest?.key==key && !unpaid
             readingsSeen+=1
-            let doubtful = !agreed && end?.cashedOut != true && (paid==8 || paid>0 && won<8)
+            let doubtful = unpaid || !agreed && end?.cashedOut != true && paid==8
             if doubtful {
                 if let prior=latest,!prior.doubtful {held=(prior.key,prior.row,prior.payout)}
             } else {held=nil}

@@ -12,7 +12,8 @@ function panel(saved={},lens=true){
   const elements={},messages=[];
   const el=id=>elements[id]??={
     id,textContent:'',innerHTML:'',disabled:false,checked:false,lastChild:{},value:'',hidden:true,
-    classList:{remove(){},toggle(){}},add(){},setAttribute(k,v){this[k]=v;},
+    classList:{set:new Set(),add(...k){k.forEach(x=>this.set.add(x));},remove(...k){k.forEach(x=>this.set.delete(x));},contains(k){return this.set.has(k);},
+      toggle(k,on=!this.set.has(k)){on?this.set.add(k):this.set.delete(k);return on;}},add(){},setAttribute(k,v){this[k]=v;},
     toggleAttribute(k,v){this[k]=v;},querySelectorAll(){return [];},
     // The record sheet looks up its inputs by attribute, such as [data-pick="2"].
     querySelector(q){return el(id+q);},
@@ -423,10 +424,12 @@ test('the list asks for a scroll until all ten cards are read, then says saved',
   }
   assert.equal(stats(p).rungs,0);
   scroll(p,list.slice(8),8);
-  assert.match(title(p),/10 \/ 10.*saving board$/);
+  // 1.14.3: saving is quiet. The title says only what needs the player.
+  assert.match(title(p),/^10 \/ 10/);assert.doesNotMatch(title(p),/sav/);
   await pump(p);
   assert.match(p.live(),/New board · Board saved · picks not logged<\/small>/);
-  assert.match(title(p),/10 \/ 10.*· board saved$/);
+  assert.equal(p.el('liveBook').classList.contains('quiet'),true);
+  assert.doesNotMatch(title(p),/saved|logged/);
   assert.equal(stats(p).rungs,1);
   // No prompt without a round, and none over a paused or blocked list.
   const q=await connected(panel);
@@ -462,7 +465,7 @@ test('a misread board that was recorded can be replaced, with its picks',async()
   assert.equal(python(p.file,{op:'lookup',board:right}).known,false); // not before the button
   p.el('liveRerecord').onclick();await pump(p);
   assert.match(p.live(),/New board · picks logged/);
-  assert.match(title(p),/· picks logged$/);
+  assert.doesNotMatch(title(p),/differs|logged/);
   const now=()=>python(p.file,{op:'lookup',board:right}).history;
   assert.deepEqual(now().map(h=>[h.picks,h.outcome]),[[[token(cards()[2]),token(cards()[3])],'unknown']]);
   assert.deepEqual([stats(p).runs,stats(p).rungs,python(p.file,{op:'lookup',board:wrong}).known],[1,1,false]);
@@ -571,13 +574,16 @@ test('the banner says saved until Record is used, then picks logged',async()=>{
   const p=await connected(panel);
   scroll(p,cards(),0,{top:true});await pump(p);
   assert.match(p.live(),/Board saved · picks not logged/);
-  assert.match(title(p),/· board saved$/);
+  assert.doesNotMatch(title(p),/saved|logged/);
   assert.doesNotMatch(p.live()+title(p),/recorded/);
+  p.run('menuState()');assert.equal(p.el('liveRecordMenu').textContent,'Record picks…');
   await save(p,'liveRecord',{picks:[2,3]});
   scroll(p,cards(),0);await pump(p);
   assert.match(p.live(),/New board · picks logged/);
-  assert.match(title(p),/· picks logged$/);
+  assert.doesNotMatch(title(p),/logged/);
   assert.doesNotMatch(p.live(),/not logged/);
+  // The ⋯ menu says the picks are in, so a quiet footer still answers "did it log?"
+  p.run('menuState()');assert.equal(p.el('liveRecordMenu').textContent,'Picks logged · edit…');
 });
 const r1={round:1,line:16.5,cards:cards()},r1Now=p=>python(p.file,{op:'lookup',board:r1});
 const picked=(p)=>cards().map((c,i)=>p.el('sheet[data-pick="'+i+'"]').checked?i:-1).filter(i=>i>=0);
@@ -782,7 +788,9 @@ test('Log R1 picks stays until the round has all its picks',async()=>{
   assert.doesNotMatch(p.live(),/Log R1/);
   await save(p,'liveRecord',{picks:[2]});
   assert.match(p.live(),/1 of 2 picks logged/);
-  assert.match(title(p),/1 of 2 picks logged$/);
+  assert.doesNotMatch(title(p),/logged/);
+  assert.equal(p.el('liveBook').classList.contains('quiet'),false); // Log R1 picks still needs the player
+  p.run('menuState()');assert.equal(p.el('liveRecordMenu').textContent,'1 of 2 picks logged · edit…');
   assert.match(p.live(),/Log R1 picks/);
   p.window.liveFrame(rows(cards(50),20.5),2,false);await pump(p);
   assert.match(p.live(),/Log R1 picks/);
@@ -945,9 +953,9 @@ test('the cash-out tip waits for the book and never speaks over a known answer',
   read(p);assert.equal(tip(p),'');
   const before=p.messages.length;await pump(p);
   assert.match(p.live(),/New board/);
-  assert.match(tip(p),/^<b>Play safe: suggest cashing out at 1\.25x\.<\/b> Best pick is about 40% \(typical this round\)\. Holding \$6\.25, Play safe goes on at 61%\+\./);
+  assert.match(tip(p),/^<b>Cash-out tip: take the \$6\.25<\/b><small>Play safe needs 61%\+ · best 40% · 1\.25x<\/small>$/);
   p.el('tipEV').checked=true;p.el('tipEV').onchange();
-  assert.match(tip(p),/^<b>Max EV: .* Holding \$6\.25, Max EV goes on at 47%\+/);
+  assert.match(tip(p),/^<b>Cash-out tip: take the \$6\.25<\/b><small>Max EV needs 47%\+ · best 40%/);
   assert.equal(p.window.localStorage.getItem('chalk.lens.cashtip'),'ev');
   p.el('tipEV').checked=false;p.el('tipSafe').onchange();
   assert.equal(p.window.localStorage.getItem('chalk.lens.cashtip'),'safe');
@@ -1064,7 +1072,8 @@ test('the note names every card whose PPG is still unread until it is read',asyn
   const p=await connected(panel),list=cards(),less=(...at)=>list.map((c,i)=>at.includes(i)?{...c,ppg:null}:c);
   scroll(p,less(2,5,7),0,{top:true});await pump(p);
   assert.match(p.live(),/Board saved · PPG not read for Player 3, Player 6 and Player 8 · scroll back to them slowly · picks not logged/);
-  assert.match(title(p),/· board saved · PPG not read$/);
+  assert.match(title(p),/ · PPG not read$/);assert.doesNotMatch(title(p),/saved/);
+  assert.equal(p.el('liveBook').classList.contains('quiet'),false);
   scroll(p,less(2),0);await pump(p);
   assert.match(p.live(),/Board saved · Player 3's PPG not read · scroll back to it slowly · picks not logged/);
   await save(p,'liveRecord',{picks:[2,3]});
@@ -1261,7 +1270,7 @@ test('the sheet asks for the exact number of picks and rejects contradictions',a
 });
 test('the cash-out tip works with the ladder book off and keeps every other rule',async()=>{
   const tip=p=>p.el('liveCash').hidden?'':p.el('liveCash').innerHTML;
-  const weak=/^<b>Play safe: suggest cashing out at 20x\.<\/b> Best pick is about 40% \(typical this round\)\. Holding \$100, Play safe goes on at 56%\+\./;
+  const weak=/^<b>Cash-out tip: take the \$100<\/b><small>Play safe needs 56%\+ · best 40% · 20x<\/small>$/;
   const start=(lens=true)=>{
     const p=panel({},lens);
     p.run('cashCards=(old=>()=>old()?.map(c=>({...c,n:30,chance:.4}))??null)(cashCards)');
@@ -1290,7 +1299,7 @@ test('the cash-out tip works with the ladder book off and keeps every other rule
   // Asking again on later frames does not make it blink.
   for(let i=0;i<3;i++){read(p,{times:1});assert.match(tip(p),weak);await down(p);assert.match(tip(p),weak);}
   // Max EV wants 40% here, so 40% is no reason to cash: the need line stands instead.
-  p.el('tipEV').checked=true;p.el('tipEV').onchange();assert.equal(tip(p),'Holding $100 · Max EV goes on at 40%+');
+  p.el('tipEV').checked=true;p.el('tipEV').onchange();assert.equal(tip(p),'Holding $100 · Max EV needs 40%+');
   p.el('tipEV').checked=false;p.el('tipSafe').onchange();assert.match(tip(p),weak);
   assert.deepEqual(p.marks.filter(m=>m.cards.length),[]);
   // The other rules still hold: a steady read, ten cards, every PPG and a round after R1.
@@ -1298,7 +1307,7 @@ test('the cash-out tip works with the ladder book off and keeps every other rule
   for(const [why,change] of [['nine cards',{list:cards().slice(0,9)}],['no PPG',{list:cards().map((c,i)=>i===5?{...c,ppg:null}:c)}],['R1',{round:1}]]){
     const q=start();
     for(let i=0;i<3;i++){read(q,change);await down(q);}
-    assert.doesNotMatch(tip(q),/suggest|goes on/,why);
+    assert.doesNotMatch(tip(q),/Cash-out tip|needs/,why);
   }
 
   // On and SOLVED or in conflict: hidden. On and not solved: the same words as with the book off.
@@ -1319,7 +1328,7 @@ test('the cash-out tip works with the ladder book off and keeps every other rule
     read(q,{times:6});await down(q);
     assert.notEqual(q.live(),said);assert.match(q.live(),/unavailable/);assert.equal(tip(q),'');
     // The next board is one it never answered for.
-    read(q,{round:8});await down(q);assert.match(tip(q),/^<b>Play safe: suggest cashing out at 50x/);
+    read(q,{round:8});await down(q);assert.match(tip(q),/^<b>Cash-out tip: take the \$250<\/b>/);
   }
   // One failed call is not a book that is off. Two in a row are, and an answer ends it.
   const b=start();solve(b);
