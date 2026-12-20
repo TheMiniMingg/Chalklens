@@ -684,16 +684,24 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
         endSent=end.serial
         LiveTrace.active?.note("end screen \(end.screen) won=\(end.won) cashed=\(end.cashed) payout=\(end.payout)")
         web.callAsyncJavaScript("window.Book?.ended?.(end)",arguments:["end":["screen":end.screen,"won":end.won,
-            "cashed":end.cashed,"payout":end.payout]],in:nil,in:.page,completionHandler:nil)
+            "cashed":end.cashed,"payout":end.payout,"free":end.free]],in:nil,in:.page,completionHandler:nil)
     }
 
     // What Lens read on a result or end screen, and what the run list did, for the end-screen log.
-    private func logScreen(_ boxes:[[String:Any]]) {
+    // glimpse: read from a frame a newer one replaced (1.14.4, see Overlay.glimpsed).
+    private func logScreen(_ boxes:[[String:Any]],glimpse:Bool=false) {
         guard EndScreenLog.relevant(boxes) else {return}
         let opt={ (v:Int?) -> Any in v.map { $0 as Any } ?? NSNull() }
         var read:[String:Any]=["mode":runs.state.mode.rawValue,"reason":runs.state.reason,"rows":runs.state.rows.count,
                                "unsettled":runs.unsettled,"readings":runs.readingsSeen]
-        if let end=SessionRuns.summary(boxes) {read["summary"]=["won":end.won,"payout":end.payout,"cashedOut":end.cashedOut]}
+        if glimpse {read["glimpse"]=true}
+        if let end=SessionRuns.summary(boxes) {
+            var summary:[String:Any]=["won":end.won,"payout":end.payout,"cashedOut":end.cashedOut]
+            if end.winner {summary["winner"]=true}
+            if end.free {summary["free"]=true}
+            read["summary"]=summary
+        }
+        if let n=GameScreens.cleared(boxes) {read["cleared"]=n}
         if let event=SessionRuns.event(boxes,offer:false) {
             read["event"]=["round":opt(event.round),"basis":event.basis.rawValue,"outcome":event.outcome.rawValue,"won":opt(event.won)]
         }
@@ -722,23 +730,7 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
         frameRound=reset ? 0 : round
         overlay?.keepSolved(round:frameRound)
         let terms=Reader.terms(in:boxes)
-        // The game's Game Over summary ends the ladder book's live run, so the
-        // next game's boards are never joined onto a lost one.
-        let end=SessionRuns.summary(boxes)
-        if end != nil {web.evaluateJavaScript("window.Book?.gameOver?.()")}
-        // The game's own result screens go to the ladder book: the pick card,
-        // See who won and the end screen's ladder. A retried read never does.
-        if boxes.last?["priorTerms"] == nil {
-            for info in [GameScreens.pick(boxes),GameScreens.winners(boxes)].compactMap({ $0 }) {
-                web.callAsyncJavaScript("window.Book?.screen?.(info)",arguments:["info":info],in:nil,in:.page,completionHandler:nil)
-            }
-            if end != nil {
-                let rows=GameScreens.ladder(boxes)
-                if !rows.isEmpty {
-                    web.callAsyncJavaScript("window.Book?.ladder?.(rows)",arguments:["rows":rows],in:nil,in:.page,completionHandler:nil)
-                }
-            }
-        }
+        bookResults(boxes)
         if let trace=LiveTrace.active {
             let counts=Set(terms["picks"] ?? []).sorted().map{String(Int($0))}.joined(separator:",")
             trace.note("publish gen=\(frameGeneration) marked=\(!marks.isEmpty) clock=\(Reader.clock(in:boxes) != nil) picks=[\(counts)] retry=\(boxes.last?["priorTerms"] != nil)")
@@ -747,6 +739,55 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
             arguments:["generation":frameGeneration,"rows":rows,"number":round,"reset":reset,"terms":terms,
                        "top":Reader.top(in:boxes)],
             in:nil,in:.page,completionHandler:nil)
+    }
+
+    // The game's own result screens go to the ladder book: the pick card, See
+    // who won, the ladder on a round cleared and on the end screen. A retried
+    // read never does. The Game Over summary ends the book's live run, so the
+    // next game's boards are never joined onto a lost one.
+    private func bookResults(_ boxes:[[String:Any]]) {
+        let end=SessionRuns.summary(boxes)
+        if end != nil {web.evaluateJavaScript("window.Book?.gameOver?.()")}
+        guard boxes.last?["priorTerms"] == nil else {return}
+        for info in [GameScreens.pick(boxes),GameScreens.winners(boxes)].compactMap({ $0 }) {
+            web.callAsyncJavaScript("window.Book?.screen?.(info)",arguments:["info":info],in:nil,in:.page,completionHandler:nil)
+        }
+        let cleared=end == nil ? GameScreens.cleared(boxes) : nil
+        guard end != nil || cleared != nil else {return}
+        let rows=GameScreens.ladder(boxes)
+        guard !rows.isEmpty else {return}
+        if let round=cleared {
+            web.callAsyncJavaScript("window.Book?.cleared?.(info)",arguments:["info":["round":round,"ladder":rows]],
+                                    in:nil,in:.page,completionHandler:nil)
+        } else {
+            web.callAsyncJavaScript("window.Book?.ladder?.(rows)",arguments:["rows":rows],in:nil,in:.page,completionHandler:nil)
+        }
+    }
+
+    // A frame Overlay accepted (marks, or none on a result screen), or a result
+    // screen glimpsed from a superseded frame. A glimpse changes nothing on
+    // screen: no live cards, no badges, no board for the book.
+    private func take(_ marks:[Mark],_ boxes:[[String:Any]],glimpse:Bool=false) {
+        if glimpse {bookResults(boxes)} else {publish(marks,boxes:boxes)}
+        // Only the live path after Overlay verifies the source, revision
+        // and frame token. Empty marks can still carry a receipt.
+        let revision=runs.state.revision
+        runs.observe(boxes,offer:!glimpse && marks.contains { $0.identity != nil })
+        if runs.state.revision != revision {sendRuns()}
+        sendEnd()
+        logScreen(boxes,glimpse:glimpse)
+        // Lens reads a still screen once. The latest Game Over reading
+        // counts after a second with no new one (not a lone paid reading under GAME OVER).
+        if runs.unsettled {
+            let mark=runs.readingsSeen,key=session
+            DispatchQueue.main.asyncAfter(deadline:.now()+1.2) { [weak self] in
+                guard let self,self.session==key else {return}
+                let revision=self.runs.state.revision
+                self.runs.settle(after:mark)
+                if self.runs.state.revision != revision {self.sendRuns()}
+                self.sendEnd()
+            }
+        }
     }
 
     @available(macOS 15.2, *)
@@ -820,26 +861,11 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
             }
             live.accepted = { [weak self] marks,boxes in
                 guard let self, self.session == key else {return}
-                self.publish(marks,boxes:boxes)
-                // Only the live path after Overlay verifies the source, revision
-                // and frame token. Empty marks can still carry a receipt.
-                let revision=self.runs.state.revision
-                self.runs.observe(boxes,offer:marks.contains { $0.identity != nil })
-                if self.runs.state.revision != revision {self.sendRuns()}
-                self.sendEnd()
-                self.logScreen(boxes)
-                // Lens reads a still screen once. The latest Game Over reading
-                // counts after a second with no new one (not a lone paid reading under GAME OVER).
-                if self.runs.unsettled {
-                    let mark=self.runs.readingsSeen
-                    DispatchQueue.main.asyncAfter(deadline:.now()+1.2) { [weak self] in
-                        guard let self,self.session==key else {return}
-                        let revision=self.runs.state.revision
-                        self.runs.settle(after:mark)
-                        if self.runs.state.revision != revision {self.sendRuns()}
-                        self.sendEnd()
-                    }
-                }
+                self.take(marks,boxes)
+            }
+            live.glimpsed = { [weak self] boxes in
+                guard let self, self.session == key else {return}
+                self.take([],boxes,glimpse:true)
             }
             // A reloaded WebKit document starts at generation zero.
             web.callAsyncJavaScript("window.invalidateLive(generation)",arguments:["generation":frameGeneration],

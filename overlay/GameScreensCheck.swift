@@ -1,6 +1,8 @@
 // The game's own result and end screens, read for the ladder book (1.14.2).
 // Frames from the Dec 15 recordings (Vision boxes, the balance removed) in
-// screen-frames.json, each with what GameScreens must make of it. Then the end
+// screen-frames.json, each with what GameScreens must make of it. 1.14.4 adds
+// frames from the End screens log of Dec 19: free-play cash-outs, the 100X
+// WINNER, ROUND N CLEARED and pick cards whose sentence wraps or is missing. Then the end
 // screen counts that SessionRuns passes on. No NSApplication, Vision or WebKit.
 //   build/game-screens-check overlay/screen-frames.json
 //   build/game-screens-check --dump FOLDER   (one line per frame of a recording's OCR folder)
@@ -13,8 +15,13 @@ import Foundation
         return String(data:data,encoding:.utf8) ?? "null"
     }
     static func read(_ boxes:[[String:Any]]) -> [String:Any] {
-        ["pick":GameScreens.pick(boxes) as Any? ?? NSNull(),"winners":GameScreens.winners(boxes) as Any? ?? NSNull(),
-         "ladder":GameScreens.ladder(boxes)]
+        var summary:Any=NSNull()
+        if let s=SessionRuns.summary(boxes) {
+            summary=["won":s.won,"payout":s.payout,"cashedOut":s.cashedOut,"gameOver":s.gameOver,"winner":s.winner,"free":s.free]
+        }
+        return ["pick":GameScreens.pick(boxes) as Any? ?? NSNull(),"winners":GameScreens.winners(boxes) as Any? ?? NSNull(),
+                "ladder":GameScreens.ladder(boxes),"cleared":GameScreens.cleared(boxes) as Any? ?? NSNull(),
+                "result":GameScreens.result(boxes),"summary":summary]
     }
 
     static func main() throws {
@@ -39,7 +46,8 @@ import Foundation
             let name=frame["frame"] as! String
             let got=read(frame["boxes"] as! [[String:Any]])
             let want=frame["expect"] as! [String:Any]
-            for key in ["pick","winners","ladder"] {
+            // 1.14.4 frames also say what the round-cleared and end-screen readers make of them.
+            for key in ["pick","winners","ladder","cleared","result","summary"] where key != "cleared" && key != "result" && key != "summary" || want[key] != nil {
                 expect(json(got[key])==json(want[key]),"\(name) \(key)\n  got  \(json(got[key]))\n  want \(json(want[key]))")
             }
         }
@@ -118,6 +126,35 @@ import Foundation
         runs.observe(tiles("GAME OVER","10F8","$O"),offer:false)
         runs.observe(tiles("GAME OVER","10F 8","$O"),offer:false)
         expect(runs.lastEnd?.screen==8,"after a reconnect: \(String(describing:runs.lastEnd))")
+
+        // Free play (1.14.4): the payout is the rung's multiplier. A cash-out counts
+        // with it; one that is not the multiplier for the rounds won never does.
+        var free=SessionRuns()
+        let play=["t":"PLAY AGAIN • FREE","x":0.333,"y":0.931,"w":0.334,"h":0.027] as [String:Any]
+        free.observe(board,offer:true)
+        free.observe(tiles("CASHED OUT","10F 8","1.25X")+[play],offer:false)
+        free.settle(after:free.readingsSeen)
+        expect(free.lastEnd==SessionRuns.End(screen:1,won:1,cashed:true,payout:1.25,serial:1,free:true),"free cash-out: \(String(describing:free.lastEnd))")
+        expect(free.state.rows.last?.outcome == .cashed && free.state.rows.last?.won==1,"listed as cashed out at R1")
+        free.observe(board,offer:true)
+        free.observe(tiles("CASHED OUT","20F8","1.25X")+[play],offer:false)
+        free.settle(after:free.readingsSeen)
+        expect(free.lastEnd?.serial==1,"1.25X is not what R2 pays: \(String(describing:free.lastEnd))")
+        expect(SessionRuns.summary(tiles("GAME OVER","20F8","2X")+[play])==nil,"a multiplier under GAME OVER is no reading")
+        // All eight won: "100X WINNER" names it, so it counts without R8 seen here.
+        free.observe(tiles("CASHED OUT","20F8","2X")+[play],offer:false)
+        free.settle(after:free.readingsSeen)
+        expect(free.lastEnd?.won==2 && free.lastEnd?.payout==2,"2X at R2: \(String(describing:free.lastEnd))")
+        free.observe(board,offer:true)
+        free.observe(tiles("","80F 8","100X")+[play],offer:false)
+        free.settle(after:free.readingsSeen)
+        expect(free.lastEnd?.won==2,"8 of 8 with no title and no R8 seen never counts: \(String(describing:free.lastEnd))")
+        free.observe(tiles("100X WINNER","80F 8","100X")+[play],offer:false)
+        free.settle(after:free.readingsSeen)
+        expect(free.lastEnd==SessionRuns.End(screen:3,won:8,cashed:true,payout:100,serial:3,free:true),"100X WINNER: \(String(describing:free.lastEnd))")
+        expect(free.state.rows.last?.outcome == .cashed && free.state.rows.last?.won==8,"listed as all eight won")
+        expect(SessionRuns.summary(tiles("100X WINNER","70F 8","100X")+[play])==nil,"WINNER needs 8 of 8")
+        expect(SessionRuns.summary(tiles("100X WINNER","80F 8","50X")+[play])==nil,"WINNER pays 100X")
 
         // The end-screen log keeps result screens, one line per changed frame, never a board.
         let dir=FileManager.default.temporaryDirectory.appendingPathComponent("end-log-check-\(UUID().uuidString)",isDirectory:true)

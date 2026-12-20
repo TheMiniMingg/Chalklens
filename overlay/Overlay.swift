@@ -621,6 +621,12 @@ final class Overlay {
     #endif
     // Publish only frames that survived the revision/connection checks.
     var accepted: (([Mark], [[String:Any]]) -> Void)?
+    // A result screen read from a frame that a newer one replaced while Vision
+    // read it (1.14.4). The WINNER card, ROUND N CLEARED and the end screens
+    // animate, so every read of them was superseded and dropped: 0 WINNER cards
+    // and 41 of 254 Game Overs read on Dec 19. Their text still tells the run
+    // list and the ladder book what happened. Never a board, badges or a status.
+    var glimpsed: (([[String:Any]]) -> Void)?
     var invalidated:(()->Void)?
     var interrupted:(()->Void)?
     #if STABILITY_CHECK
@@ -1058,9 +1064,15 @@ final class Overlay {
                     self.diagnostic="read \(boxes.count) boxes on frame \(key)"
                     #endif
                     guard !self.stopped,link==self.connection else {continue}
+                    // Superseded: only a result screen's text goes on (see glimpsed).
+                    let glimpse={ [weak self] in
+                        guard let self,self.demo == nil,!self.stopped,link==self.connection,self.targetID != nil,
+                              GameScreens.result(boxes) else {return}
+                        self.glimpsed?(boxes)
+                    }
                     self.demo?.title="Chalk Lens · Calculating…"
                     if let frames=self.frames {
-                        guard token==frames.stamp, key==self.revision else {continue}
+                        guard token==frames.stamp, key==self.revision else {glimpse();continue}
                         // Do not wait for the scoring model or on-demand lookup.
                         // Clock-only ticks can otherwise cancel that very lookup.
                         frames.setClock(boxes,token:token)
@@ -1084,8 +1096,8 @@ final class Overlay {
                         self.watch("Chalkboard stopped sending readable frames. Bring it to the front and reconnect.")
                     }
                     // No overlay or message from superseded recognition.
-                    guard key==self.revision else {continue}
-                    guard self.frames == nil || self.frames?.stamp == token else {continue}
+                    guard key==self.revision else {glimpse();continue}
+                    guard self.frames == nil || self.frames?.stamp == token else {glimpse();continue}
                     self.expireIfSilent()
                     guard key==self.revision else {continue}
                     if self.demo == nil {

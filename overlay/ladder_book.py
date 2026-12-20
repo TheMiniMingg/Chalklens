@@ -46,10 +46,15 @@ SAID = ('entry', 'screen')
 #   screen can count up to a payout, which makes it a cash-out after all.
 # card_results.game_date, detail, time: the hidden game's date (YYYY-MM-DD), its
 #   matchup and box line as JSON, and when Lens read the result (ms).
+# From 1.14.4:
+# runs.free: 1 when the end screen was free play, whose payout is the rung's
+#   multiplier ("2X" is stored as 2, all eight won as 100), not dollars.
 ADDED = (('rungs', 'ordered', 'INTEGER'), ('run_reads', 'ordered', 'INTEGER'), ('run_rungs', 'need', 'INTEGER'),
          ('run_rungs', 'doubt', 'INTEGER'), ('runs', 'won', 'INTEGER'), ('runs', 'payout', 'REAL'),
          ('runs', 'ended', 'INTEGER'), ('run_rungs', 'lost_by', 'TEXT'), ('card_results', 'game_date', 'TEXT'),
-         ('card_results', 'detail', 'TEXT'), ('card_results', 'time', 'INTEGER'))
+         ('card_results', 'detail', 'TEXT'), ('card_results', 'time', 'INTEGER'), ('runs', 'free', 'INTEGER'))
+# What each rung pays in free play, R1 to R8.
+MULTIPLIERS = (1.25, 2, 3.25, 5.5, 10, 20, 50, 100)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS rungs(
@@ -463,8 +468,8 @@ def link(db, raw, now):
     db.execute('DELETE FROM run_reads WHERE run=?', (later,))
     end = rows[later]
     db.execute('UPDATE runs SET updated=?, last_round=MAX(last_round,?), outcome=?, won=COALESCE(?,won), '
-               'payout=COALESCE(?,payout), ended=COALESCE(?,ended) WHERE id=?',
-               (now, end['last_round'], end['outcome'], end['won'], end['payout'], end['ended'], run))
+               'payout=COALESCE(?,payout), free=COALESCE(?,free), ended=COALESCE(?,ended) WHERE id=?',
+               (now, end['last_round'], end['outcome'], end['won'], end['payout'], end['free'], end['ended'], run))
     db.execute('DELETE FROM runs WHERE id=?', (later,))
     for n in sorted(new):
         pass_rung(db, run, n - 1, doubted(raw))
@@ -496,7 +501,10 @@ def sight(db, raw, now):
     if prior and prior['key'] != key:
         db.execute('DELETE FROM run_reads WHERE run=? AND key=?', (run, prior['key']))
         drop_orphan(db, prior['key'])
-    pass_rung(db, run, rnd - 1, doubted(raw))
+    # Every earlier rung of the run: a round whose board Lens never read is
+    # passed too (1.14.4 keeps such a run whole).
+    for n in range(rnd - 1, 0, -1):
+        pass_rung(db, run, n, doubted(raw))
     reply = exactness(db, lookup(db, key, run), key, cards, run, ordered)
     reply['unlogged'] = unlogged(db, run, rnd)
     return reply
@@ -660,15 +668,20 @@ def ended(db, raw, now):
     than it needs, when the logged ones are among them.
 
     The same screen can count up from $0 to the payout: a cash-out then replaces
-    the loss it was first read as. Any other second result is refused."""
+    the loss it was first read as. Any other second result is refused.
+
+    free: free play, where the payout is the multiplier of the last rung won
+    (1.14.4). It must be that rung's multiplier."""
     run = run_id(raw.get('run'))
     row = db.execute('SELECT * FROM runs WHERE id=?', (run,)).fetchone()
     won, outcome, payout = raw.get('won'), raw.get('outcome'), raw.get('payout')
+    free = raw.get('free') is True
     if not row:
         raise BookError('This run is not in the book.')
     if not isinstance(won, int) or isinstance(won, bool) or not 0 <= won <= 8 or outcome not in ('lost', 'cashed') or \
             not isinstance(payout, (int, float)) or isinstance(payout, bool) or not 0 <= payout < 100000 or \
-            (outcome == 'lost') != (payout == 0) or outcome == 'cashed' and won == 0 or outcome == 'lost' and won == 8:
+            (outcome == 'lost') != (payout == 0) or outcome == 'cashed' and won == 0 or outcome == 'lost' and won == 8 or \
+            free and outcome == 'cashed' and payout != MULTIPLIERS[won - 1]:
         raise BookError('Check the end screen.')
     rungs = {r['round']: r for r in db.execute('SELECT * FROM run_rungs WHERE run=? ORDER BY round', (run,))}
     if not rungs or max(rungs) > won + 1:
@@ -715,9 +728,9 @@ def ended(db, raw, now):
     for n in rungs:  # the inference follows what each rung now holds
         r = db.execute('SELECT * FROM run_rungs WHERE run=? AND round=?', (run, n)).fetchone()
         apply_picks(db, run, r['key'], json.loads(r['picks']), r['outcome'], r['need'] or pick_rule(n))
-    db.execute('UPDATE runs SET outcome=?, won=?, payout=?, ended=COALESCE(ended,?), updated=? WHERE id=?',
-               (outcome, won, float(payout), now, now, run))
-    return dict(run=run, outcome=outcome, won=won, payout=float(payout),
+    db.execute('UPDATE runs SET outcome=?, won=?, payout=?, free=?, ended=COALESCE(ended,?), updated=? WHERE id=?',
+               (outcome, won, float(payout), 1 if free and outcome == 'cashed' else None, now, now, run))
+    return dict(run=run, outcome=outcome, won=won, payout=float(payout), free=free and outcome == 'cashed',
                 rungs={n: r['outcome'] for n, r in ((r['round'], r) for r in db.execute(
                     'SELECT round, outcome FROM run_rungs WHERE run=? ORDER BY round', (run,)))})
 
@@ -1072,12 +1085,13 @@ def export(db, out):
 
 def export_runs(db, out):
     """One row per rung of every run, oldest first: the board, the picks, what
-    each pick did, the odds shown for it and how the run ended."""
+    each pick did, the odds shown for it and how the run ended. free_play: 1 when
+    the payout is the free-play multiplier (2 for "2X"), not dollars."""
     w = csv.writer(out)
     w.writerow(['run', 'started', 'round', 'line', 'seen', 'picks', 'pick_results', 'pick_points', 'pick_typical', 'pick_h',
-                'rung', 'run_outcome', 'rounds_won', 'payout', 'cleared_cards', 'missed_cards', 'key'])
+                'rung', 'run_outcome', 'rounds_won', 'payout', 'cleared_cards', 'missed_cards', 'key', 'free_play'])
     stamp = lambda ms: time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(ms / 1000)) if ms else ''
-    for r in db.execute("""SELECT rr.*, g.line, runs.started, runs.outcome run_outcome, runs.won, runs.payout, o.odds
+    for r in db.execute("""SELECT rr.*, g.line, runs.started, runs.outcome run_outcome, runs.won, runs.payout, runs.free, o.odds
                            FROM run_rungs rr JOIN runs ON runs.id=rr.run JOIN rungs g ON g.key=rr.key
                            LEFT JOIN rung_odds o ON o.run=rr.run AND o.round=rr.round AND o.key=rr.key
                            ORDER BY runs.started, rr.round"""):
@@ -1092,7 +1106,8 @@ def export_runs(db, out):
                     of(lambda t: shown.get(t, {}).get('typical')), of(lambda t: shown.get(t, {}).get('h')),
                     r['outcome'], r['run_outcome'], '' if r['won'] is None else r['won'], '' if r['payout'] is None else r['payout'],
                     '; '.join(names.get(t, t) for t, x in results.items() if x['result'] == 'cleared'),
-                    '; '.join(names.get(t, t) for t, x in results.items() if x['result'] == 'missed'), r['key']])
+                    '; '.join(names.get(t, t) for t, x in results.items() if x['result'] == 'missed'), r['key'],
+                    1 if r['free'] else ''])
 
 
 def main(argv):

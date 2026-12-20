@@ -11,7 +11,7 @@
 // near match and never names a player.
 window.Book=(()=>{
   const none={tag:()=>'',sightLive(){},sightBoard(){},holdLive(){},progress(){},glimpse(){},status:()=>'',unsolved:()=>true,seenRound(){},strangers(){},interrupted(){},gameOver(){},
-    screen(){},ladder(){},ended(){},shown(){},players:()=>Promise.resolve({error:'The ladder book is off.'})};
+    screen(){},ladder(){},cleared(){},ended(){},shown(){},players:()=>Promise.resolve({error:'The ladder book is off.'})};
   if(!bridge)return none;
   const token=c=>c.pid+'@'+c.era+':'+[c.pace,c.defense==='Med'?'Avg':c.defense,c.minutes].join('/');
   const keyOf=b=>'R'+b.round+'|'+b.line+'|'+b.cards.map(token).sort().join(',');
@@ -155,6 +155,13 @@ window.Book=(()=>{
   // round itself differs. Then the frame changes nothing: a differing round is
   // misread, and a differing board asks the player which reading is right. A
   // round that reads the same way twice was misread before, and starts a new run.
+  // A round or two whose board Lens never read is still the same game when the
+  // run is open, nothing broke or restarted since, and the board came within the
+  // time those rounds take (1.14.4: four games split on Dec 19, after gaps of
+  // 14 to 48 s). A loss or cash-out always ends the run.
+  const gapTime=30000; // ms per round, about twice a round's pace on Dec 19
+  const skipped=b=>!run.lost&&!run.cashed&&!restarted&&!cut&&b.round>run.round+1&&b.round<=run.round+3&&
+    Date.now()-(run.at??0)<=gapTime*(b.round-run.round);
   function liveRun(b,key){
     const fresh=!run||broken||over&&b.round===1,same=run?.key===key;
     if(!fresh&&!same&&b.cards.filter(c=>run.pids.includes(c.pid)).length>=8){
@@ -165,10 +172,11 @@ window.Book=(()=>{
         if(!other){question(run,b.round,{board:b,key});differs={board:b,key,run};}
         return null;
       }
-    }else if(fresh||run.lost&&(gone||!same)||!same&&b.round!==run.round+1){
+    }else if(fresh||run.lost&&(gone||!same)||!same&&b.round!==run.round+1&&!skipped(b)){
       run=startRun(b,key);
     }
     if(run.key!==key){Object.assign(run,rung(b,key));run.keys.set(b.round,key);}
+    run.at=Date.now();
     gone=over=broken=cut=ended=restarted=false;odd='';
     const keep=[run.id,reviewed?.id,past?.id,ending?.run.id,...offered()];
     for(const [at,s] of states)if(!keep.includes(s.run))states.delete(at);
@@ -211,7 +219,7 @@ window.Book=(()=>{
       steady(!held);
       if(held){show(slot);mark(slot);return;}
       strange=back=0;lapse=false;
-      if(run?.key===key)question(run,b.round); // read as recorded
+      if(run?.key===key){question(run,b.round);run.at=Date.now();} // read as recorded
     }
     if(state?.key===key&&state.reading===reading){
       if(state.need!==need||wasHeld){state.need=need;show(slot);}
@@ -317,6 +325,9 @@ window.Book=(()=>{
     settled[reply.conflicts?.length||verdict(s).cleared.length?'add':'delete'](s.key);
     const r=runOf(s.run),now=reply.current?.outcome;
     if(r?.passed&&now)r.passed[now==='passed'?'add':'delete'](s.board.round);
+    // The book has the run's own round lost (a MISSED pick card): that game is
+    // over, as when it is logged with Record (1.14.4).
+    if(r&&now==='lost'&&r.round===s.board.round&&r.keys?.get(s.board.round)===s.key)r.lost=true;
   }
   // Only the newest request may answer. A reply read before a saved entry
   // would bring back an answer that the entry has just contradicted.
@@ -654,6 +665,24 @@ window.Book=(()=>{
       tell(s,[],results);
     }
   }
+  // ROUND N CLEARED (1.14.4): its ladder names every pick of the run so far,
+  // and each of them cleared. A rung's names count when they fit exactly as
+  // many of its cards as it asks for. Only for the live run at round N, so a
+  // screen Lens read after the next board never reaches back.
+  function cleared(info){
+    const n=info?.round;
+    if(!Number.isInteger(n)||!Ladder.board(n))return;
+    const r=[run,last].find(r=>r&&r.round===n&&!r.lost&&!r.cashed&&states.get(r.id+'/'+n)?.run===r.id);
+    if(!r)return;
+    for(const {round,names} of info.ladder||[]){
+      if(!Number.isInteger(round)||round<1||round>n)continue;
+      const s=states.get(r.id+'/'+round);
+      if(!s?.run||s.key!==r.keys.get(round))continue;
+      const found=[...new Set((names||[]).map(x=>nameMatch(x,s.board.cards)).filter(Boolean).map(token))];
+      if(found.length!==s.need)continue;
+      tell(s,found,Object.fromEntries(found.map(t=>[t,{result:'cleared',from:'ladder'}])));
+    }
+  }
   // The end screen's ladder: the names on each rung, gathered over its frames.
   function ladder(rows){
     if(!ending)return;
@@ -665,7 +694,8 @@ window.Book=(()=>{
     const end=ending;
     if(!end||end.screen!=null&&end.screen!==e.screen)return;
     end.screen=e.screen;
-    end.result={won:e.won,outcome:e.cashed?'cashed':'lost',payout:e.payout};
+    // free: the payout is the free-play multiplier ("2X" is 2), not dollars.
+    end.result={won:e.won,outcome:e.cashed?'cashed':'lost',payout:e.payout,...e.free?{free:true}:{}};
     sendEnd(end);
   }
   function sendEnd(end){
@@ -760,6 +790,7 @@ window.Book=(()=>{
     },
     screen,
     ladder,
+    cleared,
     ended:counted,
     shown,
     nameMatch,

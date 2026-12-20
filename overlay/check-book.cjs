@@ -1738,3 +1738,79 @@ test('the odds shown are kept with the board, once per change',async()=>{
   p.book.shown(odds,1,17.5,'Typical',0.33);
   assert.equal(p.messages.length,0);
 });
+
+// 1.14.4: run capture for the 1,000-run test.
+test('ROUND N CLEARED: the ladder picks of the live run are cleared, never another run\'s',async()=>{
+  const p=panel();
+  await ready(p);
+  const [r1,r2]=await played(p,2);
+  // R2 cleared: R1's two surnames and R2's pick, as the screen prints them.
+  p.book.cleared({round:2,ladder:[{round:1,names:['Wade','Westbrook']},{round:2,names:['H. Whiteside']},{round:3,names:['A. Jamison']}]});
+  await pump(p);
+  const picks=n=>JSON.parse(sql(p,'SELECT picks FROM run_rungs WHERE round=?',n)[0].picks).sort();
+  assert.deepEqual(picks(1),[token(r1[2]),token(r1[3])].sort());
+  assert.deepEqual(picks(2),[token(r2[1])]);
+  assert.deepEqual(sql(p,'SELECT round,outcome FROM run_rungs ORDER BY round').map(r=>r.outcome),['passed','passed']);
+  assert.deepEqual(sql(p,"SELECT result,detail FROM card_results WHERE source='screen'").map(r=>[r.result,JSON.parse(r.detail).from]),
+    [['cleared','ladder'],['cleared','ladder'],['cleared','ladder']]);
+  // A rung whose names fit fewer cards than it asks for, or another round's
+  // screen, adds nothing.
+  const q=panel();
+  await ready(q);
+  await played(q,2);
+  q.book.cleared({round:2,ladder:[{round:1,names:['Wade']},{round:2,names:['Nobody Here']}]});
+  q.book.cleared({round:3,ladder:[{round:1,names:['Wade','Westbrook']}]});
+  await pump(q);
+  assert.equal(sql(q,"SELECT COUNT(*) n FROM run_rungs WHERE picks!='[]'")[0].n,0);
+});
+test('free play: the end screen\'s multiplier is the payout, and must be the rung\'s',async()=>{
+  const p=panel();
+  await ready(p);
+  await played(p,3);
+  p.book.gameOver();
+  p.book.ended({screen:1,won:2,cashed:true,payout:2,free:true});
+  await pump(p);
+  assert.deepEqual(sql(p,'SELECT outcome,won,payout,free FROM runs'),[{outcome:'cashed',won:2,payout:2,free:1}]);
+  // 1.25X is what R1 pays, not R2: refused.
+  const q=panel();
+  await ready(q);
+  await played(q,3);
+  q.book.gameOver();
+  q.book.ended({screen:1,won:2,cashed:true,payout:1.25,free:true});
+  await pump(q);
+  assert.deepEqual(sql(q,'SELECT outcome,won,free FROM runs'),[{outcome:'unknown',won:null,free:null}]);
+});
+test('a round or two Lens never read keeps the run whole, but not after a loss or a long gap',async()=>{
+  const boards=[named(first),named(second,50),named(first,100),named(second,150),named(first,200)];
+  // R1, R2, then R4: one run, R3 never read, R1 and R2 passed.
+  const p=panel();
+  await ready(p);
+  await see(p,boards[0],16.5,1,[]);
+  await see(p,boards[1],17.5,2,[]);
+  await see(p,boards[3],21.5,4,[]);
+  assert.deepEqual(sql(p,'SELECT run,round,outcome FROM run_rungs ORDER BY round').map(r=>[r.round,r.outcome]),[[1,'passed'],[2,'passed'],[4,'unknown']]);
+  assert.equal(new Set(sql(p,'SELECT run FROM run_rungs').map(r=>r.run)).size,1);
+  // A MISSED pick card lost R2: the next game's R3 (its start unread) is a new run.
+  const q=panel();
+  await ready(q);
+  await see(q,boards[0],16.5,1,[]);
+  await see(q,boards[1],17.5,2,[]);
+  q.book.screen({kind:'pick',name:'Hassan Whiteside',points:15,verdict:'missed',round:2});
+  await pump(q);
+  await see(q,boards[2],19.5,3,[]);
+  assert.equal(new Set(sql(q,'SELECT run FROM run_rungs').map(r=>r.run)).size,2);
+  // R4 more than a minute after R2: a new run, as in 1.14.3.
+  const s=panel();
+  await ready(s);
+  await see(s,boards[0],16.5,1,[]);
+  await see(s,boards[1],17.5,2,[]);
+  s.run('{const now=Date.now();Date.now=()=>now+61000;}');
+  await see(s,boards[3],21.5,4,[]);
+  assert.equal(new Set(sql(s,'SELECT run FROM run_rungs').map(r=>r.run)).size,2);
+  // Four rounds ahead is never the same run.
+  const t=panel();
+  await ready(t);
+  await see(t,boards[0],16.5,1,[]);
+  await see(t,boards[4],23.5,5,[]);
+  assert.equal(new Set(sql(t,'SELECT run FROM run_rungs').map(r=>r.run)).size,2);
+});

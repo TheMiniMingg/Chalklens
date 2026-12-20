@@ -800,6 +800,29 @@ class GameScreensTest(unittest.TestCase):
         recent = self.call(op='recent')
         self.assertEqual(recent['run']['outcome'], 'cashed')
 
+    def test_free_play_cash_out_keeps_the_multiplier(self):
+        # 1.14.4: free play pays the rung's multiplier ("2X" after R2), stored as 2 with free=1.
+        self.play('A', 3)
+        self.assertIn('error', self.call(op='ended', run=dict(id='A'), won=2, outcome='cashed', payout=1.25, free=True))
+        out = self.call(op='ended', run=dict(id='A'), won=2, outcome='cashed', payout=2, free=True)
+        self.assertNotIn('error', out)
+        self.assertTrue(out['free'])
+        run = self.rows('SELECT * FROM runs')[0]
+        self.assertEqual((run['outcome'], run['won'], run['payout'], run['free']), ('cashed', 2, 2.0, 1))
+        self.assertEqual(self.outcomes('A'), {1: 'passed', 2: 'passed', 3: 'unknown'})
+        # All eight won pays 100X; a free loss pays nothing and is not marked free.
+        self.play('B', 8, 1000)
+        self.assertNotIn('error', self.call(op='ended', run=dict(id='B'), won=8, outcome='cashed', payout=100, free=True))
+        self.play('C', 2, 2000)
+        self.assertNotIn('error', self.call(op='ended', run=dict(id='C'), won=1, outcome='lost', payout=0, free=True))
+        self.assertEqual({r['id']: r['free'] for r in self.rows('SELECT id, free FROM runs')}, {'A': 1, 'B': 1, 'C': None})
+
+    def test_a_later_round_passes_every_earlier_one(self):
+        # 1.14.4 keeps a run whole when Lens never read a round's board: R4 passes R1 and R2 too.
+        for n in (1, 2, 4):
+            self.assertNotIn('error', self.call(op='sight', board=board(n, 16.5 + n, 100 * (n - 1)), run=dict(id='A')))
+        self.assertEqual(self.outcomes('A'), {1: 'passed', 2: 'passed', 4: 'unknown'})
+
     def test_a_payout_counting_up_turns_the_loss_into_a_cash_out(self):
         self.play('A', 3)
         self.call(op='ended', run=dict(id='A'), won=2, outcome='lost', payout=0)
