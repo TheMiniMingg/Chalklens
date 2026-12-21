@@ -83,18 +83,35 @@ import AppKit
             precondition(board.best==nil)
         }
         // 1.14.5: a frame that reads another line is held and the board kept, with
-        // its best card. Only the same other line on 3 frames in a row is a new board.
-        var lined=LiveBoard()
+        // its best card. A misread keeps the board's players, so it is held however
+        // long it lasts once the board's line was read on more frames (short-board
+        // audit A, S3). Other players than ten on one board are a new board at once
+        // (S4). Otherwise the same other line on 3 frames in a row is a new board.
         let at={(line:Double,pid:Int) in Mark(card:LiveCard(name:"Player",pace:"Med",defense:"Avg",minutes:"Med",era:2015,pid:pid,ppg:nil),
             reason:nil,left:0,right:1,y:0.5,height:0.05,rate:0.68,line:line,over:17,n:25)}
+        var lined=LiveBoard()
         precondition(lined.accept([at(18.5,1),at(18.5,2)],boxes:round).count==2 && !lined.held)
         let kept=lined.best
         precondition(kept != nil && lined.accept([at(10.5,2)],boxes:round).isEmpty && lined.held && lined.best==kept &&
                      lined.warning==LiveBoard.misread)
         precondition(lined.accept([at(18.5,3)],boxes:round).count==1 && !lined.held && lined.warning==nil)
-        for _ in 1..<LiveBoard.newLine {precondition(lined.accept([at(10.5,1)],boxes:round).isEmpty && lined.held)}
-        precondition(lined.accept([at(10.5,1)],boxes:round).count==1 && !lined.held)
-        precondition(lined.accept([at(18.5,3)],boxes:round).isEmpty && lined.held)
+        for _ in 1...LiveBoard.newLine+3 {precondition(lined.accept([at(18.5,4)],boxes:round).count==1 && !lined.held)}
+        for _ in 1...LiveBoard.newLine+2 {precondition(lined.accept([at(10.5,1),at(10.5,2)],boxes:round).isEmpty && lined.held && lined.best==kept)}
+        precondition(lined.accept([at(18.5,1),at(18.5,2)],boxes:round).count==2 && !lined.held)
+        // A board whose first frame read the wrong line: the right one, read on more frames, takes over.
+        var first=LiveBoard()
+        precondition(first.accept([at(10.5,1),at(10.5,2)],boxes:round).count==2)
+        for _ in 1..<LiveBoard.newLine {precondition(first.accept([at(18.5,1),at(18.5,2)],boxes:round).isEmpty && first.held)}
+        precondition(first.accept([at(18.5,1),at(18.5,2)],boxes:round).count==2 && !first.held)
+        // Ten players read, then other players on another line: the next board, at once.
+        var full=LiveBoard()
+        precondition(full.accept((1...10).map {at(18.5,$0)},boxes:round).count==10)
+        precondition(full.accept([at(13.5,11),at(13.5,12)],boxes:round).count==2 && !full.held && full.warning==nil)
+        // Two players read, one other player on another line: not proven, so 3 frames.
+        var few=LiveBoard()
+        precondition(few.accept([at(18.5,1),at(18.5,2)],boxes:round).count==2)
+        for _ in 1..<LiveBoard.newLine {precondition(few.accept([at(13.5,20)],boxes:round).isEmpty && few.held)}
+        precondition(few.accept([at(13.5,20)],boxes:round).count==1 && !few.held)
         mark.over=1;mark.n=16;mark.rate=1.0/16
         precondition(mark.displayedH==63)
         precondition(BadgeLayout.make(mark,space:88,size:13,color:.white)?.text.string=="6.3%")

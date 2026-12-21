@@ -988,12 +988,15 @@ function cashText({mode,hold,chance},round){
 // 59.6% against a need of 59.9% would (60% and 60%+). Then one decimal each,
 // rounded so they still read the right way (every-number audit L4, 1.14.4).
 // 1.14.5 (numbers audit 2, L6): the need in one decimal is always rounded up
-// (decimalNeed), a best under it down and a best at or over it up, so every
-// card on the Math sheet reads the right way against one header need.
+// (decimalNeed), a best under it down, and a best at or over it down too but
+// never under that need, so every card on the Math sheet reads the right way
+// against one header need and stays as near its own badge as it can (math need
+// audit B, L2: 63.49% shows 63.4%, not 63.5%, under a 63% badge).
 function shownPair(top,mode,round){
   const raw=Realistic.needs(mode,round),need=needPercent(mode,round),best=Realistic.whole(top),under=top<raw;
   if(under===(best<need))return {best:best+'%',need:need+'%+',under};
-  return {best:(under?tenthDown(top):tenthUp(top))+'%',need:decimalNeed(mode,round),under,decimal:true};
+  const shown=under?tenthDown(top):Math.max(Number(tenthDown(top)),Number(tenthUp(raw))).toFixed(1);
+  return {best:shown+'%',need:decimalNeed(mode,round),under,decimal:true};
 }
 const tenthDown=v=>(Math.floor(Number((1000*v).toFixed(6)))/10).toFixed(1),tenthUp=v=>(Math.ceil(Number((1000*v).toFixed(6)))/10).toFixed(1);
 const decimalNeed=(mode,round)=>tenthUp(Realistic.needs(mode,round))+'%+';
@@ -1013,6 +1016,7 @@ function redrawLive(){
 // otherLine: another line read on this board, and on how many frames in a row (1.14.5).
 let otherLine=null;
 const newLineFrames=2;
+let lineFrames=0; // frames read at the board's line (1.14.5, the fallback below)
 let liveCards=[], livePicks=[], liveLine=null, liveRound=0, reviewing=false, liveBlocked='', paused=true, liveTitle='', reviewedGroup=null, rowsHTML='';
 function pauseLive(){
   $('liveMath').onclick=null;
@@ -1035,7 +1039,7 @@ function clearLive(keepGroup=false){
   holdCash('');
   recent.clear();
   ppgReads.clear();boardOrder={known:null,slots:new Map()};
-  liveCards=[];livePicks=[];liveRound=0;liveLine=null;liveBlocked='';otherLine=null;
+  liveCards=[];livePicks=[];liveRound=0;liveLine=null;liveBlocked='';otherLine=null;lineFrames=0;
   window.Book?.sightLive([],null,0);
   $('livePlan').value='guide';
   $('livePlan').disabled=false;
@@ -1116,7 +1120,7 @@ const readFrame=(rows,round,reset,terms={},generation=liveGeneration,top=false)=
     // The header stays up while a round is revealed. Only a frame with cards on
     // it can show that a round has started. 1.14.5: with the picks it asks for,
     // as "Make 1 pick" under Round 1 is a later round.
-    if(rows.length)window.Book?.seenRound(round,livePicks);
+    if(rows.length)window.Book?.seenRound(round,livePicks,rows.map(r=>r?.card).filter(c=>c?.pid));
     if(!Ladder.termsOK(round,terms)){$('livePlan').value='other';$('livePlan').disabled=true;}
   }
   // A card whose name or years cannot be matched is skipped. The cards already
@@ -1142,11 +1146,19 @@ const readFrame=(rows,round,reset,terms={},generation=liveGeneration,top=false)=
     // 1.14.5: a frame that reads another line is held, and the cards read on
     // this board stay current (Dec 20: frames that read Line 18.5 as 10.5 wiped
     // them, so some boards never had all ten). Lens holds such frames too, and
-    // only sends another line once it was read on 3 frames in a row. The same
-    // other line on 2 frames in a row here is a new board.
+    // only sends another line once it is another board. Short-board audit A
+    // (S3/S4): a misread line keeps the board's players, so cards of this board
+    // hold the frame however long the misread lasts; other players than the ten
+    // a board can hold are a new board at once. Otherwise the same other line on
+    // 2 frames in a row is a new board, and with this board's players only once
+    // it was read on more frames than this board's line (its first frame misread).
     const other=C.validLine(target)&&rows.every(r=>r.line===target)?target:null;
     otherLine=other!=null&&otherLine?.line===other?{line:other,frames:otherLine.frames+1}:{line:other,frames:1};
-    if(other==null||otherLine.frames<newLineFrames){
+    const ids=new Set(rows.map(r=>liveID(r.card))),known=[...ids].filter(id=>liveCards.some(k=>liveID(k.card)===id)).length;
+    const same=known>0&&2*known>=ids.size,fresh=ids.size-known;
+    const newBoard=other!=null&&(!same&&fresh>0&&liveCards.length+fresh>10||
+      otherLine.frames>=newLineFrames&&(!same||otherLine.frames>lineFrames));
+    if(!newBoard){
       settleFrame(skipped);
       holdCash('');
       showTitle(()=>'Line changed · last read at Line '+liveLine+' · check or reset');
@@ -1158,6 +1170,7 @@ const readFrame=(rows,round,reset,terms={},generation=liveGeneration,top=false)=
     if(!Ladder.termsOK(round,terms)){$('livePlan').value='other';$('livePlan').disabled=true;}
   }
   otherLine=null;
+  lineFrames++;
   const key=liveID;
   const seen=new Set(),incomplete=new Set(); // cards with a field missing on this frame
   liveLine=target;

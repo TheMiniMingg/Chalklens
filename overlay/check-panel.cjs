@@ -1210,3 +1210,57 @@ test('Who: teams, minutes and PPG by season from the card’s own games, remembe
   // A player who left and came back shows both stretches (Allen Iverson, PHI).
   assert.match(p.html(),/Allen Iverson[\s\S]*?PHI 2005–07 &amp; 2009–10/);
 });
+
+// 1.14.5 (L6; math need audits A and B): a card just at or over the need puts
+// the chosen mode's need in one decimal on the Math sheet; no such card, the
+// other mode and a card under 5 games leave it whole; the Board view's top line
+// says the same need; and every best reads the right way against its need.
+test('Math sheet need in one decimal (1.14.5 L6): header, other mode, unranked cards, Board view top line',()=>{
+  const {run,el}=panel(true);
+  const sheet=(items,live,summary)=>{
+    run('explainStep(3,true,"Typical",'+JSON.stringify(items)+','+live+','+JSON.stringify(summary)+')');
+    return el('sheet').innerHTML;
+  };
+  const raw=run("Realistic.needs('safe',3)"),ev=run("needPercent('ev',3)"),whole=run("needPercent('safe',3)");
+  const up=run("decimalNeed('safe',3)"),top=run("needText('safe',3)");
+  assert.ok(whole>Math.ceil(raw*1000)/10,'safe R3 is a case where a whole best can read under an over-the-need card');
+  // shownPair: just over, well over, just under.
+  assert.deepEqual(JSON.parse(run('JSON.stringify(shownPair('+(raw+1e-4)+',"safe",3))')),{best:up.slice(0,-1),need:up,under:false,decimal:true});
+  assert.equal(JSON.parse(run('JSON.stringify(shownPair(0.6349,"safe",3))')).best,'63.4%'); // audit B L2: not 63.5% under a 63% badge
+  assert.deepEqual(JSON.parse(run('JSON.stringify(shownPair('+(raw-1e-4)+',"safe",3))')),{best:Math.round(100*(raw-1e-4))+'%',need:whole+'%+',under:true});
+  // Every mode and round, a sweep around the need: the shown best is under the
+  // shown need exactly when the raw Typical is under the raw need, and never
+  // more than a tenth from the raw Typical.
+  for(const mode of ['safe','ev'])for(let round=2;round<=8;round++){
+    const need=run('Realistic.needs("'+mode+'",'+round+')');
+    for(let k=-400;k<=400;k++){
+      const v=need+k*5e-5,p=JSON.parse(run('JSON.stringify(shownPair('+v+',"'+mode+'",'+round+'))'));
+      const b=parseFloat(p.best),n=parseFloat(p.need);
+      assert.equal(p.under,v<need);
+      assert.equal(b<n,p.under,mode+' R'+round+' '+v);
+      if(p.decimal)assert.ok(Math.abs(b-100*v)<=0.1+1e-9,mode+' R'+round+' '+v);
+    }
+  }
+  const over={card:{name:'Over'},rates:{n:40,Typical:raw+1e-4}},low={card:{name:'Low'},rates:{n:40,Typical:0.5}};
+  // Board view: the top line and the header both in one decimal; Max EV stays whole.
+  let html=sheet([over,low],false,top);
+  assert.match(html,new RegExp('<b>Play safe needs '+up.replace(/[.+]/g,'\\$&')+'</b>\\. Max EV needs '+ev+'%\\+\\.'));
+  assert.ok(html.includes('<div id="comparisonMath" data-scope="board"><p class="warning">'+top.replace(whole+'%+',up)+'</p>'),html);
+  assert.ok(!html.includes(whole+'%+'),'no whole safe need left on the sheet');
+  assert.match(html,new RegExp('Over</span><b>Typical '+up.slice(0,-1).replace('.','\\.')+' · at or above need'));
+  assert.match(html,/Low<\/span><b>Typical 50% · below need/);
+  // Live: no top line, the same header.
+  html=sheet([over,low],true,'');
+  assert.doesNotMatch(html,/class="warning"/);
+  assert.match(html,new RegExp('<b>Play safe needs '+up.replace(/[.+]/g,'\\$&')+'</b>'));
+  // No card needs a decimal: whole everywhere.
+  html=sheet([low],false,top);
+  assert.ok(html.includes('<p class="warning">'+top+'</p>')&&html.includes('<b>Play safe needs '+whole+'%+</b>'));
+  // A card under 5 games just over the need is not ranked and doesn't switch it.
+  html=sheet([{card:{name:'Few'},rates:{n:3,Typical:raw+1e-4}},low],false,top);
+  assert.ok(html.includes('<b>Play safe needs '+whole+'%+</b>')&&html.includes('Few</span><b>not ranked'));
+  // Max EV chosen: only Max EV can go decimal (EV R3 reads whole here), safe stays whole.
+  el('tipEV').checked=true;
+  html=sheet([over,low],false,run("needText('ev',3)"));
+  assert.ok(html.includes('Play safe needs '+whole+'%+')&&!html.includes('Play safe needs '+up));
+});

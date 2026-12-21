@@ -89,6 +89,9 @@ function explainStep(round,guide,metric,items,live,summary){
     // the chosen mode's need above it, as on the strip (needText).
     const decimal=pairs.some(p=>p?.decimal);
     const need=m=>m===mode&&decimal?decimalNeed(m,round):needPercent(m,round)+'%+';
+    // The Board view opens the sheet with its need line: in one decimal too,
+    // so the labels never read the other way against it (1.14.5 math need audits, S1/F1).
+    if(decimal&&summary===needText(mode,round)){summary=needText(mode,round,{need:decimalNeed(mode,round)});detail='<p class="warning">'+esc(summary)+'</p>';}
     const say=m=>{const text=(m==='safe'?'Play safe':'Max EV')+' needs '+need(m);return m===mode?'<b>'+text+'</b>':text;};
     const offers=items.map(({card,rates},i)=>{
       const pair=pairs[i];

@@ -93,6 +93,8 @@ struct LiveBoard {
     private var scores=[String:Mark.Rank]()
     // 1.14.5: another line read on this board, and on how many frames in a row.
     private var other:(line:Double,frames:Int)?
+    // 1.14.5: frames read at the board's line, for the fallback below.
+    private var lineFrames=0
     var best:Mark.Rank? {Mark.best(Array(scores.values))}
     private(set) var warning: String?
     // 1.14.5: this frame read another line than the board's, so it was held:
@@ -132,10 +134,20 @@ struct LiveBoard {
             // 1.14.5: on Dec 20 single frames of a board read Line 18.5 as 10.5.
             // Each one wiped the panel's cards, and a board read that way might
             // never have all ten at once, so the book left its round out. Such a
-            // frame is held and the board kept. Only the same other line on 3
-            // frames in a row is a new board.
+            // frame is held and the board kept. Short-board audit A (S3/S4): a
+            // misread line keeps the board's players, so cards of this board hold
+            // the frame however long the misread lasts, and other players than
+            // the ten a board can hold are a new board at once. Otherwise the same
+            // other line on 3 frames in a row is a new board, and with this
+            // board's players only once it was read on more frames than this
+            // board's line (its first frame misread).
             let frames=(other?.line == target ? other?.frames ?? 0 : 0)+1
-            guard frames >= Self.newLine else {
+            let ids=Set(marks.compactMap(\.identity))
+            let known=ids.filter {hints[$0] != nil}.count, fresh=ids.count-known
+            let same=known>0 && 2*known >= ids.count
+            let newBoard=(!same && fresh>0 && hints.count+fresh>10) ||
+                (frames >= Self.newLine && (!same || frames > lineFrames))
+            guard newBoard else {
                 other=(target,frames)
                 held=true
                 warning=Self.misread
@@ -146,6 +158,7 @@ struct LiveBoard {
             round=number
         }
         other=nil
+        lineFrames+=1
         var visible=[Mark]()
         let duplicate=Set(Dictionary(grouping:marks.compactMap(\.identity),by:{$0}).filter{$0.value.count>1}.keys)
         for var mark in marks {
