@@ -128,6 +128,12 @@ import Foundation
         let none:[String:Any]=["t":"No other players cleared","x":0.141,"y":0.82,"w":0.436,"h":0.019]
         expect(card("WINNER!",[none])?["others"] as? Int==0 && card("MISSED",[none])?["others"] as? Int==0,"No other players cleared")
         expect(card("MISSED",[none])?["winners"]==nil,"no count beside it")
+        // 1.14.5: "ROUND 0 CLEARED" (read "ROUND O CLEARED"), the game's off-by-one after R1.
+        let zeroBox={(t:String) -> [String:Any] in ["t":t,"x":0.25,"y":0.3,"w":0.5,"h":0.03]}
+        expect(GameScreens.clearedZero([zeroBox("Round 1"),zeroBox("ROUND O CLEARED"),zeroBox("Current payout"),zeroBox("OX")]),"ROUND O CLEARED")
+        expect(GameScreens.clearedZero([zeroBox("ROUND 0 CLEARED!")]),"ROUND 0 CLEARED!")
+        expect(!GameScreens.clearedZero([zeroBox("ROUND 2 CLEARED")]) && GameScreens.cleared([zeroBox("ROUND O CLEARED")])==nil,"rounds 1-8 read as before")
+        expect(!GameScreens.clearedZero([zeroBox("Round 1 for 1.25x"),zeroBox("Make 1 pick")]),"not on a board")
         print(failures==0 ? "PASS \(assertions) with the cleared counts":"FAIL \(failures) of \(assertions) with the cleared counts")
 
         // End screens: each one that counts reaches the book once, with its payout.

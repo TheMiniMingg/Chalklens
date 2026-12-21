@@ -768,6 +768,11 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
             web.callAsyncJavaScript("window.Book?.screen?.(info)",arguments:["info":info],in:nil,in:.page,completionHandler:nil)
         }
         let cleared=end == nil ? GameScreens.cleared(boxes) : nil
+        // 1.14.5: ROUND 0 CLEARED, the game's off-by-one after R1 (GameScreens.clearedZero).
+        if end == nil && cleared == nil && GameScreens.clearedZero(boxes) {
+            web.callAsyncJavaScript("window.Book?.cleared?.(info)",arguments:["info":["round":0,"ladder":[Any]()]],
+                                    in:nil,in:.page,completionHandler:nil)
+        }
         guard end != nil || cleared != nil else {return}
         let rows=GameScreens.ladder(boxes)
         guard !rows.isEmpty else {return}

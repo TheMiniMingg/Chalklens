@@ -1080,6 +1080,14 @@ enum GameScreens {
         return titles.count==1 ? titles.first:nil
     }
 
+    // 1.14.5 (round-label audit A, N1): "ROUND 0 CLEARED" (Vision reads "ROUND O
+    // CLEARED"), the game's own off-by-one after R1 on Dec 20 at 1:53 PM, before
+    // its R2 board shown as "Round 1 for 1.25x · Make 1 pick". The ladder book
+    // takes it as R1 passed for that board. Rounds 1-8 read as before.
+    static func clearedZero(_ raw:[[String:Any]]) -> Bool {
+        cleared(raw) == nil && boxes(raw).contains { $0.text.lowercased().wholeMatch(of:#/round ?[0o] ?cleared[!. ]*/#) != nil }
+    }
+
     // The game's own result screens: a pick card, See who won, a round cleared
     // or the end of the run. Never a board.
     static func result(_ raw:[[String:Any]]) -> Bool {
