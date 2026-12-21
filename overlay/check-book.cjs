@@ -7,7 +7,7 @@ const read=name=>fs.readFileSync(__dirname+'/'+name,'utf8');
 const hints=[['Slow','Avg','High'],['Slow','Avg','High'],['Med','Weak','High'],['Fast','Elite','Med'],['Fast','Avg','Low'],
   ['Med','Avg','Med'],['Slow','Weak','Low'],['Med','Elite','High'],['Fast','Weak','Med'],['Slow','Avg','Low']];
 const cards=(shift=0)=>hints.map(([pace,defense,minutes],i)=>({pid:300+i+shift,era:2010,name:'Player '+(i+1+shift),ppg:15+i,pace,defense,minutes}));
-const everyone=[0,50,100].flatMap(cards).map(c=>({id:c.pid,era:c.era,name:c.name}));
+const everyone=[0,50,100,150].flatMap(cards).map(c=>({id:c.pid,era:c.era,name:c.name}));
 function panel(saved={},lens=true){
   const elements={},messages=[];
   const el=id=>elements[id]??={
@@ -375,6 +375,41 @@ test('a "Make 1 pick" board under Round 1 is never R1 (1.14.5)',async()=>{
   none.book.cleared({round:0,ladder:[]});
   await see(none,r2,20.5,1,[1]);
   assert.deepEqual([stats(none).runs,stats(none).rungs],[1,1]);
+});
+test('a board shown one round low after the banner fell behind is the next round (round-label audit B, S2)',async()=>{
+  // Dec 19, 6:25 PM: "Round 6 · ROUND 5 CLEARED · Current payout 10X", then the R7
+  // board as "Round 6 for 20x · Make 1 pick", then "Round 8 for 100x". Here at R2.
+  const r1=cards(),r2=cards(50),r3=cards(100),r4=cards(150);
+  const frame=async(p,list,line,round,picks=[1])=>{p.window.liveFrame(rows(list,line),round,false,{picks});await pump(p);};
+  const start=async()=>{
+    const p=panel();await ready(p);live(p);
+    for(let i=0;i<2;i++)await frame(p,r1,16.5,1,[2]);
+    winner(p,r1,16.5,1,[0,1]);p.book.cleared({round:1,ladder:[]});await pump(p);results(p);
+    for(let i=0;i<2;i++)await frame(p,r2,20.5,2);
+    winner(p,r2,20.5,2,[3]);await pump(p);
+    return p;
+  };
+  const p=await start();
+  p.book.cleared({round:2,behind:true,ladder:[]});await pump(p);results(p);
+  for(let i=0;i<3;i++)await frame(p,r3,22.5,2); // the R3 board, shown as Round 2
+  assert.deepEqual([stats(p).runs,stats(p).rungs],[1,3]);
+  assert.equal(python(p.file,{op:'lookup',board:{round:3,line:22.5,cards:r3}}).known,true);
+  assert.equal(python(p.file,{op:'lookup',board:{round:2,line:22.5,cards:r3}}).known,false);
+  for(let i=0;i<2;i++)await frame(p,r3,22.5,2); // read again: still R3, still one run
+  winner(p,r3,22.5,2,[5]);p.book.cleared({round:3,ladder:[]});await pump(p);results(p);
+  for(let i=0;i<2;i++)await frame(p,r4,18.5,4); // the game is right again
+  assert.deepEqual([stats(p).runs,stats(p).rungs],[1,4]);
+  assert.deepEqual(sql(p,'SELECT round,outcome FROM run_rungs ORDER BY round').map(r=>r.outcome),['passed','passed','passed','unknown']);
+  // A normal ROUND 2 CLEARED proves nothing about another board under Round 2.
+  const q=await start();
+  q.book.cleared({round:2,ladder:[]});await pump(q);results(q);
+  for(let i=0;i<3;i++)await frame(q,r3,22.5,2);
+  assert.equal(python(q.file,{op:'lookup',board:{round:3,line:22.5,cards:r3}}).known,false);
+  // A board that shares a player with the round's board is not the next one.
+  const one=await start();
+  one.book.cleared({round:2,behind:true,ladder:[]});await pump(one);results(one);
+  for(let i=0;i<3;i++)await frame(one,[r2[0],...r3.slice(1)],22.5,2);
+  assert.equal(python(one.file,{op:'lookup',board:{round:3,line:22.5,cards:[r2[0],...r3.slice(1)]}}).known,false);
 });
 test('the same R1 again is a new run, reviewing it is not',async()=>{
   const p=panel();

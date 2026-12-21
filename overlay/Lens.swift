@@ -717,6 +717,7 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
             read["summary"]=summary
         }
         if let n=GameScreens.cleared(boxes) {read["cleared"]=n}
+        if let n=GameScreens.clearedBehind(boxes) {read["clearedBehind"]=n}
         if let event=SessionRuns.event(boxes,offer:false) {
             read["event"]=["round":opt(event.round),"basis":event.basis.rawValue,"outcome":event.outcome.rawValue,"won":opt(event.won)]
         }
@@ -767,9 +768,17 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
         for info in [GameScreens.pick(boxes),GameScreens.winners(boxes)].compactMap({ $0 }) {
             web.callAsyncJavaScript("window.Book?.screen?.(info)",arguments:["info":info],in:nil,in:.page,completionHandler:nil)
         }
-        let cleared=end == nil ? GameScreens.cleared(boxes) : nil
+        // 1.14.5 (round-label audit B, S2): a banner one round behind the round at
+        // the top proves that top round passed (GameScreens.clearedBehind). Its
+        // ladder may be behind too, so none is sent, as for ROUND 0 CLEARED.
+        let behind=end == nil ? GameScreens.clearedBehind(boxes) : nil
+        if let round=behind {
+            web.callAsyncJavaScript("window.Book?.cleared?.(info)",arguments:["info":["round":round,"behind":true,"ladder":[Any]()]],
+                                    in:nil,in:.page,completionHandler:nil)
+        }
+        let cleared=end == nil && behind == nil ? GameScreens.cleared(boxes) : nil
         // 1.14.5: ROUND 0 CLEARED, the game's off-by-one after R1 (GameScreens.clearedZero).
-        if end == nil && cleared == nil && GameScreens.clearedZero(boxes) {
+        if end == nil && cleared == nil && behind == nil && GameScreens.clearedZero(boxes) {
             web.callAsyncJavaScript("window.Book?.cleared?.(info)",arguments:["info":["round":0,"ladder":[Any]()]],
                                     in:nil,in:.page,completionHandler:nil)
         }

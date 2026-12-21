@@ -237,12 +237,29 @@ window.Book=(()=>{
   // (S2: a game whose ending Lens missed would have its lost round marked passed).
   // Without that proof the board has no round (0) and is not saved.
   const onePick=(round,picks)=>round===1&&(picks||[]).includes(1)&&!(picks||[]).some(n=>n>=2);
-  function roundOf(round,picks,cards){
+  function roundOf(round,picks,cards,line){
+    const later=behind(round,cards,line);
+    if(later!==round)return later;
     if(!onePick(round,picks))return round;
     if(!run||run.lost||run.cashed)return 0;
     const s=states.get(run.id+'/'+run.round);
     if(s&&mostOn(cards,s.board.cards))return run.round;
     return run.round<8&&wonOnScreen(run)?run.round+1:0;
+  }
+  // Round-label audit B, S2: the same glitch later in the ladder (Dec 19, 6:25
+  // PM): "Round 6" over "ROUND 5 CLEARED", then the R7 board as "Round 6 for
+  // 20x". Once the game has shown that (cleared, behind), another board under
+  // the run's round is the round after: none of its players is on that round's
+  // board (a run never deals a player twice), and when that board was read only
+  // in part its line differs too. That board read again stays the round after.
+  function behind(round,cards,line){
+    if(!run||run.lost||run.cashed||!(round>=2&&round<8))return round;
+    const here=states.get(run.id+'/'+round);
+    if(!here?.behind||here.run!==run.id)return round;
+    const list=cards||[],next=states.get(run.id+'/'+(round+1));
+    if(run.round===round+1&&next?.run===run.id&&mostOn(list,next.board.cards))return round+1;
+    const other=list.length>0&&!list.some(c=>here.board.cards.some(k=>k.pid===c.pid));
+    return run.round===round&&other&&(!here.board.partial||line!=null&&line!==here.board.line)?round+1:round;
   }
   // The game showed the run's round passed: the book has it passed, ROUND N
   // CLEARED was read for it, or as many WINNER pick cards as it asks for.
@@ -333,7 +350,7 @@ window.Book=(()=>{
   const readingOf=b=>b.ordered+'|'+b.cards.map(c=>token(c)+'='+(c.ppg??'?')+'/'+(c.known||[])).join(',');
   function sight(slot,b){
     if(slot==='live'&&b){
-      b.round=roundOf(b.round,b.picks,b.cards);
+      b.round=roundOf(b.round,b.picks,b.cards,b.line);
       // A whole board of the round drops its pending cards; the next round's saves them.
       if(complete(b)&&pending){if(b.round===pending.round+1)flush();else pending=null;}
     }
@@ -873,6 +890,9 @@ window.Book=(()=>{
     const r=[run,last].find(r=>r&&r.round===n&&!r.lost&&!r.cashed&&states.get(r.id+'/'+n)?.run===r.id);
     if(!r)return;
     states.get(r.id+'/'+n).roundCleared=true; // the game says round n was passed (roundOf)
+    // Round-label audit B, S2: the banner one behind the round at the top (Lens
+    // sends no ladder: it may be behind too). The next board may be shown low.
+    if(info.behind){states.get(r.id+'/'+n).behind=true;return;}
     for(const {round,names} of info.ladder||[]){
       if(!Number.isInteger(round)||round<1||round>n)continue;
       const s=states.get(r.id+'/'+round);
@@ -964,11 +984,11 @@ window.Book=(()=>{
     // A changed or unreadable frame takes the claim down until it is read again.
     holdLive(){held=true;partial=differs=null;show('live');},
     // Fewer than ten cards are current. top: reading started at the top.
-    glimpse:(cards,line,round,picks,ordered)=>glimpse({cards,line,round:roundOf(round,picks,cards),picks,ordered}),
+    glimpse:(cards,line,round,picks,ordered)=>glimpse({cards,line,round:roundOf(round,picks,cards,line),picks,ordered}),
     // b (1.14.5): every card read so far on this board, current or not.
     progress(read,top,b){
       partial={read,top};
-      if(b)hold({...b,round:roundOf(b.round,b.picks,b.cards)});
+      if(b)hold({...b,round:roundOf(b.round,b.picks,b.cards,b.line)});
       show('live');
     },
     // A round header can be readable before all ten cards are. Going back to R1
