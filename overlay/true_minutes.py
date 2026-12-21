@@ -17,11 +17,19 @@ on 2005-02-09, kept its box score until the 1.14.3 audit found Basketball-
 Reference's 34:05 for it (play-by-play 34:03); 1.14.4 uses that. Zydrunas
 Ilgauskas on 2004-03-27 is on neither list: his play-by-play loses a quarter,
 and his box score's 44:00 is right.
+
+MORE (1.14.5) holds 67 rows that the lists above left on their box score, all
+within MOST: the 1.14.3 Minutes audit rebuilt them from the same NBA.com
+play-by-play in team-games whose substitutions add up exactly (five players
+on court all game), where the earlier rebuild's stricter check had passed
+over them. Basketball-Reference agreed within a second on the 7 it checked
+(audits/1143-minutes-fix, data/followup_68_band_flips.csv).
 """
 from overlay import history
 
 LIST = 'inputs/minutes_overlay_2000_05.txt'
 OVER = 'inputs/minutes_overlay_2000_05_over60.txt'
+MORE = 'inputs/minutes_overlay_2000_05_more.txt'  # 1.14.5
 MOST = 120  # seconds (60 until 1.14.2)
 # Bigger changes confirmed by a second source, and the seconds Lens uses for them.
 CONFIRMED = {
@@ -45,17 +53,23 @@ def supplied(root, name=LIST):
 
 
 def swapped(root, games):
-    """The rows Lens swaps in: all of LIST, and the OVER rows within MOST of the
-    stored seconds or confirmed. An OVER row with no stored game is passed on,
-    so resolve() decides whether that is an error."""
+    """The rows Lens swaps in: all of LIST and MORE, and the OVER rows within
+    MOST of the stored seconds or confirmed. An OVER row with no stored game is
+    passed on, so resolve() decides whether that is an error. resolve() also
+    refuses a MORE row beyond MOST."""
     rows = supplied(root)
-    for key, seconds in supplied(root, OVER).items():
+    over = supplied(root, OVER)
+    for key, seconds in over.items():
         if key in rows:
             raise ValueError(f'Minutes row {key} is in both lists')
         if key in CONFIRMED:
             rows[key] = CONFIRMED[key]
         elif key not in games or abs(seconds - games[key][1]) <= MOST:
             rows[key] = seconds
+    for key, seconds in supplied(root, MORE).items():
+        if key in rows or key in over:
+            raise ValueError(f'Minutes row {key} is in two lists')
+        rows[key] = seconds
     return rows
 
 

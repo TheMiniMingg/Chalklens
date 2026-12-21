@@ -978,12 +978,16 @@ function cashText({mode,hold,chance},round){
 // up), unless those would say the opposite of the raw comparison, as a best of
 // 59.6% against a need of 59.9% would (60% and 60%+). Then one decimal each,
 // rounded so they still read the right way (every-number audit L4, 1.14.4).
+// 1.14.5 (numbers audit 2, L6): the need in one decimal is always rounded up
+// (decimalNeed), a best under it down and a best at or over it up, so every
+// card on the Math sheet reads the right way against one header need.
 function shownPair(top,mode,round){
   const raw=Realistic.needs(mode,round),need=needPercent(mode,round),best=Realistic.whole(top),under=top<raw;
   if(under===(best<need))return {best:best+'%',need:need+'%+',under};
-  const down=v=>(Math.floor(Number((1000*v).toFixed(6)))/10).toFixed(1),up=v=>(Math.ceil(Number((1000*v).toFixed(6)))/10).toFixed(1);
-  return {best:down(top)+'%',need:(under?up(raw):down(raw))+'%+',under};
+  return {best:(under?tenthDown(top):tenthUp(top))+'%',need:decimalNeed(mode,round),under,decimal:true};
 }
+const tenthDown=v=>(Math.floor(Number((1000*v).toFixed(6)))/10).toFixed(1),tenthUp=v=>(Math.ceil(Number((1000*v).toFixed(6)))/10).toFixed(1);
+const decimalNeed=(mode,round)=>tenthUp(Realistic.needs(mode,round))+'%+';
 // The title is written again when the note changes between frames.
 let titleText=()=>'';
 function showTitle(text){

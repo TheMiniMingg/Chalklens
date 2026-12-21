@@ -82,12 +82,16 @@ function explainStep(round,guide,metric,items,live,summary){
   let detail=summary?'<p class="warning">'+esc(summary)+'</p>':'';
   if(guide&&Ladder.board(round)&&round>1){
     const {now,next,threshold}=Ladder.step(round,null,true);
-    const need=m=>needPercent(m,round);
-    const say=m=>{const text=(m==='safe'?'Play safe':'Max EV')+' needs '+need(m)+'%+';return m===mode?'<b>'+text+'</b>':text;};
-    const offers=items.map(({card,rates})=>{
-      // The raw Typical against the raw need, written as the strip writes them
-      // (shownPair), so the label never reads the other way (numbers audit 2, S2).
-      const pair=Ladder.probability(rates?.Typical)?shownPair(rates.Typical,mode,round):null;
+    // The raw Typical against the raw need, written as the strip writes them
+    // (shownPair), so the label never reads the other way (numbers audit 2, S2).
+    const pairs=items.map(({rates})=>rates?.n>=Ladder.leastMatches&&Ladder.probability(rates?.Typical)?shownPair(rates.Typical,mode,round):null);
+    // 1.14.5 (L6): when a card needs one decimal to read the right way, so does
+    // the chosen mode's need above it, as on the strip (needText).
+    const decimal=pairs.some(p=>p?.decimal);
+    const need=m=>m===mode&&decimal?decimalNeed(m,round):needPercent(m,round)+'%+';
+    const say=m=>{const text=(m==='safe'?'Play safe':'Max EV')+' needs '+need(m);return m===mode?'<b>'+text+'</b>':text;};
+    const offers=items.map(({card,rates},i)=>{
+      const pair=pairs[i];
       const label=!(rates?.n>=Ladder.leastMatches)?'not ranked':pair==null?'no Typical':
         'Typical '+pair.best+' · '+(pair.under?'below need':'at or above need');
       const est=metric==='Est'&&Ladder.probability(rates?.Est)?' · Est '+pct(rates.Est)+' experimental':'';
