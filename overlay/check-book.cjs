@@ -348,6 +348,33 @@ test('a "Make 1 pick" board under Round 1 is never R1 (1.14.5)',async()=>{
   for(let i=0;i<3;i++)await see(same,r1,16.5,1,[1]);
   assert.deepEqual([stats(same).runs,stats(same).rungs],[1,1]);
   assert.equal(python(same.file,{op:'lookup',board:{round:2,line:16.5,cards:r1}}).known,false);
+  // Round-label audit B, S1: one WINNER card read, so no proof R1 was passed.
+  // Through the panel, that board has no round and is left out, but the run
+  // stays open, so the game's GAME OVER still settles it.
+  const open=panel();
+  await ready(open);
+  live(open);
+  for(let i=0;i<3;i++){open.window.liveFrame(rows(r1,16.5),1,false,{picks:[2]});await pump(open);}
+  open.book.screen({kind:'pick',name:r1[2].name,points:20,verdict:'cleared',line:16.5});await pump(open);
+  results(open);
+  for(let i=0;i<3;i++){open.window.liveFrame(rows(r2,20.5),1,false,{picks:[1]});await pump(open);}
+  assert.deepEqual([stats(open).runs,stats(open).rungs],[1,1]);
+  open.book.screen({kind:'pick',name:r2[4].name,points:12,verdict:'missed',line:20.5,round:2,winners:3});await pump(open);
+  open.book.gameOver();
+  open.book.ladder([{round:1,names:[r1[2].name,r1[3].name]}]);await pump(open);
+  open.book.ended({screen:1,won:1,cashed:false,payout:0,free:true});await pump(open);
+  assert.deepEqual(sql(open,'SELECT round,outcome FROM run_rungs').map(r=>[r.round,r.outcome]),[[1,'passed']]);
+  assert.equal(sql(open,'SELECT outcome FROM runs')[0].outcome,'lost');
+  // Round-label recheck N3: ROUND 0 CLEARED with no open run (before any board,
+  // or after a loss) is left alone.
+  const none=panel();
+  none.book.cleared({round:0,ladder:[]});
+  await see(none,r1,16.5,1,[2]);
+  await save(none,'liveRecord',{picks:[0,1],outcome:'lost'});
+  results(none);
+  none.book.cleared({round:0,ladder:[]});
+  await see(none,r2,20.5,1,[1]);
+  assert.deepEqual([stats(none).runs,stats(none).rungs],[1,1]);
 });
 test('the same R1 again is a new run, reviewing it is not',async()=>{
   const p=panel();

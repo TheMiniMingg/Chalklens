@@ -865,7 +865,7 @@ window.Book=(()=>{
     // is proof for roundOf only; nothing is written to the book.
     if(n===0){
       const s=run&&!run.lost&&!run.cashed&&run.round===1?states.get(run.id+'/1'):null;
-      if(s?.run===run.id)s.roundCleared=true;
+      if(s&&s.run===run.id)s.roundCleared=true; // no open run: nothing to mark (recheck N3)
       return;
     }
     if(!Number.isInteger(n)||!Ladder.board(n))return;
@@ -977,7 +977,12 @@ window.Book=(()=>{
     // cards (round-label audit A, L2): the cards on this frame, so the board read
     // again keeps its round here too, as in sight.
     seenRound(round,picks,cards){
+      // 1.14.5 (round-label audit B, S1): a "Make 1 pick" board under Round 1
+      // with no proof has no round. It says nothing about the open run, which
+      // stays open, so the game's GAME OVER can still settle it.
+      const was=round;
       round=roundOf(round,picks,cards);
+      if(was&&!round)return;
       if(pending&&round===pending.round+1)flush(); // the round before ended unread
       if(!run)return;
       back=round<run.round?back+1:0;

@@ -21,10 +21,12 @@ The book lives outside every build folder so all Lens versions share it:
 import csv
 import json
 import os
+import re
 from pathlib import Path
 import sqlite3
 import sys
 import time
+import unicodedata
 
 BANDS = {'pace': ('Slow', 'Med', 'Fast'), 'defense': ('Elite', 'Avg', 'Weak'), 'minutes': ('Low', 'Med', 'High')}
 RESULTS = ('cleared', 'missed')
@@ -422,13 +424,27 @@ def replace_rung(db, run, rnd, old, key, cards, need, now):
     entries = [(run, key, move(r['token']), r['result'], r['points'], r['source'], r['game_date'], r['detail'], r['time'])
                for r in db.execute("SELECT %s FROM card_results WHERE run=? AND key=? AND source IN ('entry','screen')" % SAID_COLUMNS,
                                    (run, old['key'])) if move(r['token'])]
+    # 1.14.5 (short-board audit B, S1): a pick the game named whose card the
+    # partial board had not read is a pick of its card once that card is here,
+    # with the result the game showed for it. The rest stay by name.
+    left, named = [], []
+    for u in unplaced_of(old) if 'unplaced' in old.keys() else []:
+        c = card_for_name(u.get('name'), cards)
+        if c and c['token'] not in picks and len(picks) < need:
+            picks.append(c['token'])
+            if u.get('result') in RESULTS:
+                named.append((run, key, c['token'], u['result'], u.get('points'), 'screen', u.get('date'),
+                              detail_of({'from': u.get('from')}), now))
+        else:
+            left.append(u)
     db.execute('DELETE FROM card_results WHERE run=? AND key=?', (run, old['key']))
     db.execute('UPDATE rungs SET seen=MAX(seen-1,0) WHERE key=?', (old['key'],))
-    db.execute('UPDATE run_rungs SET key=?, picks=?, outcome=?, time=?, need=? WHERE run=? AND round=?',
-               (key, json.dumps(picks), outcome, now, need, run, rnd))
+    db.execute('UPDATE run_rungs SET key=?, picks=?, outcome=?, time=?, need=?, unplaced=? WHERE run=? AND round=?',
+               (key, json.dumps(picks), outcome, now, need, json.dumps(left) if left else None, run, rnd))
     db.execute('UPDATE rungs SET seen=seen+1 WHERE key=?', (key,))
     db.execute('UPDATE runs SET seed=? WHERE id=? AND seed=?', (key, run, old['key']))
     db.executemany('INSERT OR REPLACE INTO card_results(run,key,%s) VALUES(?,?,?,?,?,?,?,?,?)' % SAID_COLUMNS, entries)
+    db.executemany('INSERT OR IGNORE INTO card_results(run,key,%s) VALUES(?,?,?,?,?,?,?,?,?)' % SAID_COLUMNS, named)
     db.execute('DELETE FROM rung_odds WHERE run=? AND round=? AND key=?', (run, rnd, old['key']))
     apply_picks(db, run, key, picks, outcome, need)
 
@@ -517,7 +533,7 @@ def sight(db, raw, now):
     else:
         db.execute('UPDATE runs SET updated=?, last_round=MAX(last_round,?), seed=COALESCE(seed,?) WHERE id=?',
                    (now, rnd, key if rnd == 1 else None, run))
-    prior = db.execute('SELECT key, picks, outcome, need FROM run_rungs WHERE run=? AND round=?', (run, rnd)).fetchone()
+    prior = db.execute('SELECT key, picks, outcome, need, unplaced FROM run_rungs WHERE run=? AND round=?', (run, rnd)).fetchone()
     if prior is None:
         db.execute('INSERT INTO run_rungs(run,round,key,time,need) VALUES(?,?,?,?,?)', (run, rnd, key, now, need))
         db.execute('UPDATE rungs SET seen=seen+1 WHERE key=?', (key,))
@@ -627,6 +643,46 @@ def fold_name(name):
     return ' '.join(str(name).lower().split())
 
 
+# 1.14.5 (short-board audit B, S1): the panel's name match (book.js nameMatch),
+# for a pick the game named whose card a partial board had not read: the whole
+# name, a cut-off one ("Shai Gilgeous-Alexa..."), an initial ("K. Bryant") or the
+# last names. Only one card may fit.
+LOOKALIKE = str.maketrans('авекмнорстухіјѕ', 'abekmhopctyxijs')
+SUFFIXES = {'jr', 'sr', 'ii', 'iii', 'iv'}
+
+
+def fold_words(text):
+    t = unicodedata.normalize('NFD', str(text or '').lower().translate(LOOKALIKE))
+    t = re.sub('[\u0300-\u036f]', '', t)
+    t = re.sub(r"[’'`]", '', t)
+    t = re.sub(r'[^a-z0-9. ]+', ' ', t).replace('.', '. ')
+    return ' '.join(t.split())
+
+
+def card_for_name(raw, cards):
+    text = str(raw or '').strip()
+    cut = text.endswith('...') or text.endswith('…')
+    said = fold_words(re.sub(r'(\.\.\.|…)$', '', text)).replace('.', ' ').split()
+    if len(''.join(said)) < 3:
+        return None
+    plain = ' '.join(said)
+    words = lambda c: fold_words(c.get('name')).replace('.', ' ').split()
+    bare = lambda w: w[:-1] if len(w) > 2 and w[-1] in SUFFIXES else w
+    ends = lambda w, tail: len(w) > len(tail) and w[len(w) - len(tail):] == tail
+    tests = [
+        lambda w: ' '.join(w) == plain,
+        lambda w: cut and len(plain) >= 5 and ' '.join(w).startswith(plain),
+        lambda w: len(said) > 1 and len(said[0]) == 1 and len(w) > 1 and w[0][0] == said[0] and
+        (' '.join(w[1:]).startswith(' '.join(said[1:])) if cut else ' '.join(w[1:]) == ' '.join(said[1:])),
+        lambda w: not (len(said) == 1 and said[0] in SUFFIXES) and (ends(w, said) or ends(bare(w), said)),
+    ]
+    for test in tests:
+        found = [c for c in cards if test(words(c))]
+        if found:
+            return found[0] if len(found) == 1 else None
+    return None
+
+
 def place_unplaced(raw, line, have):
     """Validate picks the game named whose card is not on a partial board, and
     merge them by name into those stored. A name already stored keeps its
@@ -704,7 +760,10 @@ def screen(db, raw, now):
     stored = unplaced_of(rung)
     unplaced, reply_notes = place_unplaced(raw.get('unplaced'), line, stored)
     count = raw.get('winners')
-    if count is not None and (not isinstance(count, int) or isinstance(count, bool) or not 0 <= count <= len(cards)):
+    # 1.14.5 (round-label audit B, seen in passing): a board read in part still
+    # had ten cards in the game, so "+N See who won" can name more than were read.
+    size = 10 if is_partial(key) else len(cards)
+    if count is not None and (not isinstance(count, int) or isinstance(count, bool) or not 0 <= count <= size):
         raise BookError('Check how many cleared on the game.')
     said = {r['token']: r for r in db.execute(
         "SELECT * FROM card_results WHERE run=? AND key=? AND source IN ('entry','screen')", (run, key))}
@@ -732,7 +791,7 @@ def screen(db, raw, now):
         known = {r['token']: r['result'] for r in db.execute(
             "SELECT token, result FROM card_results WHERE run=? AND key=? AND source IN ('entry','screen')", (run, key))}
         cleared = sum(v == 'cleared' for v in known.values())
-        possible = len(cards) - sum(v == 'missed' for v in known.values())
+        possible = size - sum(v == 'missed' for v in known.values())
         if rung['winners'] is not None and rung['winners'] != count or not cleared <= count <= possible:
             reply_notes.append('winners')
         elif rung['winners'] is None:
