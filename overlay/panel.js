@@ -474,7 +474,7 @@ function how() {
     (bridge?'<h3>Capture one board</h3><p>Use Capture area or press Control + Shift + Command + 4, drag around the cards and line, then click Paste. Open saved images with ⌘O. Scroll and repeat for the same round. Choose New board before the next round.</p><p>Live overlay follows the shared Chalkboard window. Scroll and pause to collect cards. Each frame needs a line and complete cards. A missing or doubtful average is marked Check PPG. On captured boards, Check PPG withholds Est from the list and comparison until a suitable card PPG is supplied. The printed PPG only checks that the right card was read. H, W and Est do not use it. Live uses regular-season games of 5+ minutes. The sample filter applies only in review. An unreadable round limits the list to this frame. Reset between boards if the line and round repeat. It never clicks, selects players or records video.</p>'+
       '<h3>The live panel</h3><p>Cards are listed best first, in the order of the ★: Typical in whole percent, then H, then the card read first. The ★ card is the largest, ◆ cards come next, and every other card takes one line. Cards that cannot be ranked (fewer than 5 matched games, Check hints, Rescan) come last. Board order lists the cards as they were read instead.</p>'+
       '<p>Above the cards, the strip says what you hold and what the chosen mode needs, draws the best pick against that need, and shows the cash-out tip when it fires; the tip also shows on the game, next to the line to beat. In R2–R4 it fires 5 points under the need; from R5, where the top badge runs high, as soon as the best is under it. In R2–R4 under the need by less, a note says no tip doesn’t mean go on and on the game the tip’s place shows Under the need; from R5 the note says the top badge runs high there. Both modes’ needs look ahead at how often the top pick really passed each later round (the Math sheet has the rates). On R1 it shows the chance that the two top cards both clear. Until all ten cards are read it says what it is waiting for. The top bar shows the round, the line and a dot that turns green once all ten cards are read and current. Saving is quiet: only what needs you is shown. Stop, Hide controls, Reset and Record picks are under ⋯.</p>'+
-      '<p>The switches add to the base view and are remembered: Needs (both modes against the best pick, and the needs for every round), Stats (era, PPG, hints, raw match rate, games, W and points SD under each card), My picks (how often you picked each player in this era and how those picks did, from the ladder book, Lens 1.14.2 on), Who (the teams he played for in this era, his minutes a game and his points a game season by season, from the card’s own games; also on hover) and Odds (your real odds: how often you cleared each round with your own picks and your chance of reaching it, from your ladder book, each with its 95% range (±); a round shows a rate from 30 rounds played). Under ⋯, Board order lists the cards in the game’s order and Compact list puts the ★ and ◆ cards on one line too. Click a card, or press Enter on it, and its badge blinks on the game. Est compares the experimental estimate and moves the ★ to it, as before, so it starts off with every overlay. Text size is under ⋯, or press ⌘+, ⌘− and ⌘0. No switch changes a number, a badge or the ★.</p><p>On the game, the ★ badge is filled yellow with a ★ before the number when it fits, the ◆ badge is tinted teal with a teal ring, and every other badge has white text and no ring. Orange text means fewer than 10 games or all or no clears; on the ★ badge an orange ring says it.</p>':'')+
+      '<p>The switches add to the base view and are remembered: Needs (both modes against the best pick, and the needs for every round), Stats (era, PPG, hints, raw match rate, games, W and points SD under each card), My picks (how often you picked each player in this era and how those picks did, from the ladder book, Lens 1.14.2 on), Who (the teams he played for in this era, his minutes a game and his points a game season by season, from the card’s own games; also on hover) and Odds (your real odds: how often you cleared each round with your own picks and your chance of reaching it, from your ladder book, each with its 95% range (±); a round shows a rate from 30 rounds played). Under ⋯, Board order lists the cards in the game’s order, Compact list puts the ★ and ◆ cards on one line too, and Edge estimates shows under the cards what the test runs say about profit: what the best measured rule (cash out after R4) gave back per $1 on each test, with its 95% range, and the same at your own rates once your ladder book has enough rounds. Click a card, or press Enter on it, and its badge blinks on the game. Est compares the experimental estimate and moves the ★ to it, as before, so it starts off with every overlay. Text size is under ⋯, or press ⌘+, ⌘− and ⌘0. No switch changes a number, a badge or the ★.</p><p>On the game, the ★ badge is filled yellow with a ★ before the number when it fits, the ◆ badge is tinted teal with a teal ring, and every other badge has white text and no ring. Orange text means fewer than 10 games or all or no clears; on the ★ badge an orange ring says it.</p>':'')+
     '<h3>Board history</h3><p>Choose History to revisit earlier rounds and player evaluations without changing the board. Local saving keeps committed boards and changed live lists on this device, including matched rows. Turn it off or delete a local snapshot in History. Examples are excluded. A saved time does not establish pre-reveal timing. Archived card reports keep their original values separate from any reconstruction. Choose Show calculation and inputs for the math. Show games and scores can expose the target and later games.</p>'+
     '<h3>Matched rate</h3><p>Count games strictly over the line and divide by all games matching the player, era, pace, opponent defense and minutes. Ties stay in the denominator. Regular-season games of 5+ minutes are included by default, the same games the cards average. Overall ignores the three hints. Orange flags fewer than 10 matches or all or no clears. A dash means no rate. The median counts each rated card once, including zero clears. Unrated cards are excluded and sorted last. Omit one season at a time to see how much the sample changes. These ranges measure sensitivity only. Choose Est in Sort to display the experimental comparison.</p>'+
     '<h3>Weighted rate · W</h3><p>The pace and defense figures behind the cards differ a little from ours, so a game close to a cutoff may have printed the other hint. W counts every game in the card’s minutes band by how likely it is to have printed both hints. “23.5 g” says how many full matches those weights are worth. Under 10 is orange. W never sets the star or the order.</p>'+
@@ -752,6 +752,15 @@ function placeCards(rows,top){
   boardOrder.end=spots.some(([id])=>Math.floor(slots.get(id)/2)===lastRow);
 }
 // The ten cards for the ladder book, in board order when that is proven.
+// 1.14.5: every card read on this board so far, current or not, for the book
+// to save marked partial if the round ends before all ten are current at once.
+function readSoFar(){
+  const cards=liveCards.filter(r=>!r.invalid&&r.reason!=='Check hints').map(({card})=>{
+    const {ppg,conflict}=keptPPG(card);
+    return {...card,ppg,known:conflict?[]:knownPPG(card)};
+  });
+  return {cards,line:liveLine,round:liveRound,picks:livePicks};
+}
 function bookBoard(){
   const cards=reviewable().map(({card})=>{
     const {ppg,conflict}=keptPPG(card);
@@ -1001,6 +1010,9 @@ function redrawLive(){
   if(mode!=='live')return;
   if(paused)showTitle(titleText);else renderLive(true,true);
 }
+// otherLine: another line read on this board, and on how many frames in a row (1.14.5).
+let otherLine=null;
+const newLineFrames=2;
 let liveCards=[], livePicks=[], liveLine=null, liveRound=0, reviewing=false, liveBlocked='', paused=true, liveTitle='', reviewedGroup=null, rowsHTML='';
 function pauseLive(){
   $('liveMath').onclick=null;
@@ -1023,7 +1035,7 @@ function clearLive(keepGroup=false){
   holdCash('');
   recent.clear();
   ppgReads.clear();boardOrder={known:null,slots:new Map()};
-  liveCards=[];livePicks=[];liveRound=0;liveLine=null;liveBlocked='';
+  liveCards=[];livePicks=[];liveRound=0;liveLine=null;liveBlocked='';otherLine=null;
   window.Book?.sightLive([],null,0);
   $('livePlan').value='guide';
   $('livePlan').disabled=false;
@@ -1100,10 +1112,11 @@ const readFrame=(rows,round,reset,terms={},generation=liveGeneration,top=false)=
   if(reset || !round || round!==liveRound)clearLive(!reset&&!round&&!liveRound&&rows.length>0&&!!liveGroup);
   if(round&&!reset){
     liveRound=round; // Header evidence survives empty or wholly rejected rows.
-    // The header stays up while a round is revealed. Only a frame with cards on
-    // it can show that a round has started.
-    if(rows.length)window.Book?.seenRound(round);
     livePicks=Ladder.mergePicks(livePicks,terms);
+    // The header stays up while a round is revealed. Only a frame with cards on
+    // it can show that a round has started. 1.14.5: with the picks it asks for,
+    // as "Make 1 pick" under Round 1 is a later round.
+    if(rows.length)window.Book?.seenRound(round,livePicks);
     if(!Ladder.termsOK(round,terms)){$('livePlan').value='other';$('livePlan').disabled=true;}
   }
   // A card whose name or years cannot be matched is skipped. The cards already
@@ -1126,12 +1139,25 @@ const readFrame=(rows,round,reset,terms={},generation=liveGeneration,top=false)=
   if(liveCards.length===10)window.Book?.strangers(rows.filter(r=>!liveCards.some(k=>liveID(k.card)===liveID(r.card))).length,rows.length);
   const target=rows[0].line;
   if(!C.validLine(target)||rows.some(r=>r.line!==target)||(liveLine!=null && liveLine!==target)){
-    recent.clear();
-    settleFrame(skipped);
-    holdCash('');
-    showTitle(()=>'Line changed · last read at Line '+liveLine+' · check or reset');
-    return;
+    // 1.14.5: a frame that reads another line is held, and the cards read on
+    // this board stay current (Dec 20: frames that read Line 18.5 as 10.5 wiped
+    // them, so some boards never had all ten). Lens holds such frames too, and
+    // only sends another line once it was read on 3 frames in a row. The same
+    // other line on 2 frames in a row here is a new board.
+    const other=C.validLine(target)&&rows.every(r=>r.line===target)?target:null;
+    otherLine=other!=null&&otherLine?.line===other?{line:other,frames:otherLine.frames+1}:{line:other,frames:1};
+    if(other==null||otherLine.frames<newLineFrames){
+      settleFrame(skipped);
+      holdCash('');
+      showTitle(()=>'Line changed · last read at Line '+liveLine+' · check or reset');
+      return;
+    }
+    clearLive();
+    liveRound=round;
+    livePicks=Ladder.mergePicks(livePicks,terms);
+    if(!Ladder.termsOK(round,terms)){$('livePlan').value='other';$('livePlan').disabled=true;}
   }
+  otherLine=null;
   const key=liveID;
   const seen=new Set(),incomplete=new Set(); // cards with a field missing on this frame
   liveLine=target;
@@ -1177,8 +1203,9 @@ const readFrame=(rows,round,reset,terms={},generation=liveGeneration,top=false)=
   if(liveCards.every(r=>!r.invalid&&recent.has(liveID(r.card)))&&!liveBlocked)rememberLive();
   const read=reviewable().length;
   if(liveRound&&!liveBlocked){
-    // SOLVED needs a frame in which every card was identified.
-    if(read<10)window.Book?.progress(read,boardOrder.known);
+    // SOLVED needs a frame in which every card was identified. 1.14.5: the
+    // book also gets every card read so far, to save if the round ends first.
+    if(read<10)window.Book?.progress(read,boardOrder.known,readSoFar());
     else{
       const {cards,ordered}=bookBoard();
       if(!skipped)window.Book?.sightLive(cards,liveLine,liveRound,livePicks,ordered);
@@ -1304,9 +1331,9 @@ function whoText(c){
 // What the live list shows beyond the essentials (1.14.3). Each extra opens in
 // place and stays as it was left. Est is not among them: it moves the star, so
 // it still starts off with every overlay.
-const viewKey='chalk.lens.view',view={needs:false,stats:false,mine:false,who:false,order:false,compact:false,real:false};
+const viewKey='chalk.lens.view',view={needs:false,stats:false,mine:false,who:false,order:false,compact:false,real:false,edge:false};
 try{const saved=JSON.parse(window.localStorage.getItem(viewKey)||'{}');for(const k in view)view[k]=saved?.[k]===true;}catch{}
-const viewButtons={needs:'viewNeeds',stats:'viewStats',mine:'viewMine',who:'viewWho',order:'viewOrder',compact:'viewCompact',real:'viewReal'};
+const viewButtons={needs:'viewNeeds',stats:'viewStats',mine:'viewMine',who:'viewWho',order:'viewOrder',compact:'viewCompact',real:'viewReal',edge:'viewEdge'};
 function showView(){
   for(const [k,id] of Object.entries(viewButtons)){
     $(id).setAttribute('aria-pressed',String(view[k]));
@@ -1318,7 +1345,8 @@ for(const [k,id] of Object.entries(viewButtons))$(id).onclick=()=>{
   try{window.localStorage.setItem(viewKey,JSON.stringify(view));}catch{} // else for this session only
   showView();
   if(k==='mine'&&view.mine)loadPicks();
-  if(k==='real'&&view.real)loadReal();
+  if((k==='real'||k==='edge')&&view[k])loadReal();
+  if(k==='edge')showEdge();
   renderLive(true,true);
 };
 showView();
@@ -1351,7 +1379,7 @@ function afterResults(){
 // asks again after it. Display only: no number, badge or ★ changes.
 const real={data:null,error:'',asking:false,at:0,timer:null};
 function loadReal(soon=false){
-  if(!view.real)return;
+  if(!view.real&&!view.edge)return;
   const wait=soon?Math.max(real.asking?4000:0,real.at+20000-Date.now()):0;
   if(wait>0){afterResultsReal(wait);return;}
   if(real.asking)return;
@@ -1360,10 +1388,11 @@ function loadReal(soon=false){
     real.asking=false;real.at=Date.now();
     if(!r?.rounds){real.error=r?.error||'No reply from the ladder book.';}else{real.error='';real.data=r;}
     if(!paused)showReal();
+    showEdge();
   });
 }
 function afterResultsReal(delay=4000){
-  if(!view.real||real.timer)return;
+  if(!view.real&&!view.edge||real.timer)return;
   real.timer=setTimeout(()=>{real.timer=null;loadReal(true);},delay);
 }
 const pct0=v=>Math.round(100*v)+'%';
@@ -1404,6 +1433,58 @@ function showReal(){
     (d.left_out?d.left_out+(d.left_out===1?' round has':' rounds have')+' no result read and '+(d.left_out===1?'is':'are')+' left out, so a rate can run a little high. ':'')+
     'Display only: no badge or ★ changes.</small>';
 }
+// Edge estimates (1.14.5): what the test runs say about profit, for players
+// deciding how to play. Off at first, under ⋯, and shown under the cards so it
+// never moves the strip or the list. Display only: no number, badge, ★, need
+// or tip changes. Every pick in both tests was Lens's top badge, every game
+// was played to the end, in free play. Counts: audits/high-low-test (night of
+// Dec 19–20) and audits/1144-test-runs-2 (Dec 20 day). Back per $1 for the R4
+// rule is the R1–R4 clear rates multiplied, × 5.5, worked out here from the
+// counts; low uses only the games whose R1 board was saved (6 night games had
+// none and went 14 for 16 on R2–R4, rewind-economics audit 2). The 95% ranges,
+// chances and the rest are from lens-1.14.5/scripts/edge_numbers.py (Beta per
+// round, 40,000 draws, both counts) and the audits it cites; audited for 1.14.5.
+const EDGE={
+  cash:5.5,
+  tests:[
+    {name:'Night, Dec 19–20',games:254,clears:[[195,248],[129,200],[81,125],[51,82]],low:[[195,248],[124,195],[76,119],[47,77]],range:'80–139%',above:'65–78%'},
+    {name:'Day, Dec 20',games:207,clears:[[155,207],[94,154],[58,94],[32,58]],range:'60–113%',above:'13%'},
+    {name:'Both',games:461,clears:[[350,455],[223,354],[139,219],[83,140]],low:[[350,455],[218,349],[134,213],[79,135]],range:'78–119%',above:'36–47%'}
+  ]
+};
+function edgeBack(clears){return EDGE.cash*clears.reduce((a,[w,n])=>a*w/n,1);}
+function edgeSpan(t){
+  const hi=Math.round(100*edgeBack(t.clears)),lo=t.low?Math.round(100*edgeBack(t.low)):hi;
+  return (lo===hi?hi:Math.min(lo,hi)+'–'+Math.max(lo,hi))+'%';
+}
+// Your own runs: the same rule at your own R1–R4 rates, from Your real odds
+// (the reach of R5, × 5.5), once each of R1–R4 has a rate.
+function edgeMine(){
+  const d=real.data;
+  if(!d)return 'Your own runs: '+(real.error?esc(real.error):'reading the ladder book…');
+  const r5=d.rounds.find(r=>r.round===5);
+  if(r5?.reach==null)return 'Your own runs: shows here once your ladder book has '+d.minimum+' rounds played to a result at each of R1–R4 (Odds shows your rates).';
+  const half=reachHalf(d.rounds,5);
+  return 'Your own runs: the same rule at your own R1–R4 rates would give back '+pct0(EDGE.cash*r5.reach)+(half!=null?' ±'+Math.round(100*EDGE.cash*half):'')+' (rough: from your ladder book).';
+}
+function showEdge(){
+  const box=$('liveEdge');
+  box.hidden=!view.edge;
+  if(box.hidden)return;
+  const rows=EDGE.tests.map((t,i)=>'<tr'+(i===EDGE.tests.length-1?' class="now"':'')+'><td>'+t.name+'</td><td>'+t.games+'</td><td>'+edgeSpan(t)+'</td><td>'+t.range+'</td></tr>').join('');
+  const both=EDGE.tests.at(-1);
+  box.innerHTML='<table class="needTable"><caption>Is there an edge? · cash out after R4 (5.5x), the ★ every pick</caption>'+
+    '<thead><tr><th>Test</th><th>Games</th><th>Back per $1</th><th>95% range</th></tr></thead><tbody>'+rows+'</tbody></table>'+
+    '<small><b>So far about break-even, not proven.</b> Chance this rule beats break-even: about '+both.above+' on both tests ('+EDGE.tests[0].above+' on the night test alone).</small>'+
+    '<small>Best rule measured: take the ★, climb R2–R4, cash out after R4. Cashing after R3 or R5 came out about the same; going for 20x or more gave back about 50–85%.</small>'+
+    '<small>It cashes about 1 run in 5 or 6 and the others lose the entry. Over 100 runs a losing streak of 16 is normal. At $5 a run: about $0 a run on average (95%: −$1.09 to +$0.96).</small>'+
+    '<small>It needs R2–R4 picks to clear about 62%: they cleared 62% (63–64% at night, 60% by day). After R1 the ★ cleared 60% against 64% shown; the cash-out needs use the real rates.</small>'+
+    '<small>An average card gave back 63–85% (night test): a loss at every rung.</small>'+
+    '<small>Bet size: at the combined rates the math’s best stake is about 0% of your bankroll; at the night test’s best case it was 0.4–0.7% a run (a quarter of Kelly).</small>'+
+    '<small>'+edgeMine()+'</small>'+
+    '<small>Free play only. Settling it takes thousands more games played to the end. Rewind’s rules ban bots and automated play and let Chalkboard limit entries or void winnings. Display only: no badge, ★ or tip changes.</small>';
+}
+showEdge();
 function mineLine(c){
   const p=picks.map?.get(c.pid+'/'+c.era);
   const text=!picks.map?(picks.error?'You: unavailable':'You: …'):!p?.picked?'You: —':

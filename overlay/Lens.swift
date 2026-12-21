@@ -703,12 +703,13 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
 
     // What Lens read on a result or end screen, and what the run list did, for the end-screen log.
     // glimpse: read from a frame a newer one replaced (1.14.4, see Overlay.glimpsed).
-    private func logScreen(_ boxes:[[String:Any]],glimpse:Bool=false) {
+    private func logScreen(_ boxes:[[String:Any]],glimpse:Bool=false,held:Bool=false) {
         guard EndScreenLog.relevant(boxes) else {return}
         let opt={ (v:Int?) -> Any in v.map { $0 as Any } ?? NSNull() }
         var read:[String:Any]=["mode":runs.state.mode.rawValue,"reason":runs.state.reason,"rows":runs.state.rows.count,
                                "unsettled":runs.unsettled,"readings":runs.readingsSeen]
         if glimpse {read["glimpse"]=true}
+        if held {read["held"]=true}
         if let end=SessionRuns.summary(boxes) {
             var summary:[String:Any]=["won":end.won,"payout":end.payout,"cashedOut":end.cashedOut]
             if end.winner {summary["winner"]=true}
@@ -781,8 +782,10 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
     // A frame Overlay accepted (marks, or none on a result screen), or a result
     // screen glimpsed from a superseded frame. A glimpse changes nothing on
     // screen: no live cards, no badges, no board for the book.
-    private func take(_ marks:[Mark],_ boxes:[[String:Any]],glimpse:Bool=false) {
-        if glimpse {bookResults(boxes)} else {publish(marks,boxes:boxes)}
+    // held (1.14.5): a frame Overlay held for a misread line. Like a glimpse it
+    // never reaches the panel, but Runs and the End screens log see it as before.
+    private func take(_ marks:[Mark],_ boxes:[[String:Any]],glimpse:Bool=false,held:Bool=false) {
+        if glimpse || held {bookResults(boxes)} else {publish(marks,boxes:boxes)}
         if !glimpse && !marks.isEmpty {overlay?.placeTip(GameScreens.tipSpot(boxes).map {BadgeView.TipSpot(area:$0.area,cover:$0.cover)})}
         // Only the live path after Overlay verifies the source, revision
         // and frame token. Empty marks can still carry a receipt.
@@ -790,7 +793,7 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
         runs.observe(boxes,offer:!glimpse && marks.contains { $0.identity != nil })
         if runs.state.revision != revision {sendRuns()}
         sendEnd()
-        logScreen(boxes,glimpse:glimpse)
+        logScreen(boxes,glimpse:glimpse,held:held)
         // Lens reads a still screen once. The latest Game Over reading
         // counts after a second with no new one (not a lone paid reading under GAME OVER).
         if runs.unsettled {
@@ -881,6 +884,10 @@ final class Lens: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
             live.glimpsed = { [weak self] boxes in
                 guard let self, self.session == key, GameScreens.result(boxes) else {return}
                 self.take([],boxes,glimpse:true)
+            }
+            live.held = { [weak self] boxes in
+                guard let self, self.session == key else {return}
+                self.take([],boxes,held:true)
             }
             // A reloaded WebKit document starts at generation zero.
             web.callAsyncJavaScript("window.invalidateLive(generation)",arguments:["generation":frameGeneration],

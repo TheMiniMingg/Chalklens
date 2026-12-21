@@ -82,6 +82,19 @@ import AppKit
             _=board.accept([mark],boxes:round)
             precondition(board.best==nil)
         }
+        // 1.14.5: a frame that reads another line is held and the board kept, with
+        // its best card. Only the same other line on 3 frames in a row is a new board.
+        var lined=LiveBoard()
+        let at={(line:Double,pid:Int) in Mark(card:LiveCard(name:"Player",pace:"Med",defense:"Avg",minutes:"Med",era:2015,pid:pid,ppg:nil),
+            reason:nil,left:0,right:1,y:0.5,height:0.05,rate:0.68,line:line,over:17,n:25)}
+        precondition(lined.accept([at(18.5,1),at(18.5,2)],boxes:round).count==2 && !lined.held)
+        let kept=lined.best
+        precondition(kept != nil && lined.accept([at(10.5,2)],boxes:round).isEmpty && lined.held && lined.best==kept &&
+                     lined.warning==LiveBoard.misread)
+        precondition(lined.accept([at(18.5,3)],boxes:round).count==1 && !lined.held && lined.warning==nil)
+        for _ in 1..<LiveBoard.newLine {precondition(lined.accept([at(10.5,1)],boxes:round).isEmpty && lined.held)}
+        precondition(lined.accept([at(10.5,1)],boxes:round).count==1 && !lined.held)
+        precondition(lined.accept([at(18.5,3)],boxes:round).isEmpty && lined.held)
         mark.over=1;mark.n=16;mark.rate=1.0/16
         precondition(mark.displayedH==63)
         precondition(BadgeLayout.make(mark,space:88,size:13,color:.white)?.text.string=="6.3%")

@@ -1033,6 +1033,63 @@ test('Real odds: off at first, a table by round from the ladder book, thin round
   times(3,()=>q.show());q.el('viewReal').onclick();await new Promise(r=>setImmediate(r));times(1,()=>q.show());
   assert.match(q.el('liveReal').innerHTML,/Your real odds: The ladder book is off\./);
 });
+test('Edge estimates (1.14.5): off at first, under ⋯, under the cards, the R4 rule from the test counts, your own runs from the book, display only',async()=>{
+  const store=memory(),p=offered(3,15.5,3,store);
+  let asked=0,rounds=[[1,195,53],[2,129,71],[3,81,44],[4,51,31],[5,27,24],[6,10,15],[7,2,7],[8,1,1]];
+  const book=list=>{
+    const r=list.map(([round,passed,lost])=>{const games=passed+lost;return {round,passed,lost,games,rate:games>=30?passed/games:null,reach:null};});
+    let reach=1;for(const x of r){x.reach=reach;reach=reach!=null&&x.rate!=null?reach*x.rate:null;}
+    return {rounds:r,all8:null,left_out:0,minimum:30,since:1};
+  };
+  p.window.Book.rounds=()=>{asked++;return Promise.resolve(book(rounds));};
+  times(3,()=>p.show());
+  assert.equal(p.run('view').edge,false);
+  assert.equal(p.el('liveEdge').hidden,true);
+  assert.equal(asked,0);
+  // A menu switch under ⋯, after the cards in the page, so it never moves the strip or the list.
+  const page=fs.readFileSync(__dirname+'/panel.html','utf8');
+  assert.match(page,/<button id="viewEdge" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false"[^>]*>Edge estimates<\/button>/);
+  assert.ok(page.indexOf('id="liveEdge"')>page.indexOf('id="liveRows"'));
+  assert.ok(page.indexOf('id="viewEdge"')<page.indexOf('id="liveBody"'));
+  const before=p.html(),sent=p.messages.filter(m=>m.action!=='ladder').length;
+  p.el('viewEdge').onclick();
+  assert.equal(p.run('view').edge,true);
+  assert.equal(p.el('liveEdge').hidden,false);
+  assert.equal(asked,1);
+  await new Promise(r=>setImmediate(r));
+  const box=p.el('liveEdge').innerHTML;
+  // Back per $1 for the R4 rule from the counts: night 112% (107% from games whose R1 was saved), day 86%, both 97–100%.
+  assert.ok(box.includes('<tr><td>Night, Dec 19–20</td><td>254</td><td>107–112%</td><td>80–139%</td></tr>'),box);
+  assert.ok(box.includes('<tr><td>Day, Dec 20</td><td>207</td><td>86%</td><td>60–113%</td></tr>'),box);
+  assert.ok(box.includes('<tr class="now"><td>Both</td><td>461</td><td>97–100%</td><td>78–119%</td></tr>'),box);
+  assert.equal(p.run('edgeBack(EDGE.tests[0].clears).toFixed(4)'),'1.1242');
+  assert.equal(p.run('edgeBack(EDGE.tests[2].clears).toFixed(4)'),'1.0029');
+  assert.equal(p.run('EDGE.tests[2].clears.map((r,i)=>r.map((v,j)=>v-EDGE.tests[0].clears[i][j]-EDGE.tests[1].clears[i][j])).flat().join()'),'0,0,0,0,0,0,0,0');
+  assert.match(box,/<b>So far about break-even, not proven\.<\/b> Chance this rule beats break-even: about 36–47% on both tests \(65–78% on the night test alone\)/);
+  assert.match(box,/Free play only\. Settling it takes thousands more games/);
+  assert.match(box,/Rewind’s rules ban bots and automated play/);
+  // Your own runs: the same rule at your R1–R4 rates (the night counts here: 112%).
+  assert.match(box,/Your own runs: the same rule at your own R1–R4 rates would give back 112% ±\d+ \(rough: from your ladder book\)\./);
+  // Too few rounds at R4: it says what it waits for.
+  rounds=rounds.map(([r,w,l])=>r===4?[4,10,9]:[r,w,l]);
+  p.run('real.at=0');p.window.liveFrame([],0,true);p.tick(4000);await new Promise(r=>setImmediate(r));
+  assert.equal(asked,2);
+  assert.match(p.el('liveEdge').innerHTML,/Your own runs: shows here once your ladder book has 30 rounds played to a result at each of R1–R4 \(Odds shows your rates\)\./);
+  // Display only: the cards, the badges and the ★ are as before, and nothing goes to the overlay.
+  times(1,()=>p.show());
+  assert.equal(p.html(),before);
+  assert.equal(p.messages.filter(m=>m.action!=='ladder').length>=sent,true);
+  assert.deepEqual(p.messages.slice(sent).filter(m=>m.action==='flashCard'),[]);
+  // Remembered, and the Odds table stays off.
+  assert.equal(JSON.parse(store.getItem('chalk.lens.view')).edge,true);
+  assert.equal(p.el('liveReal').hidden,true);
+  const q=offered(2,15.5,3,store);q.window.Book.rounds=()=>Promise.resolve({error:'The ladder book is off.'});
+  times(3,()=>q.show());q.run('loadReal()');await new Promise(r=>setImmediate(r));
+  assert.equal(q.el('liveEdge').hidden,false);
+  assert.match(q.el('liveEdge').innerHTML,/Your own runs: The ladder book is off\./);
+  // Off again: hidden.
+  p.el('viewEdge').onclick();assert.equal(p.el('liveEdge').hidden,true);
+});
 test('text size: steps from 85% to 140%, 110% to start, remembered, with ⌘+ ⌘− and ⌘0',()=>{
   const store=memory(),p=panel(true,store);
   assert.equal(p.style['--text'],'1.1');assert.equal(p.el('textSize').textContent,'110%');

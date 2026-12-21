@@ -91,10 +91,19 @@ struct LiveBoard {
     private var line: Double?
     private var hints=[String:LiveCard]()
     private var scores=[String:Mark.Rank]()
+    // 1.14.5: another line read on this board, and on how many frames in a row.
+    private var other:(line:Double,frames:Int)?
     var best:Mark.Rank? {Mark.best(Array(scores.values))}
     private(set) var warning: String?
+    // 1.14.5: this frame read another line than the board's, so it was held:
+    // no badges, and nothing for the panel or the book but a result screen.
+    private(set) var held=false
+    // The same other line on this many frames in a row is a new board.
+    static let newLine=3
+    static let misread="Line misread · board kept"
 
     mutating func accept(_ marks:[Mark], boxes:[[String:Any]]) -> [Mark] {
+        held=false
         if Reader.hint(for:boxes).hasPrefix("Results") {
             self=LiveBoard()
             return []
@@ -114,11 +123,29 @@ struct LiveBoard {
         }
         warning=nil
         guard let target=marks.first?.line else {scores.removeAll();return []}
-        guard (line == nil || line == target), marks.allSatisfy({$0.line == target}) else {
-            scores.removeAll()
-            warning="Line changed · verify or reset"
+        guard marks.allSatisfy({$0.line == target}) else {
+            held=true
+            warning=Self.misread
             return []
         }
+        if let line,line != target {
+            // 1.14.5: on Dec 20 single frames of a board read Line 18.5 as 10.5.
+            // Each one wiped the panel's cards, and a board read that way might
+            // never have all ten at once, so the book left its round out. Such a
+            // frame is held and the board kept. Only the same other line on 3
+            // frames in a row is a new board.
+            let frames=(other?.line == target ? other?.frames ?? 0 : 0)+1
+            guard frames >= Self.newLine else {
+                other=(target,frames)
+                held=true
+                warning=Self.misread
+                return []
+            }
+            let number=round
+            self=LiveBoard()
+            round=number
+        }
+        other=nil
         var visible=[Mark]()
         let duplicate=Set(Dictionary(grouping:marks.compactMap(\.identity),by:{$0}).filter{$0.value.count>1}.keys)
         for var mark in marks {
@@ -727,6 +754,10 @@ final class Overlay {
     // list and the ladder book what happened. Never a board, badges or a status:
     // Lens keeps only the result screens (GameScreens.result) and drops the rest.
     var glimpsed: (([[String:Any]]) -> Void)?
+    // A frame LiveBoard held because it read another line (1.14.5): its text
+    // goes to Runs, the End screens log and, on a result screen, the book, but
+    // never to the panel, so the cards read on this board stay current.
+    var held: (([[String:Any]]) -> Void)?
     var invalidated:(()->Void)?
     var interrupted:(()->Void)?
     #if STABILITY_CHECK
@@ -1204,6 +1235,14 @@ final class Overlay {
                         guard let id=self.targetID,ChalkboardWindow.visibleFrame(id:id,owner:self.owner) != nil
                             else {self.disconnect();continue}
                         marks=self.board.accept(marks,boxes:acceptedBoxes)
+                        if self.board.held {
+                            // No badges on a held frame, as on a misread line before.
+                            self.view.hint=nil
+                            self.view.marks=[]
+                            self.showHint(self.board.warning ?? LiveBoard.misread)
+                            self.held?(acceptedBoxes)
+                            continue
+                        }
                         if !marks.isEmpty,Reader.clock(in:acceptedBoxes)==nil,
                            let frames=self.frames,self.clockRecovery==nil {
                             // Only a confirmed board can request the small fallback.

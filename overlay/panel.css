@@ -779,6 +779,10 @@ button.menuItem:hover:not(:disabled){background:var(--soft)}
 /* With Stats on: the legend, the coverage line and the caption. */
 #liveBody .legendLine{order:4;margin:6px 0 0;font-size:11px;color:var(--teal);white-space:pre}
 #liveBody #liveCoverage{order:5;margin:4px 0 0;font-size:11px}
+/* Edge estimates (1.14.5): under the cards, off at first, so it never moves the strip or the list. */
+#liveBody #liveEdge{order:5;margin:8px 0 0}
+#liveBody #liveEdge[hidden]{display:none}
+#liveEdge small b{color:#c6d5d2;font-weight:600}
 #liveBody .liveCaption{order:6;margin:4px 0 0;font-size:11px}
 #liveList:not(.v-stats) :is(.legendLine,#liveCoverage,.liveCaption){display:none}
 /* Text size also scales the Board view's cards and History. */
