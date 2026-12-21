@@ -474,7 +474,7 @@ function how() {
     (bridge?'<h3>Capture one board</h3><p>Use Capture area or press Control + Shift + Command + 4, drag around the cards and line, then click Paste. Open saved images with ⌘O. Scroll and repeat for the same round. Choose New board before the next round.</p><p>Live overlay follows the shared Chalkboard window. Scroll and pause to collect cards. Each frame needs a line and complete cards. A missing or doubtful average is marked Check PPG. On captured boards, Check PPG withholds Est from the list and comparison until a suitable card PPG is supplied. The printed PPG only checks that the right card was read. H, W and Est do not use it. Live uses regular-season games of 5+ minutes. The sample filter applies only in review. An unreadable round limits the list to this frame. Reset between boards if the line and round repeat. It never clicks, selects players or records video.</p>'+
       '<h3>The live panel</h3><p>Cards are listed best first, in the order of the ★: Typical in whole percent, then H, then the card read first. The ★ card is the largest, ◆ cards come next, and every other card takes one line. Cards that cannot be ranked (fewer than 5 matched games, Check hints, Rescan) come last. Board order lists the cards as they were read instead.</p>'+
       '<p>Above the cards, the strip says what you hold and what the chosen mode needs, draws the best pick against that need, and shows the cash-out tip when it fires; the tip also shows on the game, next to the line to beat. In R2–R4 it fires 5 points under the need; from R5, where the top badge runs high, as soon as the best is under it. In R2–R4 under the need by less, a note says no tip doesn’t mean go on and on the game the tip’s place shows Under the need; from R5 the note says the top badge runs high there. Both modes’ needs look ahead at how often the top pick really passed each later round (the Math sheet has the rates). On R1 it shows the chance that the two top cards both clear. Until all ten cards are read it says what it is waiting for. The top bar shows the round, the line and a dot that turns green once all ten cards are read and current. Saving is quiet: only what needs you is shown. Stop, Hide controls, Reset and Record picks are under ⋯.</p>'+
-      '<p>The switches add to the base view and are remembered: Needs (both modes against the best pick, and the needs for every round), Stats (era, PPG, hints, raw match rate, games, W and points SD under each card), My picks (how often you picked each player in this era and how those picks did, from the ladder book, Lens 1.14.2 on), Who (the teams he played for in this era, his minutes a game and his points a game season by season, from the card’s own games; also on hover) and Odds (your real odds: how often you cleared each round with your own picks and your chance of reaching it, from your ladder book, each with its 95% range (±); a round shows a rate from 30 rounds played). Under ⋯, Board order lists the cards in the game’s order, Compact list puts the ★ and ◆ cards on one line too, and Edge estimates shows under the cards what the test runs say about profit: what the best measured rule (cash out after R4) gave back per $1 on each test, with its 95% range, and the same at your own rates once your ladder book has enough rounds. Click a card, or press Enter on it, and its badge blinks on the game. Est compares the experimental estimate and moves the ★ to it, as before, so it starts off with every overlay. Text size is under ⋯, or press ⌘+, ⌘− and ⌘0. No switch changes a number, a badge or the ★.</p><p>On the game, the ★ badge is filled yellow with a ★ before the number when it fits, the ◆ badge is tinted teal with a teal ring, and every other badge has white text and no ring. Orange text means fewer than 10 games or all or no clears; on the ★ badge an orange ring says it.</p>':'')+
+      '<p>The switches add to the base view and are remembered: Needs (both modes against the best pick, and the needs for every round), Stats (era, PPG, hints, raw match rate, games, W and points SD under each card), My picks (how often you picked each player in this era and how those picks did, from the ladder book, Lens 1.14.2 on), Who (the teams he played for in this era, his minutes a game and his points a game season by season, from the card’s own games; also on hover) and Odds (your real odds: how often you cleared each round with your own picks and your chance of reaching it, from your ladder book, each with its 95% range (±); a round shows a rate from 30 rounds played). Under ⋯, Board order lists the cards in the game’s order, Compact list puts the ★ and ◆ cards on one line too, and Edge estimates shows under the cards what the test runs say about profit: what the rule the night test picked (the ★, cash out after R4) gave back per $1 on each test, with its 95% range and how likely an edge is, and the same at your own rates once your ladder book has enough rounds. Click a card, or press Enter on it, and its badge blinks on the game. Est compares the experimental estimate and moves the ★ to it, as before, so it starts off with every overlay. Text size is under ⋯, or press ⌘+, ⌘− and ⌘0. No switch changes a number, a badge or the ★.</p><p>On the game, the ★ badge is filled yellow with a ★ before the number when it fits, the ◆ badge is tinted teal with a teal ring, and every other badge has white text and no ring. Orange text means fewer than 10 games or all or no clears; on the ★ badge an orange ring says it.</p>':'')+
     '<h3>Board history</h3><p>Choose History to revisit earlier rounds and player evaluations without changing the board. Local saving keeps committed boards and changed live lists on this device, including matched rows. Turn it off or delete a local snapshot in History. Examples are excluded. A saved time does not establish pre-reveal timing. Archived card reports keep their original values separate from any reconstruction. Choose Show calculation and inputs for the math. Show games and scores can expose the target and later games.</p>'+
     '<h3>Matched rate</h3><p>Count games strictly over the line and divide by all games matching the player, era, pace, opponent defense and minutes. Ties stay in the denominator. Regular-season games of 5+ minutes are included by default, the same games the cards average. Overall ignores the three hints. Orange flags fewer than 10 matches or all or no clears. A dash means no rate. The median counts each rated card once, including zero clears. Unrated cards are excluded and sorted last. Omit one season at a time to see how much the sample changes. These ranges measure sensitivity only. Choose Est in Sort to display the experimental comparison.</p>'+
     '<h3>Weighted rate · W</h3><p>The pace and defense figures behind the cards differ a little from ours, so a game close to a cutoff may have printed the other hint. W counts every game in the card’s minutes band by how likely it is to have printed both hints. “23.5 g” says how many full matches those weights are worth. Under 10 is orange. W never sets the star or the order.</p>'+
@@ -1436,20 +1436,23 @@ function showReal(){
 // Edge estimates (1.14.5): what the test runs say about profit, for players
 // deciding how to play. Off at first, under ⋯, and shown under the cards so it
 // never moves the strip or the list. Display only: no number, badge, ★, need
-// or tip changes. Every pick in both tests was Lens's top badge, every game
-// was played to the end, in free play. Counts: audits/high-low-test (night of
-// Dec 19–20) and audits/1144-test-runs-2 (Dec 20 day). Back per $1 for the R4
-// rule is the R1–R4 clear rates multiplied, × 5.5, worked out here from the
-// counts; low uses only the games whose R1 board was saved (6 night games had
-// none and went 14 for 16 on R2–R4, rewind-economics audit 2). The 95% ranges,
-// chances and the rest are from lens-1.14.5/scripts/edge_numbers.py (Beta per
-// round, 40,000 draws, both counts) and the audits it cites; audited for 1.14.5.
+// or tip changes. Every pick in both tests was Lens's top badge (R1: the top
+// two), in free play, with every game played to the end but one night game
+// cashed at 2x. Counts: every decided round known (edge audit B, S1): the night
+// of Dec 19–20 from audits/high-low-test (book rows, the 7 rounds seen on screen
+// only, and each round before a decided one counted passed) and the Dec 20 day
+// from audits/1144-test-runs-2 (end screens). Back per $1 for the R4 rule is the
+// R1–R4 clear rates multiplied, × 5.5, worked out here from the counts; low uses
+// only the games whose R1 board was saved (6 night games had none and went 14
+// for 16 on R2–R4, rewind-economics audit 2). The 95% ranges, the chances and
+// the rest are from lens-1.14.5/scripts/edge/edge_numbers.py (Beta per round,
+// 200,000 draws, both counts) and the audits it cites; audited for 1.14.5.
 const EDGE={
   cash:5.5,
   tests:[
-    {name:'Night, Dec 19–20',games:254,clears:[[195,248],[129,200],[81,125],[51,82]],low:[[195,248],[124,195],[76,119],[47,77]],range:'80–139%',above:'65–78%'},
-    {name:'Day, Dec 20',games:207,clears:[[155,207],[94,154],[58,94],[32,58]],range:'60–113%',above:'13%'},
-    {name:'Both',games:461,clears:[[350,455],[223,354],[139,219],[83,140]],low:[[350,455],[218,349],[134,213],[79,135]],range:'78–119%',above:'36–47%'}
+    {name:'Night',games:254,clears:[[201,254],[130,201],[83,128],[52,83]],low:[[195,248],[124,195],[78,122],[48,78]],range:'81–141%',above:'68–82%'},
+    {name:'Day',games:207,clears:[[155,207],[94,154],[58,94],[32,58]],range:'60–113%',above:'13%'},
+    {name:'Both',games:461,clears:[[356,461],[224,355],[141,222],[84,141]],low:[[350,455],[218,349],[136,216],[80,136]],range:'79–121%',above:'38–52%'}
   ]
 };
 function edgeBack(clears){return EDGE.cash*clears.reduce((a,[w,n])=>a*w/n,1);}
@@ -1471,18 +1474,16 @@ function showEdge(){
   const box=$('liveEdge');
   box.hidden=!view.edge;
   if(box.hidden)return;
-  const rows=EDGE.tests.map((t,i)=>'<tr'+(i===EDGE.tests.length-1?' class="now"':'')+'><td>'+t.name+'</td><td>'+t.games+'</td><td>'+edgeSpan(t)+'</td><td>'+t.range+'</td></tr>').join('');
-  const both=EDGE.tests.at(-1);
-  box.innerHTML='<table class="needTable"><caption>Is there an edge? · cash out after R4 (5.5x), the ★ every pick</caption>'+
-    '<thead><tr><th>Test</th><th>Games</th><th>Back per $1</th><th>95% range</th></tr></thead><tbody>'+rows+'</tbody></table>'+
-    '<small><b>So far about break-even, not proven.</b> Chance this rule beats break-even: about '+both.above+' on both tests ('+EDGE.tests[0].above+' on the night test alone).</small>'+
-    '<small>Best rule measured: take the ★, climb R2–R4, cash out after R4. Cashing after R3 or R5 came out about the same; going for 20x or more gave back about 50–85%.</small>'+
-    '<small>It cashes about 1 run in 5 or 6 and the others lose the entry. Over 100 runs a losing streak of 16 is normal. At $5 a run: about $0 a run on average (95%: −$1.09 to +$0.96).</small>'+
-    '<small>It needs R2–R4 picks to clear about 62%: they cleared 62% (63–64% at night, 60% by day). After R1 the ★ cleared 60% against 64% shown; the cash-out needs use the real rates.</small>'+
-    '<small>An average card gave back 63–85% (night test): a loss at every rung.</small>'+
-    '<small>Bet size: at the combined rates the math’s best stake is about 0% of your bankroll; at the night test’s best case it was 0.4–0.7% a run (a quarter of Kelly).</small>'+
+  const rows=EDGE.tests.map((t,i)=>'<tr'+(i===EDGE.tests.length-1?' class="now"':'')+'><td>'+t.name+'</td><td>'+edgeSpan(t)+'</td><td>'+t.range+'</td><td>'+t.above+'</td></tr>').join('');
+  box.innerHTML='<p class="edgeLead"><b>If you play:</b> take the ★ (on R1 the top two) and cash out after R4, at 5.5x. So far that about breaks even, not proven, and about 4 runs in 5 lose the entry.</p>'+
+    '<table class="needTable"><caption>Is there an edge? · cash out after R4, Lens’s top pick every round, free play. '+EDGE.tests.map(t=>t.name+' '+t.games+' games').join(', ')+' (night of Dec 19–20, Dec 20 by day).</caption>'+
+    '<thead><tr><th>Test</th><th>Back per $1</th><th>95% range</th><th>Edge chance</th></tr></thead><tbody>'+rows+'</tbody></table>'+
+    '<small>Edge chance: how likely the long-run return is over $1. The night test picked this rule; the day test, the only check since, gave back '+edgeSpan(EDGE.tests[1])+'. Cashing after R3 or R5 came out about the same (98–102%); 20x or more gave back about 50–90%.</small>'+
+    '<small>R2–R4 picks need to clear about 62%; they cleared 62% (63–64% at night, 60% by day). After R1 the ★ cleared 60% against 64% shown. Lens’s cash-out needs still use the night’s rates (about 64%) until the long test.</small>'+
+    '<small>At $5 a run: about $0 a run on average (95%: <span class="nb">−$1.07</span> to <span class="nb">+$1.03</span>); a losing streak of 16 in a row is normal over 100 runs. An average card gave back 63–85% (night test): a loss at every rung.</small>'+
+    '<small>Bet size: Kelly (the stake that grows a bankroll fastest) is about 0% on both tests; on the night alone 1.8–3.2% a run, and a quarter of that is the usual safer choice.</small>'+
     '<small>'+edgeMine()+'</small>'+
-    '<small>Free play only. Settling it takes thousands more games played to the end. Rewind’s rules ban bots and automated play and let Chalkboard limit entries or void winnings. Display only: no badge, ★ or tip changes.</small>';
+    '<small>Settling it takes thousands more games played to the end. Rewind’s rules ban bots and automated play and let Chalkboard limit entries or void winnings. Display only: no badge, ★ or tip changes.</small>';
 }
 showEdge();
 function mineLine(c){

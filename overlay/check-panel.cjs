@@ -1058,15 +1058,21 @@ test('Edge estimates (1.14.5): off at first, under ⋯, under the cards, the R4 
   assert.equal(asked,1);
   await new Promise(r=>setImmediate(r));
   const box=p.el('liveEdge').innerHTML;
-  // Back per $1 for the R4 rule from the counts: night 112% (107% from games whose R1 was saved), day 86%, both 97–100%.
-  assert.ok(box.includes('<tr><td>Night, Dec 19–20</td><td>254</td><td>107–112%</td><td>80–139%</td></tr>'),box);
-  assert.ok(box.includes('<tr><td>Day, Dec 20</td><td>207</td><td>86%</td><td>60–113%</td></tr>'),box);
-  assert.ok(box.includes('<tr class="now"><td>Both</td><td>461</td><td>97–100%</td><td>78–119%</td></tr>'),box);
-  assert.equal(p.run('edgeBack(EDGE.tests[0].clears).toFixed(4)'),'1.1242');
-  assert.equal(p.run('edgeBack(EDGE.tests[2].clears).toFixed(4)'),'1.0029');
+  // Back per $1 for the R4 rule from every decided round known (edge audit B, S1): night 114% (108% from games whose R1 was saved), day 86%, both 98–101%.
+  assert.match(box,/^<p class="edgeLead"><b>If you play:<\/b> take the ★ \(on R1 the top two\) and cash out after R4, at 5\.5x\. So far that about breaks even, not proven, and about 4 runs in 5 lose the entry\.<\/p>/);
+  assert.match(box,/Night 254 games, Day 207 games, Both 461 games \(night of Dec 19–20, Dec 20 by day\)/);
+  assert.ok(box.includes('<tr><td>Night</td><td>108–114%</td><td>81–141%</td><td>68–82%</td></tr>'),box);
+  assert.ok(box.includes('<tr><td>Day</td><td>86%</td><td>60–113%</td><td>13%</td></tr>'),box);
+  assert.ok(box.includes('<tr class="now"><td>Both</td><td>98–101%</td><td>79–121%</td><td>38–52%</td></tr>'),box);
+  assert.equal(p.run('edgeBack(EDGE.tests[0].clears).toFixed(4)'),'1.1436');
+  assert.equal(p.run('edgeBack(EDGE.tests[2].clears).toFixed(4)'),'1.0140');
   assert.equal(p.run('EDGE.tests[2].clears.map((r,i)=>r.map((v,j)=>v-EDGE.tests[0].clears[i][j]-EDGE.tests[1].clears[i][j])).flat().join()'),'0,0,0,0,0,0,0,0');
-  assert.match(box,/<b>So far about break-even, not proven\.<\/b> Chance this rule beats break-even: about 36–47% on both tests \(65–78% on the night test alone\)/);
-  assert.match(box,/Free play only\. Settling it takes thousands more games/);
+  assert.equal(p.run('EDGE.tests[2].low.map((r,i)=>r.map((v,j)=>v-EDGE.tests[0].low[i][j]-EDGE.tests[1].clears[i][j])).flat().join()'),'0,0,0,0,0,0,0,0');
+  // The day test, the only check since the night picked the rule, is named (edge audit B, S2); the needs are the night's (both audits).
+  assert.match(box,/The night test picked this rule; the day test, the only check since, gave back 86%\./);
+  assert.match(box,/Lens’s cash-out needs still use the night’s rates \(about 64%\) until the long test\./);
+  assert.doesNotMatch(box,/Best rule measured|use the real rates/);
+  assert.match(box,/Settling it takes thousands more games/);
   assert.match(box,/Rewind’s rules ban bots and automated play/);
   // Your own runs: the same rule at your R1–R4 rates (the night counts here: 112%).
   assert.match(box,/Your own runs: the same rule at your own R1–R4 rates would give back 112% ±\d+ \(rough: from your ladder book\)\./);
