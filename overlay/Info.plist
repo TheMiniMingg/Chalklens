@@ -2,12 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>CFBundleIdentifier</key><string>design.minime.chalklens.workspace1140</string>
-  <key>CFBundleName</key><string>Chalk Lens 1.14.4</string>
-  <key>CFBundleDisplayName</key><string>Chalk Lens 1.14.4</string>
+  <key>CFBundleName</key><string>Chalk Lens 1.14.5</string>
+  <key>CFBundleDisplayName</key><string>Chalk Lens 1.14.5</string>
   <key>CFBundleExecutable</key><string>ChalkLens</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleVersion</key><string>30</string>
-  <key>CFBundleShortVersionString</key><string>1.14.4</string>
+  <key>CFBundleVersion</key><string>31</string>
+  <key>CFBundleShortVersionString</key><string>1.14.5</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSScreenCaptureUsageDescription</key><string>Read the area you select on this Mac. The optional live overlay reads only Chalkboard. Lens does not retain screenshots or record audio.</string>

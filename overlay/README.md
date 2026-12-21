@@ -1,10 +1,22 @@
-# Chalk Lens 1.14.4
+# Chalk Lens 1.14.5
 
-Build 30.
+Build 31.
 
 [Matched shooting, data provenance, formula and holdout results](SHOOTING.md) explains the experimental estimate. The exact historical count remains primary.
 
 Open [Launch-Chalk-Lens.command](../Launch-Chalk-Lens.command) from this workspace. The separate bundle identifier lets older installations retain their own settings. A new permission prompt is possible. Check the version in the launcher. **Preview** uses sample text and positions, so it works before Vision is ready and cannot verify screen access.
+
+## Short boards, round labels and edge estimates (1.14.5)
+
+**A board read in part is still saved.** On Dec 20 the ladder book left out 16 of 574 rounds, all boards that never had all ten cards read at once: a frame that read the line wrong (18.5 as 10.5) cleared every card read so far, so the board started over. Now a frame whose line differs from the board's is set aside (**Line misread · board kept**, no badges on that frame) and the cards stay; only the same other line on 3 frames in a row on the game (2 in the panel) is a new board. A board that still ends its round with some cards unread (a pick card, See who won, ROUND N CLEARED, Game Over or the next round's board) is saved **partial**: the cards read so far, the round's result and your pick, by name if its card was never read. A partial board never counts as SOLVED, a near match, an answer or a seed, and Picks by player leaves it out; Odds counts its result. If the whole board is read later in the same round it replaces the partial one. The runs export has **partial** and **unplaced** (pick names whose card was not read) columns. Replaying Dec 20's End screens log (11,063 frames, 207 games) through Lens's own reader, board and ladder book code: 1.14.4 kept 543 of 574 rounds and split one game, 1.14.5 keeps all 574 in 207 runs, 28 of them partial, and every round's result agrees with the audit (573 of 573 decided).
+
+**"Make 1 pick" is never R1.** On Dec 20 at 1:53 PM the game showed **ROUND 0 CLEARED · 0X** and then **Round 1 for 1.25x · Make 1 pick** on what was the R2 board, and the book started a new run there. Round 1 always needs two picks, so a one-pick board under Round 1 now continues the open run (as its next round, or its current round if it is the same board) and never starts one. The panel still shows the round the game shows.
+
+**Math sheet need in one decimal** when a card just over the need would read under the rounded-up header (a 63.0% card under a 64%+ need): the header then shows the chosen mode's need to one decimal (still rounded up, as on the strip), so every card reads the right way against it.
+
+**Minutes: 67 more 2000–05 player games on true time** (the 1.14.3 minutes audit's follow-up list, 59 NBA games): 1,282 player games now use play-by-play minutes instead of the box score's whole minutes, each one moving the game's Minutes band. 16 of the 67 are tracked players' games, so a few 2000–05 cards move: on the 746 boards of the Dec 19–20 night, 26 of 5,812 cards' H (up to 4.7 points) and 27 cards' Typical by a point or more (up to 2.4), and no ★.
+
+**Edge estimates** (under **⋯**, off at first; shown under the cards so it never moves the strip or the list) says what the test runs say about profit, for anyone deciding how to play. The best rule measured, taking the ★ every pick and cashing out after R4 (5.5x), gave back 107–112% per $1 on the night of Dec 19–20 (254 games), 86% on Dec 20 (207 games) and 97–100% on both (461 games, 95% range 78–119%): about break-even, not proven. It also gives the chance that the rule beats break-even, how often it cashes, the losing streaks to expect, what $5 a run comes to, the pass rate the rule needs, how high the ★'s badge runs, what an average card gives back, bet size and the free-play and rules caveats. Once your ladder book has 30 decided rounds at each of R1–R4 it adds the same rule at your own rates. Back per $1 is worked out from the counts in the app; the ranges and chances come from `edge_numbers.py` (in the 1.14.5 build notes) and the audits it cites. Display only: no number, badge, ★, need or tip changes.
 
 ## Win rate and runs
 
@@ -94,7 +106,7 @@ Check the source for all ten current, eligible offers before relying on the need
 
 The ladder book remembers every Rewind board that Lens has read in the live overlay, and tells you when one comes back.
 
-1. **Scroll through all ten cards.** Start at the top of the board and scroll down. The note counts the cards read and changes to **Board saved · picks not logged** when the whole board is in the book. Nothing is saved from a partly read board. If the note names a card whose **PPG** is **not read**, scroll back to that card slowly. Without it, this board may only be a near match later.
+1. **Scroll through all ten cards.** Start at the top of the board and scroll down. The note counts the cards read and changes to **Board saved · picks not logged** when the whole board is in the book. A board that ends its round partly read is saved as **partial** (1.14.5, see above): its result counts, but it is never matched or solved. If the note names a card whose **PPG** is **not read**, scroll back to that card slowly. Without it, this board may only be a near match later.
 2. **Press Record for your picks.** Mark your picks, and the result if you know it. After a loss, also mark who would have cleared from the reveal. The note changes to **picks logged**. Lens marks those picks as cleared only once it sees the next round. Until then, or after the last round, choose the result yourself. **Log R1 picks** stays until the round has all its picks.
 3. **Read the flag when a board comes back.**
    - **SOLVED** names the players who cleared on this exact board in an earlier run: same round, line, ten players, years, hints, card order and PPG.

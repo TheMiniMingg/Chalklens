@@ -128,7 +128,7 @@ function archive(){
     assert.deepEqual([rows.length,summary.selected.rows,summary.panelOnly.rows,summary.combined.historyCards,
       summary.combined.common.cards],[279,104,175,211,172]);
     assert.equal(summary.combined.common.historyBrier.toFixed(5),'0.19084');
-    assert.equal(summary.combined.common.estBrier.toFixed(5),'0.18132');
+    assert.equal(summary.combined.common.estBrier.toFixed(5),'0.18131'); // 0.18132 until 1.14.5's 16 tracked true-minute games
     console.log(JSON.stringify(summary,null,2));
     if(process.argv.includes('--rows'))
       fs.writeFileSync(path.join(root,'build/dated-replay.json'),JSON.stringify(rows,null,2)+'\n');

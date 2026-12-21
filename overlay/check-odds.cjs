@@ -45,7 +45,7 @@ test('NBA.com ratings replace ours for 2020-25 only, and nothing stored changes'
   const db=corrected();
   const moved=db.prepare(`SELECT t.era,count(*) n,sum(t.defense<>g.defense) defense,sum(t.minutes<>g.minutes) minutes,
     sum(t.defense<>g.defense AND t.phase='PO') po FROM temp.games t JOIN main.games g USING(game_id,player_id) GROUP BY 1`).all();
-  assert.deepEqual(moved.map(r=>[r.era,r.defense,r.minutes,r.po]),[[2000,0,292,moved[0].po],[2005,0,0,0],[2010,0,0,0],[2015,0,0,0],[2020,4295,0,303]]); // 2000-05 true minutes: 257 tracked games until 1.14.2, 35 more in 1.14.3
+  assert.deepEqual(moved.map(r=>[r.era,r.defense,r.minutes,r.po]),[[2000,0,308,moved[0].po],[2005,0,0,0],[2010,0,0,0],[2015,0,0,0],[2020,4295,0,303]]); // 2000-05 true minutes: 257 tracked games until 1.14.2, 35 more in 1.14.3, 16 more in 1.14.5
   const teams=db.prepare(`SELECT DISTINCT t.season_end,t.opponent FROM temp.games t JOIN main.games g USING(game_id,player_id)
     WHERE t.defense<>g.defense`).all();
   db.close();

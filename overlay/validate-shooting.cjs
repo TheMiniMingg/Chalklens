@@ -123,11 +123,12 @@ function main(){
   const old=output.all.legacyRetrospective;
   assert.equal(targets,83697);
   // 1.14.3: 35 more tracked 2000–05 games on true playing time (48852, 0.168487, 155909684, 49035 before).
-  assert.equal(old.coverage.scored,48849);
-  assert.equal(old.brier.Est.toFixed(6),'0.168507');
-  assert.equal(old.concordance.pairs,155895099);
+  // 1.14.5: 16 more (48849, 0.168507, 155895099, 49033 before).
+  assert.equal(old.coverage.scored,48848);
+  assert.equal(old.brier.Est.toFixed(6),'0.168488');
+  assert.equal(old.concordance.pairs,155890989);
   assert.equal(output.all.chronological.coverage.scored,61661);
-  assert.equal(output.all.earlierDefenseRealizedPaceMinutes.coverage.scored,49033);
+  assert.equal(output.all.earlierDefenseRealizedPaceMinutes.coverage.scored,49032);
   console.log(JSON.stringify(output,null,2));
 }
 if(require.main===module)main();
