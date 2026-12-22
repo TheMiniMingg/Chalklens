@@ -7,7 +7,7 @@ const read=name=>fs.readFileSync(__dirname+'/'+name,'utf8');
 const hints=[['Slow','Avg','High'],['Slow','Avg','High'],['Med','Weak','High'],['Fast','Elite','Med'],['Fast','Avg','Low'],
   ['Med','Avg','Med'],['Slow','Weak','Low'],['Med','Elite','High'],['Fast','Weak','Med'],['Slow','Avg','Low']];
 const cards=(shift=0)=>hints.map(([pace,defense,minutes],i)=>({pid:300+i+shift,era:2010,name:'Player '+(i+1+shift),ppg:15+i,pace,defense,minutes}));
-const everyone=[0,50,100].flatMap(cards).map(c=>({id:c.pid,era:c.era,name:c.name}));
+const everyone=[0,50,100,150].flatMap(cards).map(c=>({id:c.pid,era:c.era,name:c.name}));
 function panel(saved={},lens=true){
   const elements={},messages=[];
   const el=id=>elements[id]??={
@@ -88,6 +88,8 @@ const live=p=>p.window.overlayStatus('Connected · Waiting for cards');
 const results=p=>{live(p);p.window.liveFrame([],0,true);};
 const blank=p=>{live(p);p.window.liveFrame([],0,false);};
 const flags=p=>cards().map(c=>p.book.tag(c,'live')).join('');
+// WINNER pick cards for the cards at these places on the board (1.14.5).
+const winner=(p,list,line,round,places)=>places.forEach(i=>p.book.screen({kind:'pick',name:list[i].name,points:Math.ceil(line)+3,verdict:'cleared',round,line}));
 
 test('only an identical board shows SOLVED, names and per-card flags',async()=>{
   const p=await solved();
@@ -247,8 +249,9 @@ test('saving a logged loss again keeps its marks and the conflict',async()=>{
   withdrawn(p,['Player 4'],'saved again');
 });
 test('picks needed default to two in R1 and one after it',async()=>{
-  // A misread "Make 1 pick" never lowers R1.
-  for(const [round,picks,need] of [[1,[],2],[1,[-1],2],[1,[2],2],[1,[1],2],[1,[1,-1],2],[2,[],1],[8,[-1],1],[2,[1],1],[2,[2],2],[2,[1,2],2]]){
+  // A misread "Make 1 pick" never lowers R1. 1.14.5: one read beside "Make 2
+  // picks" is misread; read alone it is never R1 (see the next check).
+  for(const [round,picks,need] of [[1,[],2],[1,[-1],2],[1,[2],2],[1,[1,2],2],[1,[2,-1,1],2],[2,[],1],[8,[-1],1],[2,[1],1],[2,[2],2],[2,[1,2],2]]){
     const p=panel(),list=cards();
     python(p.file,{op:'record',board:{round,line:16.5,cards:list},run:{id:'a'},picks:[],outcome:'unknown',results:{[token(list[2])]:'cleared'}});
     await see(p,list,16.5,round,picks);
@@ -259,6 +262,154 @@ test('picks needed default to two in R1 and one after it',async()=>{
   const p=await solved();
   await see(p,cards(),16.5,1,[]);
   assert.match(p.live(),/SOLVED/);
+});
+test('a "Make 1 pick" board under Round 1 is never R1 (1.14.5)',async()=>{
+  // Dec 20, 1:53 PM: "ROUND 0 CLEARED", then the R2 board as "Round 1 for 1.25x ·
+  // Make 1 pick". It is the next round of the open run, not a new game.
+  // Both R1 pick cards read WINNER first, as at 1:53 PM (round-label audit A, S2).
+  const p=panel(),r1=cards(),r2=cards(50),r3=cards(100);
+  await see(p,r1,16.5,1,[2]);
+  winner(p,r1,16.5,1,[0,1]);await pump(p);
+  results(p);
+  for(let i=0;i<3;i++)await see(p,r2,20.5,1,[1]); // every frame of that board
+  assert.deepEqual([stats(p).runs,stats(p).rungs],[1,2]);
+  const r2Now=python(p.file,{op:'lookup',board:{round:2,line:20.5,cards:r2}});
+  assert.equal(r2Now.known,true);
+  assert.equal(python(p.file,{op:'lookup',board:{round:1,line:20.5,cards:r2}}).known,false);
+  // Reaching it passed R1, and the run goes on to R3.
+  assert.deepEqual(r2Now.history.map(h=>h.run),python(p.file,{op:'lookup',board:{round:1,line:16.5,cards:r1}}).history.map(h=>h.run));
+  results(p);
+  await see(p,r3,18.5,3,[1]);
+  assert.deepEqual([stats(p).runs,stats(p).rungs],[1,3]);
+  // Through the panel, after R1's picks were logged and its results shown: the
+  // frame's round header alone made that run end in 1.14.4.
+  const s=panel();
+  await ready(s);
+  live(s);
+  s.window.liveFrame(rows(r1,16.5),1,false,{picks:[2]});await pump(s);
+  await save(s,'liveRecord',{picks:[2,3]});
+  winner(s,r1,16.5,1,[2,3]);await pump(s);
+  results(s);
+  for(let i=0;i<2;i++){s.window.liveFrame(rows(r2,20.5),1,false,{picks:[1]});await pump(s);}
+  assert.deepEqual([stats(s).runs,stats(s).rungs],[1,2]);
+  assert.equal(python(s.file,{op:'lookup',board:{round:1,line:16.5,cards:r1}}).history[0].outcome,'passed');
+  // With no run open such a board has no round, so the book leaves it out.
+  const q=panel();
+  await see(q,r2,20.5,1,[1]);
+  assert.deepEqual([stats(q).runs,stats(q).rungs],[0,0]);
+  assert.doesNotMatch(q.live(),/Board saved/);
+  // After a loss it starts nothing either.
+  const lost=panel();
+  await see(lost,r1,16.5,1,[2]);
+  await save(lost,'liveRecord',{picks:[0,1],outcome:'lost'});
+  results(lost);
+  await see(lost,r2,20.5,1,[1]);
+  assert.deepEqual([stats(lost).runs,stats(lost).rungs],[1,1]);
+  // Round-label audit A, S2: the game's ending was never read, so the run is
+  // still open at R2, never decided on screen. The next game's R1 read as
+  // "1 pick" is not R3 of that run, and R2 is not marked passed.
+  const gap=panel();
+  await see(gap,r1,16.5,1,[2]);
+  winner(gap,r1,16.5,1,[0,1]);await pump(gap);
+  results(gap);
+  await see(gap,r2,20.5,2,[1]);
+  results(gap);
+  for(let i=0;i<3;i++)await see(gap,r3,18.5,1,[1]);
+  assert.deepEqual([stats(gap).runs,stats(gap).rungs],[1,2]);
+  assert.equal(python(gap.file,{op:'lookup',board:{round:2,line:20.5,cards:r2}}).history[0].outcome,'unknown');
+  // ROUND N CLEARED is proof too.
+  const shown=panel();
+  await see(shown,r1,16.5,1,[2]);
+  await see(shown,r2,20.5,2,[1]);
+  shown.book.cleared({round:2,ladder:[]});
+  for(let i=0;i<2;i++)await see(shown,r3,18.5,1,[1]);
+  assert.deepEqual([stats(shown).runs,stats(shown).rungs],[1,3]);
+  assert.equal(python(shown.file,{op:'lookup',board:{round:3,line:18.5,cards:r3}}).known,true);
+  // N1: one R1 WINNER card read, then the game's own ROUND 0 CLEARED: proof too.
+  const zero=panel();
+  await see(zero,r1,16.5,1,[2]);
+  winner(zero,r1,16.5,1,[0]);await pump(zero);
+  zero.book.cleared({round:0,ladder:[]});
+  for(let i=0;i<2;i++)await see(zero,r2,20.5,1,[1]);
+  assert.deepEqual([stats(zero).runs,stats(zero).rungs],[1,2]);
+  // N2: one WINNER card read under two spellings is one card, not proof.
+  for(const names of [['Player 3','Player 3...'],['Kobe Bry...','Kobe Bry....']]){
+    const one=panel();
+    await see(one,r1,16.5,1,[2]);
+    for(const name of names)one.book.screen({kind:'pick',name,points:20,verdict:'cleared',round:1,line:16.5});
+    await pump(one);
+    for(let i=0;i<2;i++)await see(one,r2,20.5,1,[1]);
+    assert.deepEqual([stats(one).runs,stats(one).rungs],[1,1],names.join(' / '));
+  }
+  // S1: the R1 board itself, its count unread before, read again under "Make 1
+  // pick": the same ten players are that board, R1, not R2 of a new run.
+  const same=panel();
+  await see(same,r1,16.5,1,[]);
+  for(let i=0;i<3;i++)await see(same,r1,16.5,1,[1]);
+  assert.deepEqual([stats(same).runs,stats(same).rungs],[1,1]);
+  assert.equal(python(same.file,{op:'lookup',board:{round:2,line:16.5,cards:r1}}).known,false);
+  // Round-label audit B, S1: one WINNER card read, so no proof R1 was passed.
+  // Through the panel, that board has no round and is left out, but the run
+  // stays open, so the game's GAME OVER still settles it.
+  const open=panel();
+  await ready(open);
+  live(open);
+  for(let i=0;i<3;i++){open.window.liveFrame(rows(r1,16.5),1,false,{picks:[2]});await pump(open);}
+  open.book.screen({kind:'pick',name:r1[2].name,points:20,verdict:'cleared',line:16.5});await pump(open);
+  results(open);
+  for(let i=0;i<3;i++){open.window.liveFrame(rows(r2,20.5),1,false,{picks:[1]});await pump(open);}
+  assert.deepEqual([stats(open).runs,stats(open).rungs],[1,1]);
+  open.book.screen({kind:'pick',name:r2[4].name,points:12,verdict:'missed',line:20.5,round:2,winners:3});await pump(open);
+  open.book.gameOver();
+  open.book.ladder([{round:1,names:[r1[2].name,r1[3].name]}]);await pump(open);
+  open.book.ended({screen:1,won:1,cashed:false,payout:0,free:true});await pump(open);
+  assert.deepEqual(sql(open,'SELECT round,outcome FROM run_rungs').map(r=>[r.round,r.outcome]),[[1,'passed']]);
+  assert.equal(sql(open,'SELECT outcome FROM runs')[0].outcome,'lost');
+  // Round-label recheck N3: ROUND 0 CLEARED with no open run (before any board,
+  // or after a loss) is left alone.
+  const none=panel();
+  none.book.cleared({round:0,ladder:[]});
+  await see(none,r1,16.5,1,[2]);
+  await save(none,'liveRecord',{picks:[0,1],outcome:'lost'});
+  results(none);
+  none.book.cleared({round:0,ladder:[]});
+  await see(none,r2,20.5,1,[1]);
+  assert.deepEqual([stats(none).runs,stats(none).rungs],[1,1]);
+});
+test('a board shown one round low after the banner fell behind is the next round (round-label audit B, S2)',async()=>{
+  // Dec 19, 6:25 PM: "Round 6 · ROUND 5 CLEARED · Current payout 10X", then the R7
+  // board as "Round 6 for 20x · Make 1 pick", then "Round 8 for 100x". Here at R2.
+  const r1=cards(),r2=cards(50),r3=cards(100),r4=cards(150);
+  const frame=async(p,list,line,round,picks=[1])=>{p.window.liveFrame(rows(list,line),round,false,{picks});await pump(p);};
+  const start=async()=>{
+    const p=panel();await ready(p);live(p);
+    for(let i=0;i<2;i++)await frame(p,r1,16.5,1,[2]);
+    winner(p,r1,16.5,1,[0,1]);p.book.cleared({round:1,ladder:[]});await pump(p);results(p);
+    for(let i=0;i<2;i++)await frame(p,r2,20.5,2);
+    winner(p,r2,20.5,2,[3]);await pump(p);
+    return p;
+  };
+  const p=await start();
+  p.book.cleared({round:2,behind:true,ladder:[]});await pump(p);results(p);
+  for(let i=0;i<3;i++)await frame(p,r3,22.5,2); // the R3 board, shown as Round 2
+  assert.deepEqual([stats(p).runs,stats(p).rungs],[1,3]);
+  assert.equal(python(p.file,{op:'lookup',board:{round:3,line:22.5,cards:r3}}).known,true);
+  assert.equal(python(p.file,{op:'lookup',board:{round:2,line:22.5,cards:r3}}).known,false);
+  for(let i=0;i<2;i++)await frame(p,r3,22.5,2); // read again: still R3, still one run
+  winner(p,r3,22.5,2,[5]);p.book.cleared({round:3,ladder:[]});await pump(p);results(p);
+  for(let i=0;i<2;i++)await frame(p,r4,18.5,4); // the game is right again
+  assert.deepEqual([stats(p).runs,stats(p).rungs],[1,4]);
+  assert.deepEqual(sql(p,'SELECT round,outcome FROM run_rungs ORDER BY round').map(r=>r.outcome),['passed','passed','passed','unknown']);
+  // A normal ROUND 2 CLEARED proves nothing about another board under Round 2.
+  const q=await start();
+  q.book.cleared({round:2,ladder:[]});await pump(q);results(q);
+  for(let i=0;i<3;i++)await frame(q,r3,22.5,2);
+  assert.equal(python(q.file,{op:'lookup',board:{round:3,line:22.5,cards:r3}}).known,false);
+  // A board that shares a player with the round's board is not the next one.
+  const one=await start();
+  one.book.cleared({round:2,behind:true,ladder:[]});await pump(one);results(one);
+  for(let i=0;i<3;i++)await frame(one,[r2[0],...r3.slice(1)],22.5,2);
+  assert.equal(python(one.file,{op:'lookup',board:{round:3,line:22.5,cards:[r2[0],...r3.slice(1)]}}).known,false);
 });
 test('the same R1 again is a new run, reviewing it is not',async()=>{
   const p=panel();
@@ -1891,4 +2042,193 @@ test('a round or two Lens never read keeps the run whole, but not after a loss o
   await see(t,boards[0],16.5,1,[]);
   await see(t,boards[4],23.5,5,[]);
   assert.equal(new Set(sql(t,'SELECT run FROM run_rungs').map(r=>r.run)).size,2);
+});
+
+// 1.14.5: a round that ends before all ten of its cards are read at once.
+// Through the real liveFrame handler: the panel sends every card read so far.
+const partials=p=>sql(p,"SELECT r.round, r.partial, (SELECT COUNT(*) FROM rung_cards c WHERE c.key=r.key) cards FROM rungs r ORDER BY r.round, r.partial");
+const frame=(p,list,line,round,picks,first=0)=>p.window.liveFrame(rows(list,line,first),round,false,{picks});
+const begin=async()=>{const p=panel();await ready(p);live(p);return p;};
+test('a round that ends with some cards unread is saved, marked partial, with its result',async()=>{
+  const p=await begin(),r1=cards();
+  frame(p,r1.slice(0,2),16.5,1,[2],0);frame(p,r1.slice(2,6),16.5,1,[2],2);await pump(p);
+  assert.equal(stats(p).rungs,0); // nothing yet: the board may still be read whole
+  p.book.screen({kind:'pick',name:'Player 3',points:12,verdict:'missed',round:1,line:16.5});
+  await pump(p);
+  assert.deepEqual(partials(p),[{round:1,partial:1,cards:6}]);
+  assert.deepEqual(sql(p,'SELECT outcome,picks FROM run_rungs').map(r=>[r.outcome,JSON.parse(r.picks)]),[['lost',[token(r1[2])]]]);
+  // Game Over: the ladder names the other pick, whose card was never read.
+  p.book.gameOver();
+  p.book.ladder([{round:1,names:['Player 3','Kobe Bryant']}]);
+  p.book.ended({screen:1,won:0,cashed:false,payout:0});
+  await pump(p);
+  assert.deepEqual(sql(p,'SELECT outcome,won FROM runs'),[{outcome:'lost',won:0}]);
+  assert.deepEqual(JSON.parse(sql(p,'SELECT unplaced FROM run_rungs')[0].unplaced).map(u=>u.name),['Kobe Bryant']);
+  assert.equal(p.messages.length,0);
+  // The same cards in another game teach that game nothing.
+  const again=python(p.file,{op:'lookup',board:{round:1,line:16.5,cards:r1.slice(0,6),partial:true,ordered:null},run:{id:'other'}});
+  assert.deepEqual([again.answer,again.avoid,again.earlier],[[],[],0]);
+});
+test('a pick whose card was never read keeps its name and result',async()=>{
+  const r2=cards(50);
+  const start=async()=>{
+    const p=await begin();
+    frame(p,cards(),16.5,1,[2]);await pump(p);
+    results(p);
+    frame(p,r2.slice(0,4),17.5,2,[1]);await pump(p);
+    return p;
+  };
+  const p=await start();
+  p.book.screen({kind:'pick',name:'Kobe Bryant',points:25,verdict:'cleared',round:2});
+  await pump(p);
+  const row=sql(p,'SELECT outcome,picks,unplaced FROM run_rungs WHERE round=2')[0];
+  assert.deepEqual([row.outcome,JSON.parse(row.picks),JSON.parse(row.unplaced).map(u=>[u.name,u.result,u.points])],
+    ['passed',[],[['Kobe Bryant','cleared',25]]]);
+  assert.equal(stats(p).runs,1);
+  // ROUND 2 CLEARED names him again: nothing changes.
+  p.book.cleared({round:2,ladder:[{round:1,names:['Player 1','Player 2']},{round:2,names:['K. Bryant']}]});
+  await pump(p);
+  assert.equal(JSON.parse(sql(p,'SELECT unplaced FROM run_rungs WHERE round=2')[0].unplaced).length,1);
+  // A name that fits a card read is that card, never a pick not read.
+  const q=await start();
+  q.book.screen({kind:'pick',name:'Player 52',points:12,verdict:'missed',round:2});
+  await pump(q);
+  const lost=sql(q,'SELECT outcome,picks,unplaced FROM run_rungs WHERE round=2')[0];
+  assert.deepEqual([lost.outcome,JSON.parse(lost.picks),lost.unplaced],['lost',[token(r2[1])],null]);
+  // ROUND 2 CLEARED with a pick not read, when no pick card was read.
+  const c=await start();
+  c.book.cleared({round:2,ladder:[{round:2,names:['K. Bryant']}]});
+  await pump(c);
+  const won=sql(c,'SELECT outcome,unplaced FROM run_rungs WHERE round=2')[0];
+  assert.deepEqual([won.outcome,JSON.parse(won.unplaced).map(u=>[u.name,u.result])],['passed',[['K. Bryant','cleared']]]);
+});
+test('the next round saves a partly read board; its whole board replaces the cards read so far',async()=>{
+  const r1=cards(),r2=cards(50);
+  const p=await begin();
+  frame(p,r1.slice(0,6),16.5,1,[2]);await pump(p);
+  frame(p,r2,17.5,2,[1]);await pump(p);
+  assert.deepEqual(partials(p).map(r=>[r.round,r.partial,r.cards]),[[1,1,6],[2,null,10]]);
+  assert.deepEqual(sql(p,'SELECT round,outcome FROM run_rungs ORDER BY round').map(r=>r.outcome),['passed','unknown']);
+  assert.equal(stats(p).runs,1);
+  // Read whole after all: only the whole board is kept.
+  const q=await begin();
+  frame(q,r1.slice(0,6),16.5,1,[2]);frame(q,r1.slice(6),16.5,1,[2],6);await pump(q);
+  q.book.screen({kind:'pick',name:'Player 3',points:12,verdict:'missed',round:1});
+  await pump(q);
+  assert.deepEqual(partials(q),[{round:1,partial:null,cards:10}]);
+  // A frame of another round between (most likely misread) saves nothing.
+  const m=await begin();
+  for(const [i,list] of [r1,r2,cards(100)].entries()){frame(m,list,16.5+i,i+1,[i?1:2]);await pump(m);}
+  frame(m,cards(50).slice(0,2),18.5,1,[2]);
+  frame(m,cards(100).slice(0,4),18.5,3,[1]);await pump(m);
+  m.book.screen({kind:'pick',name:'Player 101',points:30,verdict:'cleared',round:3});
+  await pump(m);
+  assert.deepEqual([stats(m).runs,partials(m).filter(r=>r.partial).length],[1,0]);
+});
+test('a frame that reads another line keeps the cards, so the board is read whole',async()=>{
+  // Dec 20, 4:16 PM: frames of a Line 18.5 board read "Line to beat 10.5".
+  const p=await begin(),list=cards();
+  frame(p,list.slice(0,4),18.5,1,[2],0);frame(p,list.slice(4,8),18.5,1,[2],4);
+  frame(p,list.slice(6,8),10.5,1,[2],6);
+  assert.match(p.el('liveTitle').textContent,/Line changed · last read at Line 18\.5/);
+  frame(p,list.slice(8),18.5,1,[2],8);await pump(p);
+  assert.deepEqual(partials(p),[{round:1,partial:null,cards:10}]);
+  // Short-board audit A (S3): the board's own players on another line are a
+  // misread however many frames it lasts, once its line was read on more.
+  for(let i=0;i<5;i++)frame(p,list.slice(0,5),18.5,1,[2]);
+  for(let i=0;i<6;i++){
+    frame(p,list.slice(0,2),10.5,1,[2]);
+    assert.match(p.el('liveTitle').textContent,/Line changed · last read at Line 18\.5/,'misread frame '+i);
+  }
+  // S4: other players than the ten read, on another line: the next board at once.
+  frame(p,cards(50).slice(0,2),13.5,1,[2]);await pump(p);
+  assert.match(p.el('liveTitle').textContent,/Line 13\.5/);
+  assert.doesNotMatch(p.el('liveTitle').textContent,/Line changed/);
+  // A board whose first frame read the wrong line: the right line, on more
+  // frames than that one, takes over with the same players.
+  const q=await begin();
+  frame(q,list.slice(0,2),10.5,1,[2]);
+  frame(q,list.slice(0,4),18.5,1,[2]);
+  assert.match(q.el('liveTitle').textContent,/Line changed · last read at Line 10\.5/);
+  frame(q,list.slice(0,4),18.5,1,[2]);
+  assert.match(q.el('liveTitle').textContent,/Line 18\.5/);
+  assert.doesNotMatch(q.el('liveTitle').textContent,/Line changed/);
+  // Two cards read, one other player on another line: not proven, so 2 frames.
+  const few=await begin();
+  frame(few,list.slice(0,2),18.5,1,[2]);
+  frame(few,cards(50).slice(0,1),13.5,1,[2]);
+  assert.match(few.el('liveTitle').textContent,/Line changed/);
+  frame(few,cards(50).slice(0,1),13.5,1,[2]);
+  assert.doesNotMatch(few.el('liveTitle').textContent,/Line changed/);
+});
+test('a partly read board read again after a result screen is one board (short-board audit A, S1)',async()=>{
+  const r1=cards(),r2=cards(50),r3=cards(100);
+  // R1 partial, a results screen saves it, the same board again, then MISSED.
+  const p=await begin();
+  frame(p,r1.slice(0,4),16.5,1,[2]);await pump(p);
+  results(p);await pump(p);
+  assert.deepEqual(partials(p),[{round:1,partial:1,cards:4}]);
+  frame(p,r1.slice(2,7),16.5,1,[2],2);await pump(p);
+  p.book.screen({kind:'pick',name:'Player 3',points:12,verdict:'missed',round:1,line:16.5});await pump(p);
+  assert.equal(stats(p).runs,1);
+  assert.deepEqual(partials(p),[{round:1,partial:1,cards:7}]);
+  assert.deepEqual(sql(p,'SELECT round,outcome FROM run_rungs').map(r=>[r.round,r.outcome]),[[1,'lost']]);
+  // R2 partial, a results screen, R2 again, WINNER, then R3: one run, R2 passed.
+  const q=await begin();
+  frame(q,r1,16.5,1,[2]);await pump(q);
+  winner(q,r1,16.5,1,[0,1]);await pump(q);
+  results(q);
+  frame(q,r2.slice(0,3),17.5,2,[1]);await pump(q);
+  results(q);await pump(q);
+  frame(q,r2.slice(3,6),17.5,2,[1],3);await pump(q);
+  q.book.screen({kind:'pick',name:'Player 55',points:25,verdict:'cleared',round:2,line:17.5});await pump(q);
+  results(q);
+  frame(q,r3,18.5,3,[1]);await pump(q);
+  assert.equal(stats(q).runs,1);
+  assert.deepEqual(sql(q,'SELECT round,outcome FROM run_rungs ORDER BY round').map(r=>[r.round,r.outcome]),[[1,'passed'],[2,'passed'],[3,'unknown']]);
+  assert.deepEqual(partials(q).map(r=>[r.round,r.partial,r.cards]),[[1,null,10],[2,1,6],[3,null,10]]);
+  // S1b (recheck): saved partial at a results screen, then read whole: one run,
+  // the whole board in place of the partial, on R1 and on R2.
+  const w1=await begin();
+  frame(w1,r1.slice(0,6),16.5,1,[2]);await pump(w1);
+  results(w1);await pump(w1);
+  frame(w1,r1.slice(0,5),16.5,1,[2]);frame(w1,r1.slice(5),16.5,1,[2],5);await pump(w1);
+  results(w1);
+  frame(w1,r2,17.5,2,[1]);await pump(w1);
+  assert.equal(stats(w1).runs,1);
+  assert.deepEqual(partials(w1).map(r=>[r.round,r.partial,r.cards]),[[1,null,10],[2,null,10]]);
+  assert.deepEqual(sql(w1,'SELECT round,outcome FROM run_rungs ORDER BY round').map(r=>[r.round,r.outcome]),[[1,'passed'],[2,'unknown']]);
+  const w2=await begin();
+  frame(w2,r1,16.5,1,[2]);await pump(w2);
+  results(w2);
+  frame(w2,r2.slice(0,6),17.5,2,[1]);await pump(w2);
+  results(w2);await pump(w2);
+  frame(w2,r2.slice(0,5),17.5,2,[1]);frame(w2,r2.slice(5),17.5,2,[1],5);await pump(w2);
+  w2.book.screen({kind:'pick',name:'Player 55',points:25,verdict:'cleared',round:2,line:17.5});await pump(w2);
+  results(w2);
+  frame(w2,r3,18.5,3,[1]);await pump(w2);
+  assert.equal(stats(w2).runs,1);
+  assert.deepEqual(sql(w2,'SELECT round,outcome FROM run_rungs ORDER BY round').map(r=>[r.round,r.outcome]),[[1,'passed'],[2,'passed'],[3,'unknown']]);
+  assert.deepEqual(partials(w2).map(r=>[r.round,r.partial,r.cards]),[[1,null,10],[2,null,10],[3,null,10]]);
+  // A new game's R1 on the same line after results, other players: a new run, as before.
+  const n=await begin();
+  frame(n,r1.slice(0,4),16.5,1,[2]);await pump(n);
+  results(n);await pump(n);
+  frame(n,r3.slice(0,4),16.5,1,[2]);await pump(n);
+  results(n);await pump(n);
+  assert.equal(stats(n).runs,2);
+});
+test('a stray card never replaces or splits a whole board (short-board audit A, S2)',async()=>{
+  const r1=cards(),r2=cards(50),stray=cards(100)[9]; // another real player
+  for(const real of [8,5]){
+    const p=await begin();
+    frame(p,r1,16.5,1,[2]);await pump(p);
+    assert.deepEqual(partials(p),[{round:1,partial:null,cards:10}]);
+    blank(p); // the panel clears (one frame without a header)
+    frame(p,[...r1.slice(0,real),stray],16.5,1,[2]);await pump(p);
+    frame(p,r2,17.5,2,[1]);await pump(p);
+    assert.equal(stats(p).runs,1,real+' real cards');
+    assert.deepEqual(partials(p).map(r=>[r.round,r.partial,r.cards]),[[1,null,10],[2,null,10]],real+' real cards');
+    assert.deepEqual(sql(p,'SELECT round,outcome FROM run_rungs ORDER BY round').map(r=>[r.round,r.outcome]),[[1,'passed'],[2,'unknown']]);
+  }
 });

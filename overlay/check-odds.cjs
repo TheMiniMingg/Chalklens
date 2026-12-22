@@ -45,7 +45,7 @@ test('NBA.com ratings replace ours for 2020-25 only, and nothing stored changes'
   const db=corrected();
   const moved=db.prepare(`SELECT t.era,count(*) n,sum(t.defense<>g.defense) defense,sum(t.minutes<>g.minutes) minutes,
     sum(t.defense<>g.defense AND t.phase='PO') po FROM temp.games t JOIN main.games g USING(game_id,player_id) GROUP BY 1`).all();
-  assert.deepEqual(moved.map(r=>[r.era,r.defense,r.minutes,r.po]),[[2000,0,292,moved[0].po],[2005,0,0,0],[2010,0,0,0],[2015,0,0,0],[2020,4295,0,303]]); // 2000-05 true minutes: 257 tracked games until 1.14.2, 35 more in 1.14.3
+  assert.deepEqual(moved.map(r=>[r.era,r.defense,r.minutes,r.po]),[[2000,0,308,moved[0].po],[2005,0,0,0],[2010,0,0,0],[2015,0,0,0],[2020,4295,0,303]]); // 2000-05 true minutes: 257 tracked games until 1.14.2, 35 more in 1.14.3, 16 more in 1.14.5
   const teams=db.prepare(`SELECT DISTINCT t.season_end,t.opponent FROM temp.games t JOIN main.games g USING(game_id,player_id)
     WHERE t.defense<>g.defense`).all();
   db.close();
@@ -78,15 +78,23 @@ test('revealed cards: defense 71 of 72 in 2020-25, minutes 44 of 44 in 2000-05, 
 });
 test('true minutes cover tracked and on-demand players and have an off switch',()=>{
   const listed=Object.entries(payload.trueMinutes).flatMap(([id,dates])=>Object.entries(dates).map(([date,[before,after]])=>({id:Number(id),date,before,after})));
-  assert.equal(listed.length,1215);
+  assert.equal(listed.length,1282);
   // Changes of more than a minute are in a file of their own. 1.14.3 swaps in
   // those up to two minutes and Hamilton's confirmed 40:09; 1.14.4 also Damon
-  // Jones's 123 s row, confirmed by Basketball-Reference (34:05).
+  // Jones's 123 s row, confirmed by Basketball-Reference (34:05). 1.14.5 adds
+  // 67 rows of two minutes or less that the earlier rebuild had passed over.
   const over=fs.readFileSync(path.join(root,'inputs/minutes_overlay_2000_05_over60.txt'),'utf8').trim().split(';').flatMap(part=>{
     const [game,players]=part.split(':');
     return players.split(',').map(item=>({game,id:Number(item.split('=')[0]),after:Number(item.split('=')[1])}));
   });
   assert.equal(over.length,151);
+  const more=fs.readFileSync(path.join(root,'inputs/minutes_overlay_2000_05_more.txt'),'utf8').trim().split(';').flatMap(part=>{
+    const [game,players]=part.split(':');
+    return players.split(',').map(item=>({game,id:Number(item.split('=')[0]),after:Number(item.split('=')[1])}));
+  });
+  assert.equal(more.length,67);
+  assert.equal(new Set(more.map(r=>r.game+'/'+r.id)).size,67);
+  for(const r of more)assert.ok(!over.some(o=>o.game===r.game&&o.id===r.id),'in two lists');
   const {roster:everyone}=load([...new Set([...listed,...over].map(r=>r.id+'/2000'))]);
   const find=(list,r)=>list.find(p=>p.id===r.id&&p.era===2000).games.find(g=>g.date===r.date);
   const off=C.prepare(payload,false).roster;
@@ -99,8 +107,8 @@ test('true minutes cover tracked and on-demand players and have an off switch',(
     moved+=C.gradeMinutes(r.before,cut)!==g.minutes;
     if(tracked.has(r.id))assert.equal(find(off,r).secs,r.before);
   }
-  assert.equal(moved,1215);
-  assert.equal(listed.filter(r=>Math.abs(r.after-r.before)>60).length,152); // all 151 over a minute, and Jacobsen
+  assert.equal(moved,1282);
+  assert.equal(listed.filter(r=>Math.abs(r.after-r.before)>60).length,168); // all 151 over a minute, Jacobsen and 16 of the 1.14.5 rows
   assert.deepEqual(listed.filter(r=>Math.abs(r.after-r.before)>120).map(r=>r.id).sort(),[1800,1888,2418]);
   const db=new DatabaseSync(path.join(root,'build/nba.sqlite'),{readOnly:true});
   const row=db.prepare('SELECT date,seconds,minutes FROM games WHERE game_id=? AND player_id=? AND era=2000');
@@ -122,6 +130,19 @@ test('true minutes cover tracked and on-demand players and have an off switch',(
       assert.equal(payload.trueMinutes[r.id]?.[g.date],undefined);
     }
   }
+  // Every 1.14.5 row is used as listed, within two minutes of its box score.
+  let tracked3=0;
+  for(const r of more){
+    const g=row.get(r.game,r.id);
+    if(g){
+      tracked3++;
+      assert.deepEqual(payload.trueMinutes[r.id][g.date],[g.seconds,r.after]);
+      assert.equal(find(roster,{id:r.id,date:g.date}).secs,r.after);
+    }
+    const day=listed.find(x=>x.id===r.id&&x.after===r.after);
+    assert.ok(day&&Math.abs(day.after-day.before)<=120);
+  }
+  assert.equal(tracked3,16);
   db.close();
   assert.equal(tracked2,35);
   assert.equal(held,0); // 1.14.4: no row over two minutes is left on its box score

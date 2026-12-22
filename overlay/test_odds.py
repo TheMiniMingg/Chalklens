@@ -80,7 +80,7 @@ class TrueMinutesTest(unittest.TestCase):
         self.assertEqual([k for k in self.rows if self.games[k][1] % 60], [('0020400752', 2418)])
         swapped = true_minutes.swapped(ROOT, self.games)
         found = true_minutes.resolve(swapped, self.games)
-        self.assertEqual(sum(len(d) for d in found.values()), 1215)
+        self.assertEqual(sum(len(d) for d in found.values()), 1282)  # 1,215 until 1.14.4
         self.assertEqual(found['2418']['2005-02-13'], [2023, 1680])
         self.assertEqual(json.loads((ROOT/'build/overlay-data.json').read_text())['trueMinutes'], found)
 
@@ -109,6 +109,27 @@ class TrueMinutesTest(unittest.TestCase):
         for key, seconds in over.items():
             if key in swapped and key not in true_minutes.CONFIRMED:
                 self.assertEqual(swapped[key], seconds)
+
+    def test_the_rows_the_first_rebuild_passed_over(self):
+        # 1.14.5: 67 more rows from the 1.14.3 Minutes audit's play-by-play, each a
+        # stored whole-minute game, within two minutes, moving the Minutes band.
+        more = true_minutes.supplied(ROOT, true_minutes.MORE)
+        over = true_minutes.supplied(ROOT, true_minutes.OVER)
+        self.assertEqual(len(more), 67)
+        self.assertFalse(set(more) & (set(self.rows) | set(over)))
+        self.assertFalse([k for k in more if k not in self.games or self.games[k][1] % 60])
+        gaps = sorted(abs(seconds-self.games[k][1]) for k, seconds in more.items())
+        self.assertEqual((gaps[0], gaps[-1], sum(g > 60 for g in gaps)), (1, 103, 16))
+        swapped = true_minutes.swapped(ROOT, self.games)
+        self.assertEqual({k: swapped[k] for k in more}, more)
+        # Two Basketball-Reference checks: Tim Duncan 33:26 on 2005-02-16, Robert Horry 32:46 on 2005-05-30.
+        self.assertEqual((self.games['0020400778', 1495], more['0020400778', 1495]), (('2005-02-16', 1920), 2006))
+        self.assertEqual((self.games['0040400314', 109], more['0040400314', 109]), (('2005-05-30', 1980), 1966))
+        cut = [33*60, 39*60]  # the 2000-05 Minutes cutoffs: Med from 33:00, High from 39:00
+        band = lambda s: sum(s >= c for c in cut)
+        self.assertFalse([k for k, s in more.items() if band(s) == band(self.games[k][1])])
+        with self.assertRaises(ValueError):
+            true_minutes.resolve({**swapped, next(iter(more)): self.games[next(iter(more))][1]-121}, self.games)
 
     def test_play_by_play_gaps_are_left_out_and_stop_the_build(self):
         # Ilgauskas 44:00 and Foster 39:00 lost a quarter to a missed substitution.
@@ -196,7 +217,8 @@ class FairTest(unittest.TestCase):
     def test_the_audited_scores(self):
         scores = {s['method']: s for s in score_fair.report(score_fair.rate(self.cards))['E1 + E2']}
         self.assertEqual({m: s['n'] for m, s in scores.items()}, dict.fromkeys(('H', 'W', 'Flat', 'Realistic'), 203))
-        for method, brier in (('H', .2303), ('W', .2281), ('Flat', .2289)):
+        # 1.14.5: the 67 more true-minute rows move H and W by 0.0001 (.2303, .2281 before).
+        for method, brier in (('H', .2304), ('W', .2282), ('Flat', .2289)):
             self.assertAlmostEqual(scores[method]['brier'], brier, 4)
         self.assertLess(scores['Realistic']['brier'], scores['Flat']['brier'])
 

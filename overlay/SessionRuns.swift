@@ -1080,6 +1080,32 @@ enum GameScreens {
         return titles.count==1 ? titles.first:nil
     }
 
+    // 1.14.5 (round-label audit A, N1): "ROUND 0 CLEARED" (Vision reads "ROUND O
+    // CLEARED"), the game's own off-by-one after R1 on Dec 20 at 1:53 PM, before
+    // its R2 board shown as "Round 1 for 1.25x · Make 1 pick". The ladder book
+    // takes it as R1 passed for that board. Rounds 1-8 read as before.
+    static func clearedZero(_ raw:[[String:Any]]) -> Bool {
+        cleared(raw) == nil && boxes(raw).contains { $0.text.lowercased().wholeMatch(of:#/round ?[0o] ?cleared[!. ]*/#) != nil }
+    }
+
+    // 1.14.5 (round-label audit B, S2): the same glitch later in the ladder. The
+    // round just passed sits at the top ("Round 6"), as on every cleared screen,
+    // but the banner is one behind ("ROUND 5 CLEARED", Dec 19 at 6:25 PM), and the
+    // next board is shown one round low ("Round 6 for 20x", really Round 7).
+    // Returns that top round, 2-8, when the banner is exactly one behind it
+    // (Round 1 over ROUND 0 is clearedZero). Normal screens agree, so nil.
+    static func clearedBehind(_ raw:[[String:Any]]) -> Int? {
+        let read=boxes(raw)
+        let tops=read.compactMap { b -> (Int,CGFloat)? in
+            guard let m=b.text.lowercased().wholeMatch(of:#/round ?([1-8])/#),let n=Int(m.1) else {return nil}
+            return (n,b.rect.minY)
+        }
+        let banners=read.filter { $0.text.lowercased().wholeMatch(of:#/round ?[1-8] ?cleared[!. ]*/#) != nil }
+        guard let k=cleared(raw),banners.count>0,Set(tops.map(\.0)).count==1,let top=tops.first,
+              top.0==k+1,(2...8).contains(top.0),tops.allSatisfy({ t in banners.allSatisfy { t.1<$0.rect.minY } }) else {return nil}
+        return top.0
+    }
+
     // The game's own result screens: a pick card, See who won, a round cleared
     // or the end of the run. Never a board.
     static func result(_ raw:[[String:Any]]) -> Bool {

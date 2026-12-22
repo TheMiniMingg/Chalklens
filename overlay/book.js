@@ -15,7 +15,8 @@ window.Book=(()=>{
     rounds:()=>Promise.resolve({error:'The ladder book is off.'})};
   if(!bridge)return none;
   const token=c=>c.pid+'@'+c.era+':'+[c.pace,c.defense==='Med'?'Avg':c.defense,c.minutes].join('/');
-  const keyOf=b=>'R'+b.round+'|'+b.line+'|'+b.cards.map(token).sort().join(',');
+  // 1.14.5: a partly read board has a key of its own, so it never matches another.
+  const keyOf=b=>'R'+b.round+'|'+b.line+'|'+b.cards.map(token).sort().join(',')+(b.partial?'|partial':'');
   const waiting=new Map();
   const states=new Map(); // each board of the current run, by run and round
   let calls=0,live=null,board=null;
@@ -29,6 +30,13 @@ window.Book=(()=>{
   let odd='';             // the same ten players under another round, read once
   let marked=false;
   let partial=null;       // cards read so far, until all ten are current
+  // 1.14.5: every card read so far of the round on screen, until all ten are
+  // current at once: {round, line, cards by player, odd: players read with other
+  // hints, picks}. When the round ends first (its result, the end screen, a
+  // results screen or the next round), the book saves it marked partial, so the
+  // round and its result are kept (Dec 20: 16 rounds were left out). A partial
+  // board is never matched to another: no SOLVED, no near match.
+  let pending=null;
   let lapse=false;        // since then, results or a frame without a round header
   let last=null;          // the newest live run, kept after the run has ended
   let cut=false;          // since then, the live view stopped or lost its window
@@ -166,6 +174,18 @@ window.Book=(()=>{
   const skipped=b=>!run.lost&&!run.cashed&&!restarted&&!cut&&run.missed!==run.round&&b.round>run.round+1&&b.round<=run.round+3&&
     Date.now()-(run.at??0)<=gapTime*(b.round-run.round);
   function liveRun(b,key){
+    // 1.14.5 (short-board audit A, S1b): the whole board of the open run's
+    // round and line that holds every card of that round's partial board is
+    // the same board read whole at last, even after a results screen: it
+    // replaces the partial in the same run, never starts one.
+    const part=run&&!run.lost&&!run.cashed&&run.round===b.round?states.get(run.id+'/'+b.round):null;
+    if(!b.partial&&part&&part.run===run.id&&part.board.partial&&part.board.line===b.line&&
+       part.board.cards.every(c=>b.cards.some(k=>k.pid===c.pid))){
+      if(run.key!==key){Object.assign(run,rung(b,key),{recorded:run.recorded});run.keys.set(b.round,key);}
+      run.at=Date.now();
+      gone=over=broken=cut=ended=restarted=false;odd='';
+      return run;
+    }
     const fresh=!run||broken||over&&b.round===1,same=run?.key===key;
     if(!fresh&&!same&&b.cards.filter(c=>run.pids.includes(c.pid)).length>=8){
       const other=b.round!==run.round;
@@ -200,14 +220,140 @@ window.Book=(()=>{
     const read=(picks||[]).filter(n=>Number.isInteger(n)&&n>0&&n<=3);
     return Math.max(round===1?2:1,...read);
   }
-  const complete=b=>b&&Ladder.board(b.round)&&C.validLine(b.line)&&b.cards.length===10&&
-    new Set(b.cards.map(c=>c.pid)).size===10&&
-    b.cards.every(c=>c.pid&&c.era&&Object.keys(C.bands).every(k=>C.bands[k].includes(c[k]==='Med'&&k==='defense'?'Avg':c[k])));
+  const cardOK=c=>!!(c?.pid&&c.era&&Object.keys(C.bands).every(k=>C.bands[k].includes(c[k]==='Med'&&k==='defense'?'Avg':c[k])));
+  const complete=b=>b&&!b.partial&&Ladder.board(b.round)&&C.validLine(b.line)&&b.cards.length===10&&
+    new Set(b.cards.map(c=>c.pid)).size===10&&b.cards.every(cardOK);
+  // 1.14.5: R1 always asks for two picks. A board under "Round 1" that says
+  // "Make 1 pick" is a later round: on Dec 20 at 1:53 PM the game showed "ROUND
+  // 0 CLEARED", then its R2 board as "Round 1 for 1.25x · Make 1 pick", and the
+  // book split the game there. Such a board continues the open run: the round
+  // after its last one, or that round when it is this same board. With no run
+  // open it has no round (0) and is not saved.
+  // Round-label audit A: the run's own board read again is that round, R1
+  // included (S1: the same ten players cannot be on two rounds of one run). The
+  // next round needs the game to have shown the run's round passed: a WINNER
+  // card for every pick it asks for (both R1 cards were read at 1:53 PM), or
+  // ROUND N CLEARED, ROUND 0 CLEARED included (N1: that game's own glitch)
+  // (S2: a game whose ending Lens missed would have its lost round marked passed).
+  // Without that proof the board has no round (0) and is not saved.
+  const onePick=(round,picks)=>round===1&&(picks||[]).includes(1)&&!(picks||[]).some(n=>n>=2);
+  function roundOf(round,picks,cards,line){
+    const later=behind(round,cards,line);
+    if(later!==round)return later;
+    if(!onePick(round,picks))return round;
+    if(!run||run.lost||run.cashed)return 0;
+    const s=states.get(run.id+'/'+run.round);
+    if(s&&mostOn(cards,s.board.cards))return run.round;
+    return run.round<8&&wonOnScreen(run)?run.round+1:0;
+  }
+  // Round-label audit B, S2: the same glitch later in the ladder (Dec 19, 6:25
+  // PM): "Round 6" over "ROUND 5 CLEARED", then the R7 board as "Round 6 for
+  // 20x". Once the game has shown that (cleared, behind), another board under
+  // the run's round is the round after: none of its players is on that round's
+  // board (a run never deals a player twice), and when that board was read only
+  // in part its line differs too. That board read again stays the round after.
+  function behind(round,cards,line){
+    if(!run||run.lost||run.cashed||!(round>=2&&round<8))return round;
+    const here=states.get(run.id+'/'+round);
+    if(!here?.behind||here.run!==run.id)return round;
+    const list=cards||[],next=states.get(run.id+'/'+(round+1));
+    if(run.round===round+1&&next?.run===run.id&&mostOn(list,next.board.cards))return round+1;
+    const other=list.length>0&&!list.some(c=>here.board.cards.some(k=>k.pid===c.pid));
+    return run.round===round&&other&&(!here.board.partial||line!=null&&line!==here.board.line)?round+1:round;
+  }
+  // The game showed the run's round passed: the book has it passed, ROUND N
+  // CLEARED was read for it, or as many WINNER pick cards as it asks for.
+  const wonOnScreen=r=>{
+    const s=states.get(r.id+'/'+r.round);
+    return r.passed.has(r.round)||!!s&&(s.roundCleared||(s.won?.size||0)>=s.need);
+  };
+  // These cards are that board read again: all of them but at most one (a
+  // stray card read as another player) and more than half are on it
+  // (short-board audit A, S2). An empty reading is no board.
+  const mostOn=(cards,on)=>{
+    const n=(cards||[]).length,hit=(cards||[]).filter(c=>on.some(k=>k.pid===c.pid)).length;
+    return n>0&&hit>=n-1&&2*hit>n;
+  };
+  // The live run, or the newest one, already has this round's whole board, and
+  // these cards are on it: they are that board read again, not another board.
+  const wholeHas=b=>[run,last].some(r=>{
+    const s=r&&states.get(r.id+'/'+b.round);
+    return !!s&&!s.board.partial&&s.board.line===b.line&&mostOn(b.cards,s.board.cards);
+  });
+  // A partly read board can be the round of the open run, the next one, or R1
+  // after results (another game). Any other round is most likely misread: on
+  // Dec 20 frames of an R3 board read as R1 now and then.
+  const fits=(n,round)=>n==null||round===n||round===n+1||round===1&&over;
+  // Cards read on this round so far wait in pending. Another line on the same
+  // round is another reading: it starts again. The next round saves this one.
+  function hold(b){
+    if(!b||!Ladder.board(b.round)||!C.validLine(b.line))return;
+    const cards=(b.cards||[]).filter(cardOK);
+    if(pending&&pending.round!==b.round){
+      if(b.round===pending.round+1)flush();
+      // Seen on one frame only, or R1 after results: this one goes.
+      else if(pending.frames>1&&!(b.round===1&&over))return;
+      else pending=null;
+    }
+    if(!pending&&!fits(run&&!run.lost&&!run.cashed?run.round:null,b.round))return;
+    if(pending&&pending.line!==b.line)pending=null;
+    if(wholeHas({...b,cards}))return;
+    pending??={round:b.round,line:b.line,cards:new Map(),odd:new Set(),picks:[],frames:0};
+    pending.frames++;
+    for(const c of cards){
+      if(pending.odd.has(c.pid))continue;
+      const old=pending.cards.get(c.pid);
+      // The same player with other hints: neither reading is kept.
+      if(old&&token(old)!==token(c)){pending.cards.delete(c.pid);pending.odd.add(c.pid);continue;}
+      pending.cards.set(c.pid,c);
+    }
+    if(b.picks?.length)pending.picks=b.picks;
+  }
+  // The round of the pending board ended: save it to the live run, partial.
+  // Short-board audit A: a partial board of the open run's own round on its
+  // line never starts a run. Its board read again after a result screen is one
+  // board: the cards read before and since are saved together for that run
+  // (S1: the game was split). A run with that round's whole board keeps it: a
+  // partial never replaces it (S2). More than ten players on one board is
+  // another game, as before, and so is R1 after a results screen unless at
+  // least two of its players were on that board (a new game's R1 is a fresh
+  // draw), or, for a whole board, most of these cards are on it.
+  function flush(){
+    const p=pending;pending=null;
+    if(!p?.cards.size)return null;
+    const own=run&&!run.lost&&!run.cashed&&run.round===p.round?states.get(run.id+'/'+p.round):null;
+    let mine=own&&own.run===run.id&&own.board.line===p.line?own:null;
+    const shared=mine?mine.board.cards.filter(k=>p.cards.has(k.pid)).length:0;
+    if(mine&&p.round===1&&over&&(mine.board.partial?shared<2:!mostOn([...p.cards.values()],mine.board.cards)))mine=null;
+    if(mine&&!mine.board.partial)return null;
+    if(mine)for(const c of mine.board.cards)if(!p.cards.has(c.pid)&&!p.odd.has(c.pid))p.cards.set(c.pid,c);
+    if(mine&&p.cards.size>10)return null;
+    const b={round:p.round,line:p.line,cards:[...p.cards.values()],picks:p.picks.length?p.picks:mine?.board.picks||[],ordered:null,partial:true};
+    if(wholeHas(b))return null;
+    const key=keyOf(b);
+    if(mine?.key===key)return null; // nothing new was read
+    const r=mine?run:liveRun(b,key);
+    if(!r)return null;
+    if(mine){
+      Object.assign(r,rung(b,key),{recorded:r.recorded});r.keys.set(b.round,key);r.at=Date.now();
+      gone=over=broken=cut=ended=restarted=false;odd='';
+    }
+    const s={key,reading:readingOf(b),board:b,run:r.id,reply:null,need:required(b.round,b.picks),
+      ...mine?{won:mine.won,roundCleared:mine.roundCleared,winners:mine.winners,told:mine.told}:{}};
+    states.set(r.id+'/'+b.round,s);
+    load('live',s);
+    return s;
+  }
   const current=slot=>slot==='live'?live:board;
   // The order and PPG are outside the key but decide an exact match. So does the
   // PPG from Lens data, which can arrive after the card was read.
   const readingOf=b=>b.ordered+'|'+b.cards.map(c=>token(c)+'='+(c.ppg??'?')+'/'+(c.known||[])).join(',');
   function sight(slot,b){
+    if(slot==='live'&&b){
+      b.round=roundOf(b.round,b.picks,b.cards,b.line);
+      // A whole board of the round drops its pending cards; the next round's saves them.
+      if(complete(b)&&pending){if(b.round===pending.round+1)flush();else pending=null;}
+    }
     if(!complete(b)){
       if(slot==='live'){live=null;gone=true;}else board=null;
       show(slot);return;
@@ -231,7 +377,10 @@ window.Book=(()=>{
     const id=state?.key===key?state.run:r?.id||null;
     // again: this run has already shown the same board, before another view of it.
     const again=state?.key===key?state.again:states.get(id+'/'+b.round)?.key===key;
-    const next={key,reading,board:b,run:id,reply:null,need,again};
+    // The game's proof for roundOf moves with a partial board read whole.
+    const was=slot==='live'?states.get(id+'/'+b.round):null;
+    const carry=was?.board.partial&&was.run===id?{won:was.won,roundCleared:was.roundCleared,winners:was.winners}:{};
+    const next={key,reading,board:b,run:id,reply:null,need,again,...carry};
     if(slot==='live'){live=next;states.set(id+'/'+b.round,next);}else board=next;
     load(slot,next);
   }
@@ -352,7 +501,7 @@ window.Book=(()=>{
   function update(slot){show(slot);refresh(slot);mark(slot);}
   // ordered: true when the cards are in proven board order, false when frames
   // contradicted each other, null when the top of the board was not seen.
-  const strip=b=>({round:b.round,line:b.line,ordered:b.ordered??null,cards:b.cards.map(c=>({pid:c.pid,era:c.era,name:c.name,
+  const strip=b=>({round:b.round,line:b.line,ordered:b.ordered??null,...b.partial?{partial:true}:{},cards:b.cards.map(c=>({pid:c.pid,era:c.era,name:c.name,
     ppg:c.ppg??null,known_ppg:c.known||[],pace:c.pace,defense:c.defense,minutes:c.minutes}))});
   // Stop & review shows the live board again, without its scroll positions.
   // Use the live reading unless a PPG was changed since.
@@ -636,17 +785,19 @@ window.Book=(()=>{
   // Tell the book only what it has not heard for this board. A refusal is not
   // asked again: the same reading would be refused again.
   // winners (1.14.4): how many of the board's cards cleared, as the game said it.
-  function tell(s,picks,results,winners=null){
+  // unplaced (1.14.5): picks the game named whose card is not on a partial board.
+  function tell(s,picks,results,winners=null,unplaced=[]){
     s.told??=new Map();
     const fresh={},news=picks.filter(t=>!s.told.has('pick:'+t));
+    const named=unplaced.filter(u=>{const k='name:'+fold(u.name)+':'+(u.result||'');if(s.told.has(k))return false;s.told.set(k,true);return true;});
     for(const [t,v] of Object.entries(results)){const j=JSON.stringify(v);if(s.told.get(t)!==j){fresh[t]=v;s.told.set(t,j);}}
     for(const t of news)s.told.set('pick:'+t,true);
     const count=Number.isInteger(winners)&&!s.told.has('winners')?winners:null;
     if(count!=null)s.told.set('winners',true);
-    if(!news.length&&!Object.keys(fresh).length&&count==null)return;
+    if(!news.length&&!Object.keys(fresh).length&&count==null&&!named.length)return;
     const turn=s.turn=(s.turn||0)+1;
     whenLinked(()=>ask({op:'screen',board:strip(s.board),run:{id:s.run=idNow(s.run)},need:s.need,picks:news,results:fresh,
-      ...count!=null?{winners:count}:{}}).then(reply=>{
+      ...count!=null?{winners:count}:{},...named.length?{unplaced:named}:{}}).then(reply=>{
       if(reply.error||s.turn!==turn)return;
       hear(s,reply);
       for(const slot of ['live','board'])if(current(slot)===s)update(slot);
@@ -655,6 +806,7 @@ window.Book=(()=>{
   // A result screen of the round just played: the pick card after SUBMIT, or
   // See who won. Its board is the live run's board for that round.
   function screen(info){
+    if(pending&&(info.round==null||info.round===pending.round)&&(info.line==null||info.line===pending.line))flush();
     const of=r=>r&&states.get(r.id+'/'+(info.round??r.round));
     const r=[run,last].find(r=>r&&(info.round==null||info.round===r.round)&&of(r)?.run===r.id);
     const s=r&&of(r);
@@ -666,7 +818,22 @@ window.Book=(()=>{
     const w=()=>s.winners??={cleared:new Map(),strange:new Set(),count:null};
     if(info.kind==='pick'){
       const c=nameMatch(info.name,b.cards);
-      if(!c||!Number.isInteger(info.points)||(info.verdict==='cleared')!==over(info.points))return;
+      if(!Number.isInteger(info.points)||(info.verdict==='cleared')!==over(info.points))return;
+      // A WINNER pick card: proof for roundOf that the game passed this round.
+      // One card per player: the card it names, or the name without the dots
+      // of a cut-off name (round-label audit A, N2: "Alexa..." and "Alexa....").
+      const named=nameMatch(info.name,b.cards);
+      if(info.verdict==='cleared'&&String(info.name||'').trim())
+        (s.won??=new Set()).add(named?token(named):fold(String(info.name).trim()).replace(/[.…\s]+$/,''));
+      // 1.14.5: on a partly read board, a pick whose card was not read is kept by name.
+      if(!c&&b.partial&&String(info.name||'').trim()&&!b.cards.some(o=>nameMatch(info.name,[o]))){
+        const count=info.others===0?(info.verdict==='cleared'?1:0):info.verdict==='missed'&&Number.isInteger(info.winners)?info.winners:null;
+        const results=info.others===0?Object.fromEntries(b.cards.map(o=>[token(o),{result:'missed',from:'pick'}])):{};
+        if(count!=null)w().count??=count;
+        tell(s,[],{...allRead(s),...results},count,[{name:String(info.name).trim(),result:info.verdict,points:info.points,date:info.date??null,from:'pick'}]);
+        return;
+      }
+      if(!c)return;
       const t=token(c),results={[t]:{result:info.verdict,points:info.points,date:info.date??null,matchup:info.matchup??null,box:info.box??null,from:'pick'}};
       // 1.14.4: how many cleared, from the card itself, so a board is not lost
       // when See who won is never opened. "No other players cleared": every
@@ -686,6 +853,17 @@ window.Book=(()=>{
       tell(s,[],{...allRead(s),...Object.fromEntries(list.cleared)},list.count);
     }
   }
+  // Names that fit no card of a partly read board, each once (1.14.5). A name
+  // that fits more than one card is not a pick whose card was not read.
+  function unread(names,cards){
+    const out=new Map();
+    for(const x of names||[]){
+      const text=String(x||'').trim();
+      if(fold(text).replace(/[. ]/g,'').length<3||nameMatch(text,cards)||cards.filter(c=>nameMatch(text,[c])).length)continue;
+      out.set(fold(text),text);
+    }
+    return [...out.values()];
+  }
   // Once every winner is read, every other card of the board missed.
   function allRead(s){
     const w=s.winners,results={};
@@ -699,16 +877,31 @@ window.Book=(()=>{
   // screen Lens read after the next board never reaches back.
   function cleared(info){
     const n=info?.round;
+    // 1.14.5 (round-label audit A, N1): ROUND 0 CLEARED is the game's own
+    // off-by-one after R1 (Dec 20, 1:53 PM): the open run's R1 was passed. It
+    // is proof for roundOf only; nothing is written to the book.
+    if(n===0){
+      const s=run&&!run.lost&&!run.cashed&&run.round===1?states.get(run.id+'/1'):null;
+      if(s&&s.run===run.id)s.roundCleared=true; // no open run: nothing to mark (recheck N3)
+      return;
+    }
     if(!Number.isInteger(n)||!Ladder.board(n))return;
+    if(pending?.round===n)flush();
     const r=[run,last].find(r=>r&&r.round===n&&!r.lost&&!r.cashed&&states.get(r.id+'/'+n)?.run===r.id);
     if(!r)return;
+    states.get(r.id+'/'+n).roundCleared=true; // the game says round n was passed (roundOf)
+    // Round-label audit B, S2: the banner one behind the round at the top (Lens
+    // sends no ladder: it may be behind too). The next board may be shown low.
+    if(info.behind){states.get(r.id+'/'+n).behind=true;return;}
     for(const {round,names} of info.ladder||[]){
       if(!Number.isInteger(round)||round<1||round>n)continue;
       const s=states.get(r.id+'/'+round);
       if(!s?.run||s.key!==r.keys.get(round))continue;
       const found=[...new Set((names||[]).map(x=>nameMatch(x,s.board.cards)).filter(Boolean).map(token))];
-      if(found.length!==s.need)continue;
-      tell(s,found,Object.fromEntries(found.map(t=>[t,{result:'cleared',from:'ladder'}])));
+      const rest=s.board.partial?unread(names,s.board.cards):[];
+      if(found.length+rest.length!==s.need)continue;
+      tell(s,found,Object.fromEntries(found.map(t=>[t,{result:'cleared',from:'ladder'}])),null,
+        rest.map(name=>({name,result:'cleared',from:'ladder'})));
     }
   }
   // The end screen's ladder: the names on each rung, gathered over its frames.
@@ -727,14 +920,17 @@ window.Book=(()=>{
     sendEnd(end);
   }
   function sendEnd(end){
-    const r=end.run,picks={};
+    const r=end.run,picks={},unplaced={};
     for(const [n,names] of Object.entries(end.ladder)){
       const s=states.get(r.id+'/'+n);
       if(!s)continue;
       const found=[...new Set([...names].map(x=>nameMatch(x,s.board.cards)).filter(Boolean).map(token))];
       if(found.length===s.need)picks[n]=found;
+      // 1.14.5: names on a partly read board's rung whose card was not read.
+      const rest=s.board.partial?unread([...names],s.board.cards):[];
+      if(rest.length&&found.length+rest.length===s.need){picks[n]=found;unplaced[n]=rest;}
     }
-    const value={op:'ended',run:{id:idNow(r.id)},...end.result,picks,doubt:doubtOf(r.id)};
+    const value={op:'ended',run:{id:idNow(r.id)},...end.result,picks,...Object.keys(unplaced).length?{unplaced}:{},doubt:doubtOf(r.id)};
     const text=JSON.stringify(value);
     if(text===end.sent)return;
     end.sent=text;
@@ -766,6 +962,7 @@ window.Book=(()=>{
   // One frame without a board can be a bad read. Results or two such frames end it.
   const frame=window.liveFrame;
   window.liveFrame=(rows,round,reset,...rest)=>{
+    if(reset)flush(); // 1.14.5: a results screen: the round on screen has ended
     blanks=!rows.length&&!Ladder.board(round)?blanks+1:0;
     // The next game's board: a later end screen is no longer this one's.
     if(ending&&!reset&&rows.length>=3&&Ladder.board(round))ending.left=true;
@@ -787,14 +984,37 @@ window.Book=(()=>{
     // A changed or unreadable frame takes the claim down until it is read again.
     holdLive(){held=true;partial=differs=null;show('live');},
     // Fewer than ten cards are current. top: reading started at the top.
-    glimpse:(cards,line,round,picks,ordered)=>glimpse({cards,line,round,picks,ordered}),
-    progress(read,top){partial={read,top};show('live');},
+    glimpse:(cards,line,round,picks,ordered)=>glimpse({cards,line,round:roundOf(round,picks,cards,line),picks,ordered}),
+    // b (1.14.5): every card read so far on this board, current or not.
+    progress(read,top,b){
+      partial={read,top};
+      if(b)hold({...b,round:roundOf(b.round,b.picks,b.cards,b.line)});
+      show('live');
+    },
     // A round header can be readable before all ten cards are. Going back to R1
     // after results, or to an earlier round twice, means another run has started.
-    seenRound(round){
+    // picks (1.14.5): "Make 1 pick" under Round 1 is a later round (roundOf).
+    // cards (round-label audit A, L2): the cards on this frame, so the board read
+    // again keeps its round here too, as in sight.
+    seenRound(round,picks,cards){
+      // 1.14.5 (round-label audit B, S1): a "Make 1 pick" board under Round 1
+      // with no proof has no round. It says nothing about the open run, which
+      // stays open, so the game's GAME OVER can still settle it.
+      const was=round;
+      round=roundOf(round,picks,cards);
+      if(was&&!round)return;
+      if(pending&&round===pending.round+1)flush(); // the round before ended unread
       if(!run)return;
       back=round<run.round?back+1:0;
       const replay=round===1&&run.round===1&&run.recorded&&lapse;
+      // 1.14.5 (short-board audit A, S1): R1 read only in part, then again after
+      // a results screen with at least two of its players: the same board, so
+      // flush can save the cards together. A new game's R1 is a fresh draw.
+      const s=states.get(run.id+'/'+run.round);
+      // The results screen was then inside the round: later frames of the
+      // board, with other cards of it, keep the run too (recheck S1b).
+      const same=round===1&&run.round===1&&s?.board.partial&&(cards||[]).filter(c=>s.board.cards.some(k=>k.pid===c.pid)).length>=2;
+      if(same){over=ended=lapse=false;return;}
       if(over&&(round===1||round<run.round)||back>1||replay){restarted=back>1||ended;run=null;}
     },
     // Cards that are not among the ten. Beside known ones they are misread.
@@ -810,6 +1030,7 @@ window.Book=(()=>{
     // game is over: the next board starts a new run, never joined onto this
     // one, so an unlogged R1 loss is never marked passed. Nothing is inferred.
     gameOver(){
+      flush(); // 1.14.5: the last round, if it was only partly read
       // With no run open, an end screen after the next game's boards belongs to
       // a game the book never followed: it never settles the run before.
       if(run)ending={run,ladder:{},screen:null,result:null,sent:'',left:false};

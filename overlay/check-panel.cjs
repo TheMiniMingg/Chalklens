@@ -1033,6 +1033,69 @@ test('Real odds: off at first, a table by round from the ladder book, thin round
   times(3,()=>q.show());q.el('viewReal').onclick();await new Promise(r=>setImmediate(r));times(1,()=>q.show());
   assert.match(q.el('liveReal').innerHTML,/Your real odds: The ladder book is off\./);
 });
+test('Edge estimates (1.14.5): off at first, under ⋯, under the cards, the R4 rule from the test counts, your own runs from the book, display only',async()=>{
+  const store=memory(),p=offered(3,15.5,3,store);
+  let asked=0,rounds=[[1,195,53],[2,129,71],[3,81,44],[4,51,31],[5,27,24],[6,10,15],[7,2,7],[8,1,1]];
+  const book=list=>{
+    const r=list.map(([round,passed,lost])=>{const games=passed+lost;return {round,passed,lost,games,rate:games>=30?passed/games:null,reach:null};});
+    let reach=1;for(const x of r){x.reach=reach;reach=reach!=null&&x.rate!=null?reach*x.rate:null;}
+    return {rounds:r,all8:null,left_out:0,minimum:30,since:1};
+  };
+  p.window.Book.rounds=()=>{asked++;return Promise.resolve(book(rounds));};
+  times(3,()=>p.show());
+  assert.equal(p.run('view').edge,false);
+  assert.equal(p.el('liveEdge').hidden,true);
+  assert.equal(asked,0);
+  // A menu switch under ⋯, after the cards in the page, so it never moves the strip or the list.
+  const page=fs.readFileSync(__dirname+'/panel.html','utf8');
+  assert.match(page,/<button id="viewEdge" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false"[^>]*>Edge estimates<\/button>/);
+  assert.ok(page.indexOf('id="liveEdge"')>page.indexOf('id="liveRows"'));
+  assert.ok(page.indexOf('id="viewEdge"')<page.indexOf('id="liveBody"'));
+  const before=p.html(),sent=p.messages.filter(m=>m.action!=='ladder').length;
+  p.el('viewEdge').onclick();
+  assert.equal(p.run('view').edge,true);
+  assert.equal(p.el('liveEdge').hidden,false);
+  assert.equal(asked,1);
+  await new Promise(r=>setImmediate(r));
+  const box=p.el('liveEdge').innerHTML;
+  // Back per $1 for the R4 rule from every decided round known (edge audit B, S1): night 114% (108% from games whose R1 was saved), day 86%, both 98–101%.
+  assert.match(box,/^<p class="edgeLead"><b>If you play:<\/b> take the ★ \(on R1 the top two\) and cash out after R4, at 5\.5x\. So far that about breaks even, not proven, and about 4 runs in 5 lose the entry\.<\/p>/);
+  assert.match(box,/Night 254 games, Day 207 games, Both 461 games \(night of Dec 19–20, Dec 20 by day\)/);
+  assert.ok(box.includes('<tr><td>Night</td><td>108–114%</td><td>81–141%</td><td>68–82%</td></tr>'),box);
+  assert.ok(box.includes('<tr><td>Day</td><td>86%</td><td>60–113%</td><td>13%</td></tr>'),box);
+  assert.ok(box.includes('<tr class="now"><td>Both</td><td>98–101%</td><td>79–121%</td><td>38–52%</td></tr>'),box);
+  assert.equal(p.run('edgeBack(EDGE.tests[0].clears).toFixed(4)'),'1.1436');
+  assert.equal(p.run('edgeBack(EDGE.tests[2].clears).toFixed(4)'),'1.0140');
+  assert.equal(p.run('EDGE.tests[2].clears.map((r,i)=>r.map((v,j)=>v-EDGE.tests[0].clears[i][j]-EDGE.tests[1].clears[i][j])).flat().join()'),'0,0,0,0,0,0,0,0');
+  assert.equal(p.run('EDGE.tests[2].low.map((r,i)=>r.map((v,j)=>v-EDGE.tests[0].low[i][j]-EDGE.tests[1].clears[i][j])).flat().join()'),'0,0,0,0,0,0,0,0');
+  // The day test, the only check since the night picked the rule, is named (edge audit B, S2); the needs are the night's (both audits).
+  assert.match(box,/The night test picked this rule; the day test, the only check since, gave back 86%\./);
+  assert.match(box,/Lens’s cash-out needs still use the night’s rates \(about 64%\) until the long test\./);
+  assert.doesNotMatch(box,/Best rule measured|use the real rates/);
+  assert.match(box,/Settling it takes thousands more games/);
+  assert.match(box,/Rewind’s rules ban bots and automated play/);
+  // Your own runs: the same rule at your R1–R4 rates (the night counts here: 112%).
+  assert.match(box,/Your own runs: the same rule at your own R1–R4 rates would give back 112% ±\d+ \(rough: from your ladder book\)\./);
+  // Too few rounds at R4: it says what it waits for.
+  rounds=rounds.map(([r,w,l])=>r===4?[4,10,9]:[r,w,l]);
+  p.run('real.at=0');p.window.liveFrame([],0,true);p.tick(4000);await new Promise(r=>setImmediate(r));
+  assert.equal(asked,2);
+  assert.match(p.el('liveEdge').innerHTML,/Your own runs: shows here once your ladder book has 30 rounds played to a result at each of R1–R4 \(Odds shows your rates\)\./);
+  // Display only: the cards, the badges and the ★ are as before, and nothing goes to the overlay.
+  times(1,()=>p.show());
+  assert.equal(p.html(),before);
+  assert.equal(p.messages.filter(m=>m.action!=='ladder').length>=sent,true);
+  assert.deepEqual(p.messages.slice(sent).filter(m=>m.action==='flashCard'),[]);
+  // Remembered, and the Odds table stays off.
+  assert.equal(JSON.parse(store.getItem('chalk.lens.view')).edge,true);
+  assert.equal(p.el('liveReal').hidden,true);
+  const q=offered(2,15.5,3,store);q.window.Book.rounds=()=>Promise.resolve({error:'The ladder book is off.'});
+  times(3,()=>q.show());q.run('loadReal()');await new Promise(r=>setImmediate(r));
+  assert.equal(q.el('liveEdge').hidden,false);
+  assert.match(q.el('liveEdge').innerHTML,/Your own runs: The ladder book is off\./);
+  // Off again: hidden.
+  p.el('viewEdge').onclick();assert.equal(p.el('liveEdge').hidden,true);
+});
 test('text size: steps from 85% to 140%, 110% to start, remembered, with ⌘+ ⌘− and ⌘0',()=>{
   const store=memory(),p=panel(true,store);
   assert.equal(p.style['--text'],'1.1');assert.equal(p.el('textSize').textContent,'110%');
@@ -1146,4 +1209,58 @@ test('Who: teams, minutes and PPG by season from the card’s own games, remembe
   }
   // A player who left and came back shows both stretches (Allen Iverson, PHI).
   assert.match(p.html(),/Allen Iverson[\s\S]*?PHI 2005–07 &amp; 2009–10/);
+});
+
+// 1.14.5 (L6; math need audits A and B): a card just at or over the need puts
+// the chosen mode's need in one decimal on the Math sheet; no such card, the
+// other mode and a card under 5 games leave it whole; the Board view's top line
+// says the same need; and every best reads the right way against its need.
+test('Math sheet need in one decimal (1.14.5 L6): header, other mode, unranked cards, Board view top line',()=>{
+  const {run,el}=panel(true);
+  const sheet=(items,live,summary)=>{
+    run('explainStep(3,true,"Typical",'+JSON.stringify(items)+','+live+','+JSON.stringify(summary)+')');
+    return el('sheet').innerHTML;
+  };
+  const raw=run("Realistic.needs('safe',3)"),ev=run("needPercent('ev',3)"),whole=run("needPercent('safe',3)");
+  const up=run("decimalNeed('safe',3)"),top=run("needText('safe',3)");
+  assert.ok(whole>Math.ceil(raw*1000)/10,'safe R3 is a case where a whole best can read under an over-the-need card');
+  // shownPair: just over, well over, just under.
+  assert.deepEqual(JSON.parse(run('JSON.stringify(shownPair('+(raw+1e-4)+',"safe",3))')),{best:up.slice(0,-1),need:up,under:false,decimal:true});
+  assert.equal(JSON.parse(run('JSON.stringify(shownPair(0.6349,"safe",3))')).best,'63.4%'); // audit B L2: not 63.5% under a 63% badge
+  assert.deepEqual(JSON.parse(run('JSON.stringify(shownPair('+(raw-1e-4)+',"safe",3))')),{best:Math.round(100*(raw-1e-4))+'%',need:whole+'%+',under:true});
+  // Every mode and round, a sweep around the need: the shown best is under the
+  // shown need exactly when the raw Typical is under the raw need, and never
+  // more than a tenth from the raw Typical.
+  for(const mode of ['safe','ev'])for(let round=2;round<=8;round++){
+    const need=run('Realistic.needs("'+mode+'",'+round+')');
+    for(let k=-400;k<=400;k++){
+      const v=need+k*5e-5,p=JSON.parse(run('JSON.stringify(shownPair('+v+',"'+mode+'",'+round+'))'));
+      const b=parseFloat(p.best),n=parseFloat(p.need);
+      assert.equal(p.under,v<need);
+      assert.equal(b<n,p.under,mode+' R'+round+' '+v);
+      if(p.decimal)assert.ok(Math.abs(b-100*v)<=0.1+1e-9,mode+' R'+round+' '+v);
+    }
+  }
+  const over={card:{name:'Over'},rates:{n:40,Typical:raw+1e-4}},low={card:{name:'Low'},rates:{n:40,Typical:0.5}};
+  // Board view: the top line and the header both in one decimal; Max EV stays whole.
+  let html=sheet([over,low],false,top);
+  assert.match(html,new RegExp('<b>Play safe needs '+up.replace(/[.+]/g,'\\$&')+'</b>\\. Max EV needs '+ev+'%\\+\\.'));
+  assert.ok(html.includes('<div id="comparisonMath" data-scope="board"><p class="warning">'+top.replace(whole+'%+',up)+'</p>'),html);
+  assert.ok(!html.includes(whole+'%+'),'no whole safe need left on the sheet');
+  assert.match(html,new RegExp('Over</span><b>Typical '+up.slice(0,-1).replace('.','\\.')+' · at or above need'));
+  assert.match(html,/Low<\/span><b>Typical 50% · below need/);
+  // Live: no top line, the same header.
+  html=sheet([over,low],true,'');
+  assert.doesNotMatch(html,/class="warning"/);
+  assert.match(html,new RegExp('<b>Play safe needs '+up.replace(/[.+]/g,'\\$&')+'</b>'));
+  // No card needs a decimal: whole everywhere.
+  html=sheet([low],false,top);
+  assert.ok(html.includes('<p class="warning">'+top+'</p>')&&html.includes('<b>Play safe needs '+whole+'%+</b>'));
+  // A card under 5 games just over the need is not ranked and doesn't switch it.
+  html=sheet([{card:{name:'Few'},rates:{n:3,Typical:raw+1e-4}},low],false,top);
+  assert.ok(html.includes('<b>Play safe needs '+whole+'%+</b>')&&html.includes('Few</span><b>not ranked'));
+  // Max EV chosen: only Max EV can go decimal (EV R3 reads whole here), safe stays whole.
+  el('tipEV').checked=true;
+  html=sheet([over,low],false,run("needText('ev',3)"));
+  assert.ok(html.includes('Play safe needs '+whole+'%+')&&!html.includes('Play safe needs '+up));
 });

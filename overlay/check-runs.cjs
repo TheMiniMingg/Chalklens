@@ -123,7 +123,7 @@ test('actual journal survives panel reconstruction and fresh launch without a ru
   assert.equal(storage.size,1);
   const original=[...storage.entries()];
   assert.match(original[0][0],/^chalk\.lens\.evaluation\.1\./);
-  assert.equal(JSON.parse(original[0][1]).version,'1.14.4');
+  assert.equal(JSON.parse(original[0][1]).version,'1.14.5');
   for(const state of [example,example,{revision:0,rows:[],mode:'ready'}]){
     const {window:w,el,writes,run}=panel(storage);
     w.sessionRuns(state,false,null);

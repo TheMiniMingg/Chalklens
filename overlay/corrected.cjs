@@ -36,5 +36,10 @@ module.exports=function corrected(file='nba.sqlite'){
     else if(was==null||Math.abs(r.seconds-was)>120)continue;
     time.run(r.seconds,m.min_med*60,m.min_high*60,r.game,r.pid);
   }
+  // 1.14.5: the 67 rows the first rebuild passed over, all within two minutes.
+  for(const r of rows('minutes_overlay_2000_05_more.txt')){
+    const was=stored.get(r.game,r.pid)?.seconds;
+    if(was!=null&&Math.abs(r.seconds-was)<=120)time.run(r.seconds,m.min_med*60,m.min_high*60,r.game,r.pid);
+  }
   return db;
 };

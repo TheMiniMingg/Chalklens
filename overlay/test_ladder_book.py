@@ -848,7 +848,7 @@ class GameScreensTest(unittest.TestCase):
         self.assertIsNone(self.rows("SELECT winners FROM run_rungs WHERE run='B'")[0]['winners'])
         self.assertNotIn('winners', self.call(op='screen', board=r1, run=dict(id='B'), results={}, winners=3)['kept'])
         self.assertEqual(self.rows("SELECT winners FROM run_rungs WHERE run='B'")[0]['winners'], 3)
-        # The runs export has it as the last column.
+        # The runs export has it, then partial and unplaced (1.14.5) as the last columns.
         db = book.connect(self.path)
         try:
             out = io.StringIO()
@@ -856,8 +856,8 @@ class GameScreensTest(unittest.TestCase):
         finally:
             db.close()
         rows = list(csv.reader(io.StringIO(out.getvalue())))
-        self.assertEqual(rows[0][-1], 'winners')
-        self.assertEqual(sorted(r[-1] for r in rows[1:]), ['', '3', '5'])
+        self.assertEqual(rows[0][-3:], ['winners', 'partial', 'unplaced'])
+        self.assertEqual(sorted(r[-3] for r in rows[1:]), ['', '3', '5'])
 
     def test_a_later_round_passes_every_earlier_one(self):
         # 1.14.4 keeps a run whole when Lens never read a round's board: R4 passes R1 and R2 too.
@@ -1043,6 +1043,198 @@ class GameScreensTest(unittest.TestCase):
         self.assertNotIn('error', out)
         row = self.rows("SELECT * FROM card_results WHERE source='screen'")[0]
         self.assertEqual((row['run'], row['game_date']), ('A', '2018-04-01'))
+
+
+def part(rnd, line, keep, shift=0):
+    """1.14.5: a board of which only the cards at these indexes were read."""
+    b = board(rnd, line, shift)
+    b['cards'] = [b['cards'][i] for i in keep]
+    b['ordered'] = None
+    b['partial'] = True
+    return b
+
+
+class PartialBoardTest(GameScreensTest):
+    """1.14.5: a round that ended before all ten cards were read at once."""
+    def test_a_partly_read_board_keeps_its_round_and_result(self):
+        r1 = part(1, 17.5, range(8))
+        out = self.call(op='sight', board=r1, run=dict(id='A'))
+        self.assertNotIn('error', out)
+        key = book.board(r1)[0]
+        self.assertTrue(key.endswith('|partial'))
+        self.assertEqual(self.rows('SELECT partial, ordered FROM rungs')[0], dict(partial=1, ordered=None))
+        self.assertEqual(self.rows('SELECT COUNT(*) n FROM rung_cards')[0]['n'], 8)
+        self.assertEqual(out['exact'], False)
+        # Without the mark, fewer than ten cards are still refused; so are none,
+        # or the same player twice.
+        plain = dict(r1)
+        plain.pop('partial')
+        self.assertIn('error', self.call(op='sight', board=plain, run=dict(id='X')))
+        self.assertIn('error', self.call(op='sight', board=part(1, 17.5, []), run=dict(id='X')))
+        twice = part(1, 17.5, (0, 1))
+        twice['cards'][1] = dict(twice['cards'][1], pid=twice['cards'][0]['pid'])
+        self.assertIn('error', self.call(op='sight', board=twice, run=dict(id='X')))
+        # The whole board read under the same round is another key.
+        self.assertNotEqual(key, book.board(board(1, 17.5))[0])
+        # The pick card: R1 lost, and so is the run.
+        miss = self.call(op='screen', board=r1, run=dict(id='A'), picks=[token(2)], results={token(2): dict(result='missed', points=12)})
+        self.assertNotIn('error', miss)
+        self.assertEqual(self.outcomes('A'), {1: 'lost'})
+        self.assertEqual(self.rows("SELECT outcome FROM runs WHERE id='A'")[0]['outcome'], 'lost')
+        # Another run with the same cards read learns nothing from this one.
+        again = self.call(op='sight', board=r1, run=dict(id='B'))
+        self.assertEqual((again['earlier'], again['answer'], again['avoid'], again['exact'], again.get('seed')), (0, [], [], False, None))
+        self.assertEqual([h['run'] for h in again['history']], ['B'])
+        self.assertEqual(self.call(op='stats')['rungs_with_answer'], 0)
+        db = book.connect(self.path)
+        try:
+            self.assertEqual(book.solved_names(db, key), [])
+        finally:
+            db.close()
+
+    def test_a_pick_whose_card_was_not_read(self):
+        self.play('A', 1)
+        r2 = part(2, 18.5, (0, 1, 2, 3, 4), 100)
+        self.call(op='sight', board=r2, run=dict(id='A'))
+        out = self.call(op='screen', board=r2, run=dict(id='A'), picks=[], results={},
+                        unplaced=[dict(name='Kobe Bryant', result='missed', points=12, date='2006-01-22', **{'from': 'pick'})])
+        self.assertNotIn('error', out)
+        self.assertEqual(self.outcomes('A'), {1: 'passed', 2: 'lost'})
+        self.assertEqual(json.loads(self.rows('SELECT unplaced FROM run_rungs WHERE round=2')[0]['unplaced']),
+                         [dict(name='Kobe Bryant', result='missed', points=12, date='2006-01-22', **{'from': 'pick'})])
+        # The same name with another result: the first stays and the other is noted.
+        same = self.call(op='screen', board=r2, run=dict(id='A'), unplaced=[dict(name='kobe  bryant', result='cleared', points=30)])
+        self.assertEqual(same['kept'], ['kobe  bryant'])
+        self.assertEqual([u['result'] for u in json.loads(self.rows('SELECT unplaced FROM run_rungs WHERE round=2')[0]['unplaced'])], ['missed'])
+        self.assertEqual(self.outcomes('A'), {1: 'passed', 2: 'lost'})
+        # A board read whole never takes one.
+        self.play('C', 1)
+        self.assertIn('error', self.call(op='screen', board=board(1, 17.5), run=dict(id='C'), unplaced=[dict(name='Kobe Bryant', result='missed')]))
+        # Points on the wrong side of the line, or no name: refused.
+        self.call(op='sight', board=part(1, 17.5, (5, 6)), run=dict(id='D'))
+        for bad in ([dict(name='Kobe Bryant', result='missed', points=30)], [dict(name='', result='missed')], [dict(result='cleared')], 'Kobe'):
+            self.assertIn('error', self.call(op='screen', board=part(1, 17.5, (5, 6)), run=dict(id='D'), unplaced=bad), bad)
+        # R1 asks for two: a pick on the board and one that is not, both cleared.
+        self.call(op='screen', board=part(1, 17.5, (5, 6)), run=dict(id='D'), picks=[token(5)], results={token(5): dict(result='cleared', points=20)})
+        self.assertEqual(self.outcomes('D'), {1: 'unknown'})
+        both = self.call(op='screen', board=part(1, 17.5, (5, 6)), run=dict(id='D'), unplaced=[dict(name='Kobe Bryant', result='cleared', points=31)])
+        self.assertNotIn('error', both)
+        self.assertEqual(self.outcomes('D'), {1: 'passed'})
+        # A third pick can't join them.
+        third = self.call(op='screen', board=part(1, 17.5, (5, 6)), run=dict(id='D'), unplaced=[dict(name='Tim Duncan', result='cleared', points=25)])
+        self.assertIn('picks', third['kept'])
+        self.assertEqual(len(json.loads(self.rows("SELECT unplaced FROM run_rungs WHERE run='D'")[0]['unplaced'])), 1)
+        # No sheet asks to log picks on a partly read board.
+        self.call(op='sight', board=part(1, 17.5, (7,)), run=dict(id='E'))
+        nxt = self.call(op='sight', board=board(2, 18.5, 100), run=dict(id='E'))
+        self.assertEqual(nxt['unlogged'], [])
+        # The runs export marks the board and names the picks not read.
+        db = book.connect(self.path)
+        try:
+            out = io.StringIO()
+            book.export_runs(db, out)
+        finally:
+            db.close()
+        rows = [r for r in csv.DictReader(io.StringIO(out.getvalue()))]
+        a2 = next(r for r in rows if r['run'] == 'A' and r['round'] == '2')
+        self.assertEqual((a2['partial'], a2['unplaced'], a2['rung']), ('1', 'Kobe Bryant missed', 'lost'))
+        a1 = next(r for r in rows if r['run'] == 'A' and r['round'] == '1')
+        self.assertEqual((a1['partial'], a1['unplaced']), ('', ''))
+
+    def test_the_whole_board_replaces_a_partial_one(self):
+        self.play('A', 1)
+        r2 = part(2, 18.5, (1, 3, 5), 100)
+        self.call(op='sight', board=r2, run=dict(id='A'))
+        self.call(op='screen', board=r2, run=dict(id='A'), picks=[token(3, 100)], results={token(3, 100): dict(result='cleared', points=22)})
+        self.assertEqual(self.outcomes('A'), {1: 'passed', 2: 'passed'})
+        out = self.call(op='sight', board=board(2, 18.5, 100), run=dict(id='A'))
+        self.assertEqual((out['current']['picks'], out['current']['outcome']), ([token(3, 100)], 'passed'))
+        self.assertEqual(out['current']['results'], {token(3, 100): dict(result='cleared', points=22, screen=True)})
+        self.assertEqual(self.rows('SELECT COUNT(*) n FROM rungs WHERE partial=1')[0]['n'], 0)
+        self.assertEqual(self.rows("SELECT COUNT(*) n FROM run_reads WHERE key LIKE '%|partial'")[0]['n'], 0)
+
+    def test_a_pick_kept_by_name_finds_its_card_on_the_whole_board(self):
+        # Short-board audit B, S1: the pick's card was not read on the partial
+        # board, so the game's result was kept by name. Once the whole board is
+        # read, it is a pick of that card, with the result the game showed.
+        self.play('A', 1)
+        r2 = part(2, 18.5, (1, 3, 5), 100)
+        self.call(op='sight', board=r2, run=dict(id='A'))
+        self.call(op='screen', board=r2, run=dict(id='A'),
+                  unplaced=[dict(name='L. James', result='cleared', points=30, date='2020-01-05', **{'from': 'pick'})])
+        self.assertEqual(self.outcomes('A'), {1: 'passed', 2: 'passed'})
+        out = self.call(op='sight', board=board(2, 18.5, 100), run=dict(id='A'))
+        self.assertEqual((out['current']['picks'], out['current']['outcome']), ([token(2, 100)], 'passed'))
+        self.assertEqual(out['current']['results'][token(2, 100)]['result'], 'cleared')
+        row = self.rows("SELECT picks, unplaced FROM run_rungs WHERE run='A' AND round=2")[0]
+        self.assertEqual((json.loads(row['picks']), row['unplaced']), ([token(2, 100)], None))
+        said = self.rows("SELECT result, points, source, game_date FROM card_results WHERE run='A' AND token=?", token(2, 100))
+        self.assertEqual([dict(r) for r in said], [dict(result='cleared', points=30, source='screen', game_date='2020-01-05')])
+        self.assertIn('LeBron James', [p['name'] for p in self.call(op='players')['players']])
+        # The WINNER card read again on the whole board agrees and is not refused.
+        again = self.call(op='screen', board=board(2, 18.5, 100), run=dict(id='A'), picks=[token(2, 100)],
+                          results={token(2, 100): dict(result='cleared', points=30)})
+        self.assertNotIn('error', again)
+        # A name that fits no card of the whole board stays by name.
+        self.play('B', 1)
+        r2 = part(2, 18.5, (1, 3, 5), 400)
+        self.call(op='sight', board=r2, run=dict(id='B'))
+        self.call(op='screen', board=r2, run=dict(id='B'), unplaced=[dict(name='Kobe Bryant', result='cleared', points=30)])
+        self.call(op='sight', board=board(2, 18.5, 400), run=dict(id='B'))
+        row = self.rows("SELECT picks, unplaced FROM run_rungs WHERE run='B' AND round=2")[0]
+        self.assertEqual((json.loads(row['picks']), [u['name'] for u in json.loads(row['unplaced'])]), ([], ['Kobe Bryant']))
+
+    def test_a_part_read_board_takes_a_winners_count_up_to_ten(self):
+        # Round-label audit B (seen in passing): "+7 See who won" on a board of
+        # which six cards were read is the game's count of ten, not a misread.
+        self.play('A', 1)
+        r2 = part(2, 18.5, range(6), 100)
+        self.call(op='sight', board=r2, run=dict(id='A'))
+        out = self.call(op='screen', board=r2, run=dict(id='A'), picks=[token(4, 100)],
+                        results={token(4, 100): dict(result='missed', points=12)}, winners=7)
+        self.assertNotIn('error', out)
+        row = self.rows("SELECT picks, outcome, winners FROM run_rungs WHERE run='A' AND round=2")[0]
+        self.assertEqual((json.loads(row['picks']), row['outcome'], row['winners']), ([token(4, 100)], 'lost', 7))
+        # Above ten, or above what may have cleared, is still a misread.
+        self.assertIn('error', self.call(op='screen', board=r2, run=dict(id='A'), winners=11))
+        self.play('B', 1)
+        self.call(op='sight', board=r2, run=dict(id='B'))
+        self.call(op='screen', board=r2, run=dict(id='B'), picks=[token(4, 100)],
+                  results={token(4, 100): dict(result='missed', points=12)}, winners=10)
+        self.assertIsNone(self.rows("SELECT winners FROM run_rungs WHERE run='B' AND round=2")[0]['winners'])
+        # A whole board keeps its own limit.
+        self.play('C', 1)
+        self.assertIn('error', self.call(op='screen', board=board(2, 18.5, 100), run=dict(id='C'), winners=11))
+
+    def test_the_end_screen_names_a_pick_that_was_not_read(self):
+        r1 = part(1, 17.5, (0, 1, 2, 3, 4, 5, 6))
+        self.call(op='sight', board=r1, run=dict(id='A'))
+        self.call(op='sight', board=board(2, 18.5, 100), run=dict(id='A'))
+        out = self.call(op='ended', run=dict(id='A'), won=1, outcome='lost', payout=0,
+                        picks={'1': [token(2)], '2': [token(4, 100)]}, unplaced={'1': ['Kobe Bryant', 'kobe bryant']})
+        self.assertNotIn('error', out)
+        row = self.rows('SELECT picks, unplaced, outcome FROM run_rungs WHERE round=1')[0]
+        self.assertEqual((json.loads(row['picks']), json.loads(row['unplaced']), row['outcome']),
+                         ([token(2)], [dict(name='Kobe Bryant', result=None, points=None, date=None, **{'from': 'end'})], 'passed'))
+        # Too many names for the rung: none of them is kept.
+        self.call(op='sight', board=part(1, 17.5, (8,)), run=dict(id='B'))
+        self.call(op='ended', run=dict(id='B'), won=0, outcome='lost', payout=0, unplaced={'1': ['Kobe Bryant', 'Tim Duncan', 'Ray Allen']})
+        self.assertIsNone(self.rows("SELECT unplaced FROM run_rungs WHERE run='B'")[0]['unplaced'])
+
+    def test_partly_read_rounds_count_in_real_odds_but_not_the_player_log(self):
+        self.call(op='sight', board=part(1, 17.5, range(9)), run=dict(id='A'))
+        self.call(op='screen', board=part(1, 17.5, range(9)), run=dict(id='A'), picks=[token(2), token(3)],
+                  results={token(2): dict(result='cleared', points=20), token(3): dict(result='cleared', points=21)})
+        self.call(op='sight', board=board(2, 18.5, 100), run=dict(id='A'))
+        self.call(op='ended', run=dict(id='A'), won=1, outcome='lost', payout=0)
+        rounds = self.call(op='rounds')['rounds']
+        self.assertEqual([(r['passed'], r['lost']) for r in rounds[:2]], [(1, 0), (0, 1)])
+        self.assertEqual(self.call(op='players')['players'], [])
+        # After a relaunch the run comes back with its partly read board.
+        back = self.call(op='recent')
+        self.assertEqual([len(r['board']['cards']) for r in back['rungs']], [9, 10])
+        self.assertEqual([r['board'].get('partial') for r in back['rungs']], [True, None])
+        self.assertNotIn('error', back['rungs'][0]['reply'])
 
 
 if __name__ == '__main__':

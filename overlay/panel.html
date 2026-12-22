@@ -47,6 +47,7 @@
       </div>
       <button id="viewOrder" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="List the cards in the order the game shows them instead of best first">Board order</button>
       <button id="viewCompact" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="The ★ and ◆ cards on one line like the rest, for small windows">Compact list</button>
+      <button id="viewEdge" class="menuItem toggle" role="menuitemcheckbox" aria-pressed="false" title="Is there an edge? What the test runs say about profit, shown under the cards">Edge estimates</button>
       <hr>
       <button id="liveHow" class="menuItem" role="menuitem">How it works</button>
     </div>
@@ -79,6 +80,7 @@
       <div id="liveRows"></div>
       <p class="legendLine"><span id="liveKey"></span></p>
       <p id="liveCoverage" class="coverage" hidden></p>
+      <div id="liveEdge" class="needs realOdds edge" hidden></div>
       <p class="caption liveCaption">Pts SD = points standard deviation over regular-season games of 5+ minutes. H = matched history. W = the same, weighted, with g = games’ worth of weight. Typical this round = H adjusted for the round, provisional. Draw odds unknown. A live stream can show a frozen board. Verify the source.</p>
     </div>
   </section>

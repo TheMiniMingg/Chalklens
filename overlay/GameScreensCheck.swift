@@ -128,6 +128,21 @@ import Foundation
         let none:[String:Any]=["t":"No other players cleared","x":0.141,"y":0.82,"w":0.436,"h":0.019]
         expect(card("WINNER!",[none])?["others"] as? Int==0 && card("MISSED",[none])?["others"] as? Int==0,"No other players cleared")
         expect(card("MISSED",[none])?["winners"]==nil,"no count beside it")
+        // 1.14.5: "ROUND 0 CLEARED" (read "ROUND O CLEARED"), the game's off-by-one after R1.
+        let zeroBox={(t:String) -> [String:Any] in ["t":t,"x":0.25,"y":0.3,"w":0.5,"h":0.03]}
+        expect(GameScreens.clearedZero([zeroBox("Round 1"),zeroBox("ROUND O CLEARED"),zeroBox("Current payout"),zeroBox("OX")]),"ROUND O CLEARED")
+        expect(GameScreens.clearedZero([zeroBox("ROUND 0 CLEARED!")]),"ROUND 0 CLEARED!")
+        expect(!GameScreens.clearedZero([zeroBox("ROUND 2 CLEARED")]) && GameScreens.cleared([zeroBox("ROUND O CLEARED")])==nil,"rounds 1-8 read as before")
+        expect(!GameScreens.clearedZero([zeroBox("Round 1 for 1.25x"),zeroBox("Make 1 pick")]),"not on a board")
+        // 1.14.5 (round-label audit B, S2): the banner one round behind the top round.
+        let at={(t:String,y:Double) -> [String:Any] in ["t":t,"x":0.07,"y":y,"w":0.3,"h":0.03]}
+        expect(GameScreens.clearedBehind([at("Round 6",0.094),at("20X",0.113),at("ROUND 5 CLEARED",0.232),at("Current payout",0.164),at("10X",0.201)])==6,"Round 6 over ROUND 5 CLEARED")
+        expect(GameScreens.clearedBehind([at("Round 3",0.094),at("ROUND 3 CLEARED",0.328)])==nil,"a normal cleared screen agrees")
+        expect(GameScreens.clearedBehind([at("Round 1",0.094),at("ROUND O CLEARED",0.232)])==nil,"Round 1 over ROUND 0 is clearedZero")
+        expect(GameScreens.clearedBehind([at("Round 7",0.094),at("ROUND 5 CLEARED",0.232)])==nil,"two behind is a misread")
+        expect(GameScreens.clearedBehind([at("Round 6",0.094),at("Round 5",0.12),at("ROUND 5 CLEARED",0.232)])==nil,"two tops")
+        expect(GameScreens.clearedBehind([at("ROUND 5 CLEARED",0.05),at("Round 6",0.3)])==nil,"the round must sit above the banner")
+        expect(GameScreens.clearedBehind([at("Round 6 for 20x",0.094),at("Make 1 pick",0.12)])==nil,"not on a board")
         print(failures==0 ? "PASS \(assertions) with the cleared counts":"FAIL \(failures) of \(assertions) with the cleared counts")
 
         // End screens: each one that counts reaches the book once, with its payout.
